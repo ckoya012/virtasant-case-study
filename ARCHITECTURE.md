@@ -12,6 +12,7 @@ virtasant-case-study/
 ├── Candidate_Brief.pdf             the case study brief (local only, not in git)
 ├── AWS, Azure and GCP account structure.png   target org structure (team env containers, tags)
 ├── openai-hierarchy-infographic.html          explainer of the OpenAI org/project/key hierarchy
+├── helias-ai-spend-design.html   interactive design infographic for the case study presentation
 ├── .github/workflows/ci.yml        lint, type checks, tests and the dashboard build on every push
 ├── dashboard/                      Next.js dashboard over gold (README.md there); runs locally
 └── infra/                          all infrastructure code

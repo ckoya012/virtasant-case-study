@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Helias AI spend visibility: system design</title>
+<meta name="description" content="Design of the Helias AI spend and usage visibility system: sources, architecture, data model, attribution, naming, trust and decisions.">
+<style>
+:root{
+  --ink:#0f172a;--ink2:#334155;--mute:#64748b;--line:#e2e8f0;--line2:#cbd5e1;--bg:#f8fafc;--card:#fff;
+  --accent:#0369a1;--accent-bg:#e0f2fe;--good:#15803d;--good-bg:#dcfce7;--warn:#b45309;--warn-bg:#fef3c7;--bad:#b91c1c;--bad-bg:#fee2e2;
+  --c-openai:#76B7B2;--c-anthropic:#E15759;--c-gemini:#EDC948;--c-vertex:#59A14F;--c-azure:#4E79A7;--c-bedrock:#F28E2B;--c-fx:#94a3b8;
+  --l-landing:#64748b;--l-bronze:#a16207;--l-silver:#475569;--l-gold:#ca8a04;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --r:12px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+code,.mono{font-family:var(--mono);font-size:.86em}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+code{background:#f1f5f9;border:1px solid var(--line);border-radius:5px;padding:1px 5px;white-space:nowrap}
+h1,h2,h3,h4{margin:0;line-height:1.2;text-wrap:balance}
+p{margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+/* nav */
+.top{position:sticky;top:0;z-index:30;background:rgba(248,250,252,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:16px;padding:10px 24px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;white-space:nowrap;text-decoration:none;color:var(--ink)}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--accent);display:grid;place-items:center}
+.nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1}
+.nav::-webkit-scrollbar{display:none}
+.nav a{white-space:nowrap;text-decoration:none;color:var(--mute);font-size:13px;padding:6px 10px;border-radius:7px}
+.nav a:hover{color:var(--ink);background:#f1f5f9}
+.nav a.on{color:var(--accent);background:var(--accent-bg);font-weight:600}
+.progress{position:absolute;left:0;bottom:-1px;height:2px;background:var(--accent);width:0}
+
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+section{padding:64px 0 8px}
+.eyebrow{font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+h2{font-size:28px;letter-spacing:-.01em}
+.lede{color:var(--ink2);max-width:78ch;margin-top:10px;font-size:16px}
+.brief{display:inline-flex;gap:6px;align-items:baseline;margin-top:12px;font-size:13px;color:var(--mute);background:#fff;border:1px dashed var(--line2);border-radius:8px;padding:6px 10px;max-width:100%}
+.brief b{color:var(--ink2);font-weight:600;white-space:nowrap}
+h3{font-size:18px;margin:34px 0 12px}
+h4{font-size:15px;margin-bottom:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:980px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.g2,.g3,.g4{grid-template-columns:minmax(0,1fr)}h2{font-size:23px}section{padding-top:48px}}
+.muted{color:var(--mute)}.small{font-size:13px}.tiny{font-size:12px}
+ul.clean,ol.clean{list-style:none;padding:0;margin:0}
+ul.dots{margin:6px 0 0;padding-left:18px}ul.dots li{margin:4px 0}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;background:#f1f5f9;color:var(--ink2);white-space:nowrap}
+.pill.good{background:var(--good-bg);color:var(--good)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}.pill.info{background:var(--accent-bg);color:var(--accent)}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.callout{border-left:4px solid var(--accent);background:#fff;border-radius:0 var(--r) var(--r) 0;padding:14px 18px;margin-top:16px;border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.callout.warn{border-left-color:var(--warn)}.callout.good{border-left-color:var(--good)}
+.callout b{color:var(--ink)}
+
+/* tables */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:#fff}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font-size:12px;font-weight:600;color:var(--mute);background:#f8fafc;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.k{font-weight:600;white-space:nowrap}
+
+/* tabs / segmented */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.tab{border:1px solid var(--line2);background:#fff;border-radius:999px;padding:6px 13px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;color:var(--ink2)}
+.tab:hover{border-color:var(--mute)}
+.tab[aria-selected=true],.tab[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.seg{display:inline-flex;background:#e2e8f0;border-radius:9px;padding:3px}
+.seg button{border:0;background:transparent;padding:5px 12px;border-radius:7px;font-size:13px;cursor:pointer;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute);font-weight:500}
+input[type=text],input[type=number],select{font:inherit;font-size:14px;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;background:#fff;color:var(--ink);min-width:0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+
+/* hero */
+.hero{padding:56px 0 8px}
+.hero h1{font-size:44px;letter-spacing:-.02em;max-width:22ch}
+.hero .lede{font-size:18px}
+@media (max-width:640px){.hero h1{font-size:32px}}
+.q{display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}
+.q:hover{border-color:var(--accent);transform:translateY(-2px)}
+.q .n{font:700 12px/1 var(--mono);color:var(--accent)}
+.q h4{font-size:16px}
+.q .ans{font-size:13px;color:var(--mute);margin-top:auto;border-top:1px dashed var(--line);padding-top:8px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:26px;padding:16px 20px;background:#fff;border:1px solid var(--line);border-radius:var(--r)}
+.stat b{display:block;font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.stat span{font-size:12px;color:var(--mute)}
+
+/* sources */
+.src-head{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.src-head .chip{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:8px 16px;font-size:14px;margin-top:14px}
+.kv dt{color:var(--mute);font-size:13px}
+.kv dd{margin:0}
+@media (max-width:640px){.kv{grid-template-columns:1fr}.kv dt{margin-top:6px}}
+.meter{display:inline-flex;gap:3px;vertical-align:middle}
+.meter i{width:14px;height:6px;border-radius:2px;background:#e2e8f0}
+.meter i.on{background:var(--accent)}
+.cant{background:var(--warn-bg);border-radius:10px;padding:12px 14px;font-size:14px}
+.cant h4{color:var(--warn)}
+
+/* architecture */
+.arch{display:grid;grid-template-columns:1.1fr .3fr 1fr .3fr 1fr .3fr 1fr .3fr 1fr .3fr 1fr;align-items:stretch;gap:0;margin-top:20px}
+.arch .col{display:flex;flex-direction:column;gap:8px}
+.arch .colh{font:600 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:4px;height:14px}
+.node{border:1.5px solid var(--line2);background:#fff;border-radius:10px;padding:9px 10px;text-align:left;cursor:pointer;font-size:12.5px;line-height:1.35;transition:border-color .15s,box-shadow .15s;width:100%}
+.node b{display:block;font-size:13px}
+.node:hover{border-color:var(--mute)}
+.node[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+.node.layer{border-top-width:5px;flex:1;display:flex;flex-direction:column}
+.layer-items{margin-top:10px;display:flex;flex-direction:column;gap:3px}
+.layer-items li{font:12px/1.3 var(--mono);color:var(--ink2);background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:3px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node .sw{margin-right:4px}
+.flow{position:relative;display:flex;align-items:center;justify-content:center}
+.flow::before{content:"";position:absolute;left:4px;right:4px;top:50%;height:2px;background:var(--line2)}
+.flow::after{content:"";position:absolute;right:2px;top:calc(50% - 5px);border:5px solid transparent;border-left:7px solid var(--line2)}
+.flow i{position:absolute;top:calc(50% - 3px);left:0;width:6px;height:6px;border-radius:50%;background:var(--accent);animation:move 2.4s linear infinite;opacity:.8}
+.flow i:nth-child(2){animation-delay:1.2s}
+@keyframes move{from{left:0}to{left:calc(100% - 8px)}}
+@media (max-width:980px){.arch{grid-template-columns:1fr}.flow{height:22px}.flow::before{left:50%;right:auto;top:2px;bottom:2px;width:2px;height:auto}.flow::after{right:auto;left:calc(50% - 5px);top:auto;bottom:0;border:5px solid transparent;border-top:7px solid var(--line2)}.flow i{display:none}.arch .colh{height:auto;margin-top:8px}}
+.detail{margin-top:16px;min-height:120px}
+.detail .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.cadence{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px}
+.cad{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.cad .t{font:600 13px/1 var(--mono);color:var(--accent)}
+.cad p{font-size:13px;color:var(--ink2);margin-top:6px}
+
+/* trace */
+.stepper{display:flex;gap:0;margin-top:14px;flex-wrap:wrap}
+.step{flex:1;min-width:120px;border:0;background:transparent;cursor:pointer;padding:10px 6px 12px;border-bottom:3px solid var(--line);text-align:left;font-size:13px;color:var(--mute)}
+.step b{display:block;color:var(--ink2);font-size:14px}
+.step[aria-selected=true]{border-bottom-color:var(--accent);color:var(--ink)}
+.step[aria-selected=true] b{color:var(--accent)}
+.rec{font-family:var(--mono);font-size:12.5px;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:14px 16px;overflow-x:auto;line-height:1.7;margin:0}
+.rec .key{color:#7dd3fc}.rec .str{color:#fde68a}.rec .num{color:#86efac}.rec .cm{color:#64748b}.rec .new{background:rgba(125,211,252,.16);border-radius:3px}
+.trace-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media (max-width:860px){.trace-grid{grid-template-columns:1fr}}
+
+/* data model */
+.erd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+@media (max-width:860px){.erd{grid-template-columns:1fr}}
+.erd .lane{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.erd .lane h4{font:600 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:2px 0 4px}
+.tcard{border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;cursor:pointer;background:#fff;text-align:left;width:100%;transition:border-color .15s,background .15s,opacity .15s}
+.tcard b{font-family:var(--mono);font-size:13px;display:block}
+.tcard span{font-size:12px;color:var(--mute);display:block;line-height:1.35;margin-top:2px}
+.tcard:hover{border-color:var(--mute)}
+.tcard[aria-pressed=true]{border-color:var(--accent);background:var(--accent-bg)}
+.tcard.rel{border-color:var(--accent);border-style:dashed}
+.erd.focus .tcard:not([aria-pressed=true]):not(.rel){opacity:.42}
+.tdetail{margin-top:14px}
+.cols{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.cols code{font-size:12px}
+.cols code.pk{background:#fef3c7;border-color:#fcd34d}
+.cols code.fk{background:var(--accent-bg);border-color:#7dd3fc}
+.grain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
+.grain .g{border:1.5px solid var(--accent);color:var(--accent);background:#fff;border-radius:8px;padding:5px 10px;font:600 13px/1.2 var(--mono);cursor:pointer}
+.grain .g[aria-pressed=true]{background:var(--accent);color:#fff}
+.grain .x{color:var(--mute);font-weight:700}
+
+/* org */
+.ladder{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:14px}
+.rung{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 12px;position:relative;cursor:pointer;text-align:left;width:100%}
+.rung[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+.rung .lv{font:600 10.5px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
+.rung b{display:block;margin-top:5px;font-size:14px}
+.rung code{display:inline-block;margin-top:6px;font-size:11.5px}
+.crumbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.crumbs .sep{color:var(--line2)}
+.namegrid td:nth-child(n+2){font-family:var(--mono);font-size:12.5px}
+.ok{color:var(--good)}.err{color:var(--bad)}
+.check li{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:5px 0}
+
+/* attribution */
+.attr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px}
+@media (max-width:860px){.attr{grid-template-columns:1fr}}
+.rule{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:start;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;margin-bottom:7px;transition:border-color .15s,opacity .15s,background .15s}
+.rule .num{width:24px;height:24px;border-radius:50%;background:#f1f5f9;display:grid;place-items:center;font:700 12px/1 var(--mono);color:var(--ink2)}
+.rule.live{border-color:var(--accent);background:#f0f9ff}
+.rule.live .num{background:var(--accent);color:#fff}
+.rule.dim{opacity:.45}
+.rule b{font-size:14px}
+.rule p{font-size:13px;color:var(--ink2);margin-top:2px}
+.bars{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.bar{display:grid;grid-template-columns:70px 1fr 74px;gap:10px;align-items:center;font-size:13px}
+.track{height:22px;background:#f1f5f9;border-radius:6px;display:flex;overflow:hidden}
+.track span{display:block;height:100%;transition:width .35s ease}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+
+/* trust */
+.statusbox{border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:6px;justify-content:center;min-height:118px}
+.statusbox b{font-size:22px}
+.sla{display:grid;grid-template-columns:130px 1fr 52px;gap:10px;align-items:center;font-size:13px;margin:6px 0}
+.sla .track{height:14px}
+
+/* drivers */
+.wf{display:flex;align-items:flex-end;gap:10px;height:230px;margin-top:16px;padding:0 4px;border-bottom:1px solid var(--line2);position:relative}
+.wf .c{flex:1;height:100%;position:relative;min-width:0}
+.wf .blk{position:absolute;left:6%;right:6%;border-radius:4px;transition:height .3s ease,bottom .3s ease;min-height:2px}
+.wf .lab{position:absolute;bottom:-40px;left:0;right:0;text-align:center;font-size:12px;color:var(--ink2);line-height:1.25}
+.wf .val{position:absolute;left:0;right:0;text-align:center;font:600 12px/1.2 var(--mono);white-space:nowrap;transform:translateY(-4px);transition:bottom .3s ease}
+.wfwrap{padding-bottom:44px}
+
+/* decisions */
+.adr{display:flex;flex-direction:column;gap:8px}
+.adr details{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.adr summary{list-style:none;cursor:pointer;padding:14px 18px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}
+.adr summary::-webkit-details-marker{display:none}
+.adr summary h4{margin:0;font-size:15px}
+.adr summary .tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.adr summary::after{content:"+";font:600 18px/1 var(--mono);color:var(--mute);grid-column:2;grid-row:1;display:none}
+.adr .body{padding:0 18px 16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;font-size:14px}
+.adr .body h5{margin:0 0 4px;font-size:12px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+@media (max-width:860px){.adr .body{grid-template-columns:1fr}.adr summary{grid-template-columns:1fr}.adr summary .tags{justify-content:flex-start}}
+.adr details[open]{border-color:var(--line2)}
+.adr details[open] summary h4{color:var(--accent)}
+
+/* extend */
+.steps{counter-reset:s;display:flex;flex-direction:column;gap:8px;margin:12px 0 0;padding:0}
+.steps li{counter-increment:s;list-style:none;display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:start;background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 14px;font-size:14px}
+.steps li::before{content:counter(s);width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:700 12px/1 var(--mono)}
+.steps li.auto::before{background:var(--good)}
+
+footer{margin:64px 0 0;padding:28px 0 48px;border-top:1px solid var(--line);color:var(--mute);font-size:13px}
+
+@media print{
+  .top,.no-print{display:none!important}
+  body{background:#fff;font-size:12px}
+  section{padding-top:20px;break-inside:avoid-page}
+  [hidden].printable{display:block!important}
+  .adr .body{display:grid!important}
+  .card,.tbl-wrap{box-shadow:none}
+  .flow i{display:none}
+}
+</style>
+</head>
+<body>
+<a href="#main" class="no-print" style="position:absolute;left:-999px;top:0" onfocus="this.style.left='8px'" onblur="this.style.left='-999px'">Skip to content</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#top" aria-label="Back to top">
+      <span class="logo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 32 32"><path d="M5 17h5l3-8 6 15 3-7h5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      Helias AI spend
+    </a>
+    <nav class="nav" aria-label="Sections" id="nav">
+      <a href="#sources">Sources</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#model">Data model</a>
+      <a href="#org">Org &amp; naming</a>
+      <a href="#attribution">Attribution</a>
+      <a href="#models">Same model</a>
+      <a href="#trust">Trust</a>
+      <a href="#drivers">Spend drivers</a>
+      <a href="#decisions">Decisions</a>
+      <a href="#hard">Hard parts</a>
+    </nav>
+  </div>
+  <div class="progress" id="progress"></div>
+</header>
+
+<main id="main" class="wrap">
+
+<!-- ============================== HERO ============================== -->
+<section class="hero" id="top">
+  <div class="eyebrow">Virtasant case study · system design</div>
+  <h1>One trustworthy view of AI spend and usage across six channels</h1>
+  <p class="lede">Helias buys AI from three clouds and three model vendors, often the same model through more than one of them. This design collects every provider's own billing and usage data, conforms it into one model keyed on <b>team, app, model and channel</b>, and checks it before anyone reads a number. It is built and running: six provider estates in Pulumi, live data flowing hourly, a medallion lakehouse on AWS, and a dashboard on top.</p>
+  <div class="grid g4" style="margin-top:28px">
+    <a class="card q" href="#model"><span class="n">Q1</span><h4>What are we spending on AI, in total and by team, product and model?</h4><span class="ans"><code>gold.spend_daily</code> · one fact table at one grain, every channel in USD</span></a>
+    <a class="card q" href="#drivers"><span class="n">Q2</span><h4>How much are we using, and is spend rising because usage is?</h4><span class="ans"><code>gold.spend_monthly</code> · an exact volume / mix / price / new / stopped bridge</span></a>
+    <a class="card q" href="#models"><span class="n">Q3</span><h4>Which model and channel gives the best price for the same work?</h4><span class="ans"><code>gold.model_unit_cost_daily</code> · $ per 1M tokens by canonical model × channel</span></a>
+    <a class="card q" href="#attribution"><span class="n">Q4</span><h4>Where is the waste?</h4><span class="ans">spend with no owner, on retired keys or in non-prod; low cache hits; a cheaper channel for the same model</span></a>
+  </div>
+  <div class="stats" aria-label="Scale of the build">
+    <div class="stat"><b>6</b><span>channels</span></div>
+    <div class="stat"><b>8</b><span>bronze sources</span></div>
+    <div class="stat"><b>7 · 9 · 11</b><span>departments · teams · apps</span></div>
+    <div class="stat"><b>1</b><span>central fact table</span></div>
+    <div class="stat"><b>9 + contracts</b><span>quality checks per refresh</span></div>
+    <div class="stat"><b>5 min</b><span>collector and refresh cadence</span></div>
+    <div class="stat"><b>100%</b><span>infrastructure as code (Pulumi)</span></div>
+  </div>
+</section>
+
+<!-- ============================== SOURCES ============================== -->
+<section id="sources" aria-labelledby="h-sources">
+  <div class="eyebrow">1 · Sourcing</div>
+  <h2 id="h-sources">Where every number comes from</h2>
+  <p class="lede">There is no single clean feed. Each channel has its own <b>billing source</b> (money, the number of record) and only the direct vendors also have a <b>usage API</b> (tokens and requests, minutes fresh). They differ in grain, lag, currency and in what they can identify. Pick a channel.</p>
+  <p class="brief"><b>Brief:</b> what each source can and cannot give you; how they differ in detail, freshness and trust.</p>
+  <div class="tabs" role="tablist" aria-label="Channel" id="srcTabs"></div>
+  <div class="card" id="srcPanel" role="tabpanel" aria-live="polite"></div>
+
+  <h3>Side by side</h3>
+  <div class="tbl-wrap"><table id="srcMatrix"><caption class="sr-only" style="position:absolute;left:-9999px">Source comparison</caption></table></div>
+  <div class="callout"><b>Rule that follows from this:</b> billed cost is always taken from the billing source and never estimated from usage × list price. Usage APIs are used for what billing can't give (requests, cache detail, Claude's token split) and to cross-check billing where both exist. List cost is carried beside billed cost, so discounts and credits stay visible instead of disappearing.</div>
+</section>
+
+<!-- ============================== ARCHITECTURE ============================== -->
+<section id="architecture" aria-labelledby="h-arch">
+  <div class="eyebrow">2 · End-to-end architecture</div>
+  <h2 id="h-arch">From provider to answer in four layers</h2>
+  <p class="lede">Everything runs serverless in one AWS region (us-east-1): Lambda collectors, S3 for originals, S3 Tables (managed Apache Iceberg) for the lakehouse, Athena for SQL. GCP and Azure data are read in place through keyless federation and event webhooks. Click any box.</p>
+  <p class="brief"><b>Brief:</b> ingestion, processing, storage, how numbers reach people; where it runs and how it stays current.</p>
+  <div class="arch" id="arch"></div>
+  <div class="card detail" id="archDetail" aria-live="polite"></div>
+
+  <h3>How it stays current</h3>
+  <div class="cadence">
+    <div class="cad"><span class="t">every 5 min</span><p>OpenAI, Claude and GCP collectors poll, re-reading the last 7 UTC days and writing only rows that changed.</p></div>
+    <div class="cad"><span class="t">on delivery</span><p>AWS CUR (S3 event on the manifest) and Azure FOCUS (Event Grid webhook) load as soon as the provider writes, with an hourly sweep as a safety net.</p></div>
+    <div class="cad"><span class="t">every 5 min, on change</span><p><code>refresh-medallion</code> rebuilds only the months whose bronze partitions changed since its last run, then runs the quality checks.</p></div>
+    <div class="cad"><span class="t">hourly</span><p>FX rates (Bank of Canada) and the dummy workload that keeps every key on every channel producing real bills.</p></div>
+    <div class="cad"><span class="t">always</span><p>Freshness per source against its SLA, collector heartbeats, failures and the dead-letter queue publish CloudWatch metrics; 26 alarms email ops.</p></div>
+  </div>
+
+  <h3>Trace one line from the bill to the dashboard</h3>
+  <p class="muted small">A Claude Haiku call on Bedrock by Care Bot, as it moves through each layer (values illustrative, field names real).</p>
+  <div class="stepper" role="tablist" aria-label="Layer" id="traceSteps"></div>
+  <div class="trace-grid">
+    <pre class="rec" id="traceRec" aria-live="polite"></pre>
+    <div class="card" id="traceNote"></div>
+  </div>
+</section>
+
+<!-- ============================== DATA MODEL ============================== -->
+<section id="model" aria-labelledby="h-model">
+  <div class="eyebrow">3 · Data model</div>
+  <h2 id="h-model">One comparable view: the schema</h2>
+  <p class="lede">Silver holds two conformed fact tables, <b>money</b> (<code>cost_line</code>) and <b>usage</b> (<code>usage_line</code>), because they come from different sources at different grains and must never be added together. Dated dimensions resolve every line to its org as of the usage day. Gold aggregates to the grains people ask questions at. Click a table to see what one row is, its keys and what it joins to.</p>
+  <p class="brief"><b>Brief:</b> main tables, what one row represents, keys, relationships; the grain of the central table and why.</p>
+  <div class="erd" id="erd"></div>
+  <div class="card tdetail" id="tableDetail" aria-live="polite"></div>
+
+  <h3>The central grain: <code>gold.spend_daily</code></h3>
+  <p class="muted small">Click a dimension to see why it is in the grain.</p>
+  <div class="grain" id="grain"></div>
+  <div class="card" id="grainWhy" style="margin-top:12px" aria-live="polite"></div>
+  <div class="grid g3" style="margin-top:14px">
+    <div class="card"><h4>Why day, not hour</h4><p class="small">Day is the finest grain every billing source shares: OpenAI's Costs API and Azure's FOCUS export are daily. Hourly would be real for some channels and fake for others, and nobody budgets by the hour. Silver keeps each source's native timestamp for drill-down.</p></div>
+    <div class="card"><h4>Why not per request</h4><p class="small">No billing source prices individual requests. A per-request table would be usage × list price, an estimate that disagrees with the invoice. Request counts live in <code>usage_daily</code> where a usage API provides them.</p></div>
+    <div class="card"><h4>Why not per key</h4><p class="small">Keys rotate; apps don't. The grain uses the app, and the key → app mapping (with dates) sits in <code>dim_key</code>. A line on a retired key still lands on its app, flagged <code>key_retired</code>.</p></div>
+  </div>
+
+  <h3>Different units, made comparable</h3>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Difference</th><th>Raw</th><th>Conformed in silver</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Currency</td><td>USD (OpenAI, AWS), CAD (GCP billing account), Claude in <b>cents</b>, Azure in billing currency</td><td>major units, then <code>cost_usd</code> at the usage day's rate; original amount, currency, <code>units_per_usd</code> and <code>fx_rate_date</code> kept</td></tr>
+      <tr><td class="k">Token counting</td><td>OpenAI <code>input_tokens</code> includes cached; Claude reports uncached separately</td><td>split so <code>input_tokens</code> always means uncached, plus <code>cached_input</code>, <code>cache_write</code>, <code>output</code></td></tr>
+      <tr><td class="k">Unit of quantity</td><td>CUR prices per 1K or 1M tokens; Azure meters single tokens; GCP SKUs per unit</td><td><code>tokens</code> as a count, scaled from the pricing unit</td></tr>
+      <tr><td class="k">Token type</td><td>free text: <code>input_cached</code>, <code>Cache Write</code>, <code>…-input-tokens</code>, SKU names</td><td>one of <code>input · cached_input · cache_write · output · other</code></td></tr>
+      <tr><td class="k">Model name</td><td><code>gpt-4.1-mini-2025-04-14</code>, <code>Claude Haiku 4.5</code>, <code>Nova Micro</code></td><td>canonical model, vendor and family from the catalog (<a href="#models">see below</a>)</td></tr>
+      <tr><td class="k">Discounts</td><td>billed vs list, credits, Marketplace lines with no list price</td><td><code>cost_usd</code> (billed, of record) and <code>list_cost_usd</code>; gold adds <code>discount_usd</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================== ORG & NAMING ============================== -->
+<section id="org" aria-labelledby="h-org">
+  <div class="eyebrow">4 · Org model &amp; naming</div>
+  <h2 id="h-org">Department, team, app: how we tell them apart</h2>
+  <p class="lede">Attribution only works if every bill carries something that resolves to an owner. The design makes the <b>team env</b> (a team in one environment) a native billing boundary on every provider, and gives each <b>app</b> its own resource and key inside it. Names are derived from one registry file, never typed by hand. Click a level.</p>
+  <div class="ladder" id="ladder"></div>
+  <div class="card" id="ladderDetail" style="margin-top:12px" aria-live="polite"></div>
+
+  <h3>The naming rules</h3>
+  <div class="grid g3">
+    <div class="card"><h4><code>--</code> separates parts</h4><p class="small">Single hyphens stay inside a part (<code>care-bot</code>), so any name splits back into its parts unambiguously: <code>app2201--care-bot--prod--01</code> → app, short name, env, rotation.</p></div>
+    <div class="card"><h4>Ids, not cost centers, in names</h4><p class="small">AWS accounts and GCP project IDs can't be renamed, and cost centers change. Cost center lives in a <b>tag</b>; names carry only things that never change: team slug, permanent app id, env.</p></div>
+    <div class="card"><h4><code>hl--</code> only where global</h4><p class="small">The org prefix is added only to names unique across every customer of a provider: GCP project IDs and Azure Foundry resources (a public subdomain). Everything else stays short.</p></div>
+    <div class="card"><h4>One exception: Bedrock</h4><p class="small">Inference profile names reject <code>--</code>, so they use <code>_</code> between parts: <code>app2201_care-bot_prod_claude-haiku</code>. Applied by one function, not by hand.</p></div>
+    <div class="card"><h4>Provider limits enforced</h4><p class="small">GCP project IDs cap at 30 characters, so apps on Gemini (project <code>hl--{app}--{short}--{env}</code>) get short names of at most 11. The registry rejects anything invalid on any provider before Pulumi runs.</p></div>
+    <div class="card"><h4>Two tag sets</h4><p class="small">Env containers: <code>cost-center · team · env</code>. Everything an app owns: <code>cost-center · app-id · env</code>. Plus <code>managed-by</code>. On GCP the same keys are labels, sent per request on Vertex.</p></div>
+  </div>
+
+  <h3>Explore the org: every name an app gets</h3>
+  <div class="card">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <label class="f">App<select id="appPick"></select></label>
+      <div class="crumbs" id="crumbs" style="margin-left:4px"></div>
+    </div>
+    <div class="tbl-wrap" style="margin-top:14px"><table class="namegrid" id="nameGrid"></table></div>
+    <p class="tiny muted" style="margin-top:8px">Generated in this page by the same rules as <code>infra/lib/src/helias/registry/naming.py</code>, from the registry in <code>infra/registry/helias.yaml</code>.</p>
+  </div>
+
+  <h3>Try the rules: name builder</h3>
+  <div class="card">
+    <div class="grid g4" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <label class="f">Team slug<input type="text" id="nbTeam" value="loyalty" autocomplete="off" spellcheck="false"></label>
+      <label class="f">App id<input type="text" id="nbApp" value="app2301" autocomplete="off" spellcheck="false"></label>
+      <label class="f">Short name<input type="text" id="nbShort" value="points-coach" autocomplete="off" spellcheck="false"></label>
+      <label class="f">Cost center<input type="text" id="nbCc" value="cc-2300" autocomplete="off" spellcheck="false"></label>
+      <label class="f">Env<select id="nbEnv"><option>prod</option><option>dev</option><option>test</option></select></label>
+      <label class="f">Key rotation<input type="number" id="nbRot" value="1" min="1" max="99"></label>
+      <label class="f">Uses Gemini (AI Studio)?<select id="nbGem"><option value="1">yes</option><option value="0">no</option></select></label>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="tbl-wrap"><table class="namegrid" id="nbOut"></table></div>
+      <div><h4>Validation</h4><ul class="clean check" id="nbCheck"></ul></div>
+    </div>
+  </div>
+
+  <h3>The same structure on every provider</h3>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Provider</th><th>Company</th><th>Department → team</th><th>Team env (billing boundary)</th><th>App</th><th>Key</th></tr></thead>
+    <tbody>
+      <tr><td class="k">AWS</td><td>Organization</td><td>OUs</td><td>Account <code>customer-care--prod</code></td><td>Resource group + one tagged application inference profile per model</td><td>Bedrock API key on IAM user <code>app2201--care-bot--prod--01</code></td></tr>
+      <tr><td class="k">Azure</td><td>Management group <code>helias</code></td><td>Management groups</td><td>Subscription <code>customer-care--prod</code> (tag inheritance on)</td><td>Resource group + Foundry resource <code>hl--app2201--care-bot--prod</code>, tagged</td><td>key1 / key2 of that resource (Azure keys can't be named)</td></tr>
+      <tr><td class="k">GCP Vertex</td><td>Organization</td><td>Folders</td><td>Project <code>hl--customer-care--prod</code></td><td>Service account + request labels on every call</td><td>API key <code>…--01</code> bound to the app's service account</td></tr>
+      <tr><td class="k">AI Studio</td><td>Same organization</td><td>Same folders</td><td>— (the bill stops at the project)</td><td>Its own project <code>hl--app2101--search--prod</code></td><td><code>app2101--search--prod--01</code></td></tr>
+      <tr><td class="k">OpenAI</td><td>Organization</td><td>none</td><td>Project <code>storefront--prod</code>, hard spend limit</td><td>Service account <code>app2101--search--prod</code></td><td><code>app2101--search--prod--01</code></td></tr>
+      <tr><td class="k">Claude</td><td>Organization</td><td>none</td><td>Workspace <code>customer-care--prod</code>, spend limit</td><td>Service account</td><td><code>app2201--care-bot--prod--01</code> (Console only)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><b>Why the team env is the boundary.</b> It is the one thing every bill carries, including direct vendors that have no tags: an AWS account id, an Azure subscription, a GCP project, an OpenAI project, a Claude workspace. Budgets and hard spend caps attach to it too. Departments and sub-departments are reporting roll-ups resolved from the registry, so a reorg never requires moving cloud resources.</div>
+</section>
+
+<!-- ============================== ATTRIBUTION ============================== -->
+<section id="attribution" aria-labelledby="h-attr">
+  <div class="eyebrow">5 · Attribution</div>
+  <h2 id="h-attr">Tying every dollar to a team and an app</h2>
+  <p class="lede">Each cost line walks one ladder of rules; the <b>first</b> rule that finds an app wins, and the rung is recorded on the line as <code>attribution</code>, so coverage is measurable and every number can say how it was attributed. Pick a channel to see which rungs it can reach.</p>
+  <p class="brief"><b>Brief:</b> tie spend and usage to a team, product or application when the raw data doesn't carry it, especially from direct vendors.</p>
+  <div class="tabs" role="tablist" aria-label="Channel" id="attrTabs"></div>
+  <div class="attr">
+    <div id="ladderRules"></div>
+    <div class="card" id="attrNote" aria-live="polite"></div>
+  </div>
+
+  <h3>When the org changes: dated attribution, no rebuilds</h3>
+  <p class="lede" style="font-size:15px">On 1 July, <b>Returns AI</b> moved from Customer Care (cc-2200) to Fulfillment (cc-4200), with the same keys. Every dimension row carries <code>valid_from</code> / <code>valid_to</code>; each line is attributed as of its usage day, and gold also carries the <code>current_*</code> org. Toggle the view:</p>
+  <div class="card">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+      <div class="seg" role="group" aria-label="Attribution basis" id="asofSeg">
+        <button type="button" aria-pressed="true" data-v="asof">As of usage day</button>
+        <button type="button" aria-pressed="false" data-v="current">Current org</button>
+      </div>
+      <span class="small muted" id="asofCaption"></span>
+    </div>
+    <div class="bars" id="moveBars"></div>
+    <div class="legend"><span><i class="sw" style="background:#4E79A7"></i>Customer Care · cc-2200</span><span><i class="sw" style="background:#59A14F"></i>Fulfillment · cc-4200</span><span class="muted">Returns AI spend per month (illustrative)</span></div>
+  </div>
+  <div class="grid g3" style="margin-top:14px">
+    <div class="card"><h4>History changes only by a dated fact</h4><p class="small">Every version of the registry and the key lookup is snapshotted in bronze. A correction or reorg recorded with <code>effective_from</code> applies from that date only. Nothing is silently re-attributed when someone edits the file.</p></div>
+    <div class="card"><h4>Keys keep their history</h4><p class="small"><code>key-lookup.csv</code> holds every key ever issued (rotated and retired too) with from/to dates, because usage APIs report key ids, not names. Spend on a key past its end date is flagged as waste.</p></div>
+    <div class="card"><h4>Finance and engineering both win</h4><p class="small">Finance closes June on the org as it was (as-of). An engineering lead looks at the app's whole history under its current team (current). Same table, one toggle.</p></div>
+  </div>
+</section>
+
+<!-- ============================== SAME MODEL ============================== -->
+<section id="models" aria-labelledby="h-models">
+  <div class="eyebrow">6 · The same model, many ways</div>
+  <h2 id="h-models">One canonical name per model, whichever channel sold it</h2>
+  <p class="lede">Claude is sold by Anthropic, Bedrock and Vertex; GPT by OpenAI and Azure; Gemini by Google AI Studio and Vertex. Each spells it differently. Silver normalises the provider's string to a key, then looks it up in a catalog kept in git (<code>registry/models.yaml</code>) for the canonical model, its <b>vendor</b> (who made it, not who sold it) and its <b>family</b> (models priced and compared together). Type a raw model string:</p>
+  <div class="card">
+    <label class="f" style="max-width:520px">Raw model string, as a bill reports it<input type="text" id="mRaw" value="gpt-4.1-mini-2025-04-14" autocomplete="off" spellcheck="false"></label>
+    <div class="tabs" id="mEx" aria-label="Examples"></div>
+    <div class="grid g2" style="margin-top:6px">
+      <ol class="clean" id="mSteps" style="font-size:13.5px"></ol>
+      <div id="mResult" aria-live="polite"></div>
+    </div>
+  </div>
+  <h3>Which channels sell which model families</h3>
+  <div class="tbl-wrap"><table id="reach"></table></div>
+  <div class="callout"><b>So the price question becomes a query.</b> <code>gold.model_unit_cost_daily</code> holds billed and list $ per 1M tokens per day × channel × canonical model. "Claude Haiku 4.5 costs X on Anthropic and Y on Bedrock" is one row each, and the dashboard computes the saving if every channel's tokens had cost the cheapest channel's price.</div>
+</section>
+
+<!-- ============================== TRUST ============================== -->
+<section id="trust" aria-labelledby="h-trust">
+  <div class="eyebrow">7 · Trust &amp; reconciliation</div>
+  <h2 id="h-trust">Numbers that can be believed, and what happens when sources disagree</h2>
+  <p class="lede">Trust is built in four ways: <b>lineage</b> (every gold number traces to a bronze row and an untouched original file), <b>contracts</b> (every table's columns and types are fixed; drift fails the run), <b>checks</b> after every refresh, and <b>reconciliation</b> of the two independent sources the direct vendors give us.</p>
+  <p class="brief"><b>Brief:</b> make sure numbers can be believed, including what you do when sources disagree about the same activity.</p>
+
+  <h3>Reconciliation: usage API vs billing API</h3>
+  <p class="muted small">Compared per day × team env × model: OpenAI on tokens, Claude on requests (its cost report has no token split). Try it:</p>
+  <div class="card">
+    <div class="grid g4" style="align-items:end">
+      <label class="f">Usage API says<input type="number" id="rcU" value="15600000" min="0"></label>
+      <label class="f">Billing API says<input type="number" id="rcB" value="16700000" min="0"></label>
+      <label class="f">Day<select id="rcD"><option value="settled">a settled day</option><option value="today">today</option></select></label>
+      <div class="statusbox" id="rcOut" aria-live="polite"></div>
+    </div>
+    <p class="tiny muted" style="margin-top:10px">Rule (<code>gold/reconciliation_daily.sql</code>): match when |billing − usage| ≤ max(1, 2% × usage); today is <i>provisional</i> because providers are still filling it in.</p>
+  </div>
+
+  <h3>When they disagree</h3>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Situation</th><th>Likely cause</th><th>What the system does</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Usage and billing differ by &gt; 2%</td><td>billing lag, late usage, failed or free requests</td><td>Billing stays the number of record. The day is marked <i>mismatch</i>, counted by the <code>reconciliation</code> check (warn) and shown on the Trust view. Usage is never blended in.</td></tr>
+      <tr><td class="k">Only one source has the day</td><td>a source behind schedule, or a model only one source names</td><td><i>billing_only</i> / <i>usage_only</i>; freshness alarms tell you which source is late.</td></tr>
+      <tr><td class="k">A provider revises old data</td><td>late corrections, credits</td><td>Polling sources re-read 7 days; changed bronze partitions rebuild only their months. Deleted rows are removed (never on an empty read).</td></tr>
+      <tr><td class="k">A closed month changes</td><td>restatement by the provider</td><td>Months close 10 days after month end into <code>gold.month_close</code>; later changes are logged in <code>gold.restatements</code> with the delta and alarmed. Reported numbers are never silently changed.</td></tr>
+      <tr><td class="k">Cloud billing vs nothing</td><td>Bedrock, Azure, Vertex expose no usage API in the lake yet</td><td>Single-source by design today; marked as such. Next step: CloudWatch / Azure Monitor / Cloud Monitoring metrics as the second source.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Checks that run after every refresh</h3>
+  <p class="muted small">Nine checks write to <code>gold.dq_results</code> and publish failure and warning counts as alarmed metrics. Separately, every silver and gold write is cast to its contract, so a schema drift fails the run before anything is published.</p>
+  <div class="grid g2" id="dqList"></div>
+
+  <h3>Freshness SLAs (alarmed per source)</h3>
+  <div class="card" id="slaBars"></div>
+</section>
+
+<!-- ============================== DRIVERS ============================== -->
+<section id="drivers" aria-labelledby="h-drivers">
+  <div class="eyebrow">8 · Is spend rising because usage is?</div>
+  <h2 id="h-drivers">An exact bridge from last month to this month</h2>
+  <p class="lede"><code>gold.spend_monthly</code> zero-fills every channel × team env × app × model against the previous month, so each row is <b>continuing</b>, <b>new</b> or <b>stopped</b>, and splits the change into effects that add up exactly (a data-quality check proves it on every refresh). Move the sliders: two models, one cheap, one pricey.</p>
+  <div class="card">
+    <div class="grid g4">
+      <label class="f">Cheap model tokens (last month 100M) <output id="o1"></output><input type="range" id="d1" min="40" max="200" value="120"></label>
+      <label class="f">Pricey model tokens (last month 20M) <output id="o2"></output><input type="range" id="d2" min="0" max="80" value="30"></label>
+      <label class="f">Pricey model price change <output id="o3"></output><input type="range" id="d3" min="-50" max="50" value="0"></label>
+      <label class="f">New app this month <output id="o4"></output><input type="range" id="d4" min="0" max="400" step="10" value="0"></label>
+    </div>
+    <p class="small" style="margin-top:14px;font-weight:600" id="verdict" aria-live="polite"></p>
+    <div class="wfwrap"><div class="wf" id="wf" role="img" aria-label="Spend bridge"></div></div>
+    <div class="grid g2" style="margin-top:6px">
+      <ul class="dots small">
+        <li><b>Volume</b> = (tokens − last month's tokens) × last month's blended price, on the total</li>
+        <li><b>Mix</b> = per-row volume effect − total volume effect: work moving between cheap and pricey models</li>
+        <li><b>Price</b> = tokens × change in $ per token, per row</li>
+      </ul>
+      <ul class="dots small">
+        <li><b>New / stopped</b>: rows with no previous or no current month</li>
+        <li><b>Other</b>: rows without token data, so the bridge still closes</li>
+        <li>Org attributes ride along but aren't identity, so a reorg doesn't fake a stop and a start</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== DECISIONS ============================== -->
+<section id="decisions" aria-labelledby="h-dec">
+  <div class="eyebrow">9 · Decisions</div>
+  <h2 id="h-dec">What I chose, what I rejected, and why</h2>
+  <p class="lede">Each decision with the alternatives considered and when it would be worth revisiting. Filter by area; open a card for the reasoning.</p>
+  <div class="tabs no-print" id="decTabs" aria-label="Filter decisions"></div>
+  <div class="adr" id="adr"></div>
+
+  <h3>Deliberately not done (yet)</h3>
+  <div class="grid g3" id="notDone"></div>
+</section>
+
+<!-- ============================== HARD PARTS ============================== -->
+<section id="hard" aria-labelledby="h-hard">
+  <div class="eyebrow">10 · Watch-outs &amp; growth</div>
+  <h2 id="h-hard">The hard parts, the assumptions, and next quarter</h2>
+  <p class="brief"><b>Brief:</b> hard parts, forced assumptions, and how the design copes with a new provider or model.</p>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h4>Hard parts met while building it</h4><ul class="dots small" id="hardList"></ul></div>
+    <div class="card"><h4>Assumptions the design makes</h4><ul class="dots small" id="assumeList"></ul></div>
+  </div>
+
+  <h3>A new provider or model shows up</h3>
+  <div class="seg no-print" role="group" aria-label="Scenario" id="extSeg">
+    <button type="button" aria-pressed="true" data-v="provider">New provider</button>
+    <button type="button" aria-pressed="false" data-v="model">New model</button>
+    <button type="button" aria-pressed="false" data-v="channel">Known model, new cloud</button>
+  </div>
+  <ol class="steps" id="extSteps" aria-live="polite"></ol>
+  <p class="legend" style="margin-top:12px"><span><i class="sw" style="background:var(--ink);border-radius:50%"></i>work to do</span><span><i class="sw" style="background:var(--good);border-radius:50%"></i>already automatic</span></p>
+</section>
+
+<footer>
+  <p><b>Helias AI spend visibility</b> · Virtasant case study · Charita Koya · December 2026.</p>
+  <p style="margin-top:6px">Built and running: provider estates and the lakehouse in Pulumi (<code>infra/</code>), the dashboard in Next.js (<code>dashboard/</code>). Detail in <code>ARCHITECTURE.md</code>. Helias and its teams are fictional; the clouds, bills and pipeline are real. No account identifiers appear in this page.</p>
+</footer>
+</main>
+
+<script>
+"use strict";
+/* ---------------------------------------------------------------- helpers */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const usd = (v) => (Math.abs(v) >= 1000 ? `$${(v / 1000).toFixed(1)}K` : `$${v.toFixed(0)}`);
+const sgn = (v) => (v > 0.5 ? "+" : v < -0.5 ? "−" : "") + usd(Math.abs(v));
+
+/** Accessible tab list: buttons with aria-selected, arrow-key navigation. */
+function tabs(container, items, onSelect, { label = (i) => i.label, swatch = null, initial = 0 } = {}) {
+  container.innerHTML = items
+    .map((it, i) => `<button type="button" class="tab" role="tab" aria-selected="${i === initial}" tabindex="${i === initial ? 0 : -1}" data-i="${i}">${swatch ? `<i class="sw" style="background:${swatch(it)}"></i>` : ""}${esc(label(it))}</button>`)
+    .join("");
+  const btns = $$("button", container);
+  const pick = (i, focus) => {
+    btns.forEach((b, j) => { b.setAttribute("aria-selected", j === i); b.tabIndex = j === i ? 0 : -1; });
+    if (focus) btns[i].focus();
+    onSelect(items[i], i);
+  };
+  btns.forEach((b, i) => {
+    b.addEventListener("click", () => pick(i));
+    b.addEventListener("keydown", (e) => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (d) { e.preventDefault(); pick((i + d + btns.length) % btns.length, true); }
+    });
+  });
+  pick(initial);
+}
+/** Toggle-button group (aria-pressed), one pressed at a time. */
+function pressGroup(container, onSelect) {
+  const btns = $$("button", container);
+  btns.forEach((b) => b.addEventListener("click", () => {
+    btns.forEach((x) => x.setAttribute("aria-pressed", x === b));
+    onSelect(b.dataset.v);
+  }));
+  onSelect(btns.find((b) => b.getAttribute("aria-pressed") === "true").dataset.v);
+}
+
+/* ---------------------------------------------------------------- data: channels & sources */
+const CH = {
+  openai: { name: "OpenAI", color: "var(--c-openai)", type: "direct" },
+  anthropic: { name: "Anthropic (Claude)", color: "var(--c-anthropic)", type: "direct" },
+  gemini: { name: "Google AI Studio (Gemini)", color: "var(--c-gemini)", type: "direct" },
+  bedrock: { name: "AWS Bedrock", color: "var(--c-bedrock)", type: "cloud" },
+  "azure-openai": { name: "Azure OpenAI / Foundry", color: "var(--c-azure)", type: "cloud" },
+  vertex: { name: "GCP Vertex AI", color: "var(--c-vertex)", type: "cloud" },
+};
+const SOURCES = [
+  { ch: "openai", short: "OA",
+    spend: "Costs API (admin key): daily buckets in USD per project, line item, API key and model, with list amount.",
+    usage: "Usage API: hourly buckets of input, cached, output tokens and requests per project, key and model.",
+    team: "Project → team env", app: "API key id → key lookup (dated) → app",
+    lag: "minutes to hours; SLA 26 h", cur: "USD",
+    cant: "No tags or labels anywhere; no per-request cost; costs only daily. The API key is the only thing that identifies an app, so every key must be registered.",
+    trust: "Costs API is the invoice basis. Usage API is an independent second source, reconciled on tokens.",
+    m: { detail: 4, fresh: 4, trust: 4, attr: 3 } },
+  { ch: "anthropic", short: "AN",
+    spend: "Cost report (Admin API): hourly buckets per workspace, API key and model, in cents.",
+    usage: "Usage report: uncached input, cached input, cache-write and output tokens, per workspace, key and model.",
+    team: "Workspace → team env", app: "API key id → key lookup → app",
+    lag: "minutes to hours; SLA 26 h", cur: "USD cents → dollars",
+    cant: "No token split in the cost report (tokens come from the usage report); no tags; keys can only be created in the Console, so their ids are recorded by hand.",
+    trust: "Cost report is of record; reconciled with the usage report on requests.",
+    m: { detail: 4, fresh: 4, trust: 4, attr: 3 } },
+  { ch: "gemini", short: "GM",
+    spend: "No billing API of its own: Cloud Billing detailed usage export to BigQuery, SKU lines per project (\"Gemini 3.5 Flash Lite Input\").",
+    usage: "No usage API. Token quantities come from the billing SKUs only.",
+    team: "Folder of the app project → team env", app: "One GCP project per app (AI Studio bills stop at the project)",
+    lag: "several hours to a day; SLA 48 h", cur: "billing account currency (CAD) → USD",
+    cant: "No per-key split, no requests, free-tier usage shows as zero or credits. Each billing account links a limited number of projects (a real quota we hit).",
+    trust: "Single source: the export is the invoice basis. Read keyless through Workload Identity Federation.",
+    m: { detail: 3, fresh: 2, trust: 3, attr: 3 } },
+  { ch: "bedrock", short: "AWS",
+    spend: "CUR 2.0 via Data Exports: hourly line items in Parquet to S3, including Claude sold through AWS Marketplace.",
+    usage: "None in the lake today (CloudWatch invocation metrics would add it).",
+    team: "Usage account → team env", app: "Application inference profile tag app-id, else IAM principal tag of the key's user",
+    lag: "refreshed several times a day, up to ~24 h; SLA 48 h", cur: "USD",
+    cant: "Tags reach CUR only after activation as cost allocation tags, and never retroactively. Marketplace lines have no public list price. No request counts.",
+    trust: "Of record; replaced per billing period on each delivery, so restatements land automatically.",
+    m: { detail: 4, fresh: 2, trust: 4, attr: 4 } },
+  { ch: "azure-openai", short: "AZ",
+    spend: "Cost Management FOCUS 1.0 export: daily month-to-date and a monthly last-month file, Parquet to Blob, Event Grid webhook.",
+    usage: "None in the lake today (Azure Monitor metrics would add it).",
+    team: "Subscription → team env", app: "Foundry resource tag app-id, else the app id in the resource name; deployment tag → model",
+    lag: "daily, 8–24 h; SLA 50 h", cur: "billing currency → USD",
+    cant: "Keys can't be named (key1/key2), so attribution is per resource, never per key. A subscription cap limits how many team envs exist (two deferred).",
+    trust: "Of record, in an open standard (FOCUS) with BilledCost and ListCost.",
+    m: { detail: 3, fresh: 2, trust: 4, attr: 4 } },
+  { ch: "vertex", short: "VX",
+    spend: "Cloud Billing detailed usage export (same as AI Studio), Vertex AI SKUs, with the request labels of each call.",
+    usage: "None in the lake today (Cloud Monitoring would add it).",
+    team: "Project → team env", app: "Request labels app-id / cost-center / env sent on every call",
+    lag: "several hours to a day; SLA 48 h", cur: "billing account currency → USD",
+    cant: "Labels only exist if callers send them; an unlabelled call is team-only. Claude on Vertex arrives as partner-model SKUs.",
+    trust: "Single source, of record.",
+    m: { detail: 3, fresh: 2, trust: 3, attr: 3 } },
+];
+const meter = (n) => `<span class="meter" aria-label="${n} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
+
+tabs($("#srcTabs"), SOURCES, (s) => {
+  const c = CH[s.ch];
+  $("#srcPanel").innerHTML = `
+    <div class="src-head"><span class="chip" style="background:${c.color}">${s.short}</span>
+      <div><h3 style="margin:0">${c.name}</h3><span class="pill ${c.type === "cloud" ? "info" : ""}">${c.type === "cloud" ? "through a cloud" : "direct from the vendor"}</span></div></div>
+    <dl class="kv">
+      <dt>Spend from</dt><dd>${s.spend}</dd>
+      <dt>Usage from</dt><dd>${s.usage}</dd>
+      <dt>Team env from</dt><dd>${s.team}</dd>
+      <dt>App from</dt><dd>${s.app}</dd>
+      <dt>Freshness</dt><dd>${s.lag}</dd>
+      <dt>Currency</dt><dd>${s.cur}</dd>
+      <dt>Trust</dt><dd>${s.trust}</dd>
+    </dl>
+    <div class="cant" style="margin-top:14px"><h4>What it can't give you</h4>${s.cant}</div>`;
+}, { label: (s) => CH[s.ch].name, swatch: (s) => CH[s.ch].color });
+
+$("#srcMatrix").innerHTML = `<thead><tr><th>Channel</th><th>Billing source</th><th>Usage API</th><th>Detail</th><th>Freshness</th><th>Trust</th><th>Attribution signal</th></tr></thead><tbody>${SOURCES.map((s) => `
+  <tr><td class="k"><i class="sw" style="background:${CH[s.ch].color};margin-right:6px"></i>${CH[s.ch].name}</td>
+  <td>${["openai", "anthropic"].includes(s.ch) ? "Admin cost API" : s.ch === "bedrock" ? "CUR 2.0" : s.ch === "azure-openai" ? "FOCUS export" : "BigQuery billing export"}</td>
+  <td>${["openai", "anthropic"].includes(s.ch) ? '<span class="pill good">yes</span>' : '<span class="pill">no</span>'}</td>
+  <td>${meter(s.m.detail)}</td><td>${meter(s.m.fresh)}</td><td>${meter(s.m.trust)}</td><td>${meter(s.m.attr)}</td></tr>`).join("")}
+  <tr><td class="k"><i class="sw" style="background:var(--c-fx);margin-right:6px"></i>FX (Bank of Canada)</td><td>daily rates, business days</td><td>—</td><td colspan="4" class="small muted">Carried forward over weekends and flagged <code>carried_forward</code>; every converted line records its rate and rate date. SLA 100 h.</td></tr></tbody>`;
+
+/* ---------------------------------------------------------------- architecture */
+const ARCH = [
+  { h: "Providers", nodes: Object.keys(CH).map((k) => ({ id: "p-" + k, t: CH[k].name, s: CH[k].type, color: CH[k].color })) },
+  { h: "Landing", layer: "var(--l-landing)", nodes: [{ id: "landing", t: "S3 landing", s: "originals, untouched", items: ["API responses (JSON.gz)", "CUR 2.0 Parquet", "FOCUS Parquet", "_dims · _state · _locks"] }] },
+  { h: "Bronze", layer: "var(--l-bronze)", nodes: [{ id: "bronze", t: "bronze.*", s: "typed 1:1 per source", items: ["openai_costs", "openai_usage", "anthropic_cost", "anthropic_usage", "gcp_billing", "aws_cur", "azure_costs", "fx_rates", "registry_snapshots"] }] },
+  { h: "Silver", layer: "var(--l-silver)", nodes: [{ id: "silver", t: "silver.*", s: "conformed, attributed, USD", items: ["cost_line", "usage_line", "fx_daily", "dim_team_env", "dim_app", "dim_scope", "dim_key", "dim_model"] }] },
+  { h: "Gold", layer: "var(--l-gold)", nodes: [{ id: "gold", t: "gold.*", s: "answers at question grain", items: ["spend_daily ★", "usage_daily", "model_unit_cost_daily", "spend_monthly", "budget_monthly", "reconciliation_daily", "dq_results", "pipeline_health", "month_close", "restatements"] }] },
+  { h: "People", nodes: [{ id: "dash", t: "Dashboard", s: "10 views" }, { id: "sql", t: "Athena SQL", s: "saved queries" }, { id: "alarms", t: "Alarms", s: "SNS email" }] },
+];
+const ARCH_DETAIL = {
+  "p-openai": ["OpenAI", "Polled every 5 minutes by <code>collect-openai</code> with an admin key from Secrets Manager: Costs API and Usage API.", ["Lambda", "EventBridge 5 min", "7-day re-read"]],
+  "p-anthropic": ["Anthropic", "Polled every 5 minutes by <code>collect-anthropic</code>: cost and usage reports from the Admin API.", ["Lambda", "EventBridge 5 min", "7-day re-read"]],
+  "p-gemini": ["Google AI Studio", "Its cost lands in the Cloud Billing export in BigQuery; <code>collect-gcp</code> reads it every 5 minutes.", ["BigQuery", "WIF, no keys", "watermark ≥"]],
+  "p-vertex": ["Vertex AI", "Same BigQuery export, one dataset per billing account. Read with Workload Identity Federation from the AWS collector role: no service-account key exists.", ["BigQuery", "WIF, no keys"]],
+  "p-bedrock": ["AWS Bedrock", "CUR 2.0 is a native Data Export straight into the landing bucket. The manifest's S3 event triggers <code>load-aws-cur</code>.", ["Data Exports", "S3 event", "hourly sweep"]],
+  "p-azure-openai": ["Azure OpenAI / Foundry", "Two FOCUS exports (daily month-to-date, monthly last month) write Parquet to Blob; Event Grid calls a webhook that runs <code>load-azure-focus</code>, which reads with a SAS.", ["FOCUS 1.0", "Event Grid", "hourly sweep"]],
+  landing: ["Landing: originals as received", "Every API response (gzipped JSON) and export file (Parquet) is kept exactly as received under <code>&lt;provider&gt;/&lt;dataset&gt;/dt=YYYY-MM-DD/</code>. Versioned, encrypted, private, with a lifecycle policy. Anything downstream can be rebuilt from here.", ["S3", "versioned", "SSE"]],
+  bronze: ["Bronze: typed, one table per source", "Eight Iceberg tables, one per source, each line as the provider reported it plus lineage (<code>raw</code>, <code>_row_key</code>, <code>_ingested_at</code>, <code>_source</code>). Partitioned by month or billing period. Polling sources write only changed rows; CUR and Azure replace their billing period per delivery. One run per collector at a time (S3 conditional-write lock).", ["S3 Tables (Iceberg)", "partitioned by month", "idempotent"]],
+  silver: ["Silver: conformed and attributed", "<code>cost_line</code> and <code>usage_line</code>: one row per provider line, mapped from each source by one small SQL file to one contract. One set of rules: attribution ladder, canonical model, token type, USD at the day's rate, invoice month, stable <code>line_id</code>, lineage. Dated dimensions resolve the org as of each usage day.", ["Athena UNLOAD", "PyIceberg atomic replace", "contracts"]],
+  gold: ["Gold: business tables", "<code>spend_daily</code> (central fact), <code>usage_daily</code>, <code>model_unit_cost_daily</code>, <code>spend_monthly</code>, <code>budget_monthly</code>, <code>reconciliation_daily</code>, plus <code>dq_results</code>, <code>pipeline_health</code>, <code>month_close</code>, <code>restatements</code>. Rebuilt per changed month, every 5 minutes, only when something changed.", ["incremental by partition", "quality checks after write"]],
+  dash: ["Dashboard", "Next.js app over gold: overview, breakdown, usage, drivers, channels &amp; price, budgets, waste, attribution, trust, explore. Gold is small, so the server loads it once, caches it, and the browser slices it instantly. Every filter lives in the URL.", ["Next.js 16", "Athena", "As-of / Current toggle"]],
+  sql: ["Athena SQL", "Workgroup <code>helias-billing</code> over the Glue federated catalog, with IAM access control. Saved queries are the starting points for analysts (Athena can't create views over S3 Tables).", ["serverless", "pay per query"]],
+  alarms: ["Alarms", "26 CloudWatch alarms to SNS: Lambda errors, dead-letter queue, data-quality failures, per-source freshness against SLA, collector heartbeats, credential expiry, restatements.", ["CloudWatch", "SNS"]],
+};
+$("#arch").innerHTML = ARCH.map((col, i) => `
+  ${i ? '<div class="flow" aria-hidden="true"><i></i><i></i></div>' : ""}
+  <div class="col"><div class="colh">${col.h}</div>
+  ${col.nodes.map((n) => `<button type="button" class="node ${col.layer ? "layer" : ""}" aria-pressed="false" data-id="${n.id}" style="${col.layer ? `border-top-color:${col.layer}` : ""}">
+    <b>${n.color ? `<i class="sw" style="background:${n.color}"></i>` : ""}${esc(n.t)}</b><span class="muted">${esc(n.s)}</span>${n.items ? `<ul class="clean layer-items">${n.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</button>`).join("")}
+  </div>`).join("");
+function showArch(id) {
+  $$("#arch .node").forEach((n) => n.setAttribute("aria-pressed", n.dataset.id === id));
+  const [t, body, chips] = ARCH_DETAIL[id];
+  $("#archDetail").innerHTML = `<h4>${t}</h4><p class="small" style="max-width:90ch">${body}</p><div class="row">${chips.map((c) => `<span class="pill info">${c}</span>`).join("")}</div>`;
+}
+$$("#arch .node").forEach((n) => n.addEventListener("click", () => showArch(n.dataset.id)));
+showArch("silver");
+
+/* ---------------------------------------------------------------- trace one line */
+const k = (s) => `<span class="key">${s}</span>`, st = (s) => `<span class="str">"${s}"</span>`, nm = (s) => `<span class="num">${s}</span>`, cm = (s) => `<span class="cm">-- ${s}</span>`, nw = (s) => `<span class="new">${s}</span>`;
+const TRACE = [
+  { t: "Provider", s: "CUR 2.0 row",
+    rec: [cm("one hourly CUR line, as AWS writes it"), `${k("line_item_usage_account_id")}: ${st("&lt;care-bot account&gt;")}`, `${k("line_item_resource_id")}: ${st("arn:aws:bedrock:…:application-inference-profile/…")}`, `${k("resource_tags")}: { ${k("user_app_id")}: ${st("app2201")}, ${k("user_env")}: ${st("prod")}, ${k("user_cost_center")}: ${st("cc-2200")} }`, `${k("product.model")}: ${st("Claude Haiku 4.5")}`, `${k("line_item_usage_type")}: ${st("USE1-…-input-tokens")}`, `${k("pricing_unit")}: ${st("1K tokens")}`, `${k("line_item_usage_amount")}: ${nm("820")}`, `${k("line_item_unblended_cost")}: ${nm("0.82")}`, `${k("line_item_currency_code")}: ${st("USD")}`],
+    note: "<h4>What AWS knows</h4><p class='small'>The account (our team env), the resource (the app's own inference profile) and its tags, once activated as cost allocation tags. Nothing about Helias's org chart.</p>" },
+  { t: "Landing", s: "the file itself",
+    rec: [cm("kept byte for byte"), `${k("s3://helias-billing-landing-…/aws/cur/")}…${st("/data/BILLING_PERIOD=2026-12/…parquet")}`, `${k("manifest")}: ${st("…Manifest.json")} ${cm("S3 event → load-aws-cur")}`],
+    note: "<h4>Why keep originals</h4><p class='small'>An auditor can always be shown the exact file a number came from, and any bug downstream can be fixed by replaying from here.</p>" },
+  { t: "Bronze", s: "bronze.aws_cur",
+    rec: [cm("same columns, typed, plus lineage"), `…all CUR columns…`, nw(`${k("billing_period")}: ${st("2026-12")}`) + " " + cm("partition"), nw(`${k("_source")}: ${st("aws/cur/…/part-0001.parquet")}`), nw(`${k("_ingested_at")}: ${st("2026-12-25T06:12:03Z")}`)],
+    note: "<h4>One table per source</h4><p class='small'>Bronze never interprets. Each delivery replaces its billing period atomically, so a restated month simply lands as a new snapshot.</p>" },
+  { t: "Silver", s: "silver.cost_line",
+    rec: [cm("one row per provider line, one contract for every channel"), `${k("line_id")}: ${st("…")} ${cm("stable across rebuilds")}`, `${k("usage_date")}: ${nm("2026-12-24")}  ${k("invoice_month")}: ${nm("2026-12-01")}`, `${k("provider")}: ${st("bedrock")}  ${k("platform")}: ${st("aws")}`, nw(`${k("team_env")}: ${st("customer-care--prod")}  ${k("team")}: ${st("customer-care")}  ${k("department")}: ${st("ecommerce")}`), nw(`${k("cost_center")}: ${st("cc-2200")}  ${k("app_id")}: ${st("app2201")}  ${k("app_short_name")}: ${st("care-bot")}`), nw(`${k("attribution")}: ${st("resource-tag")}`), nw(`${k("model")}: ${st("claude-haiku-4.5")}  ${k("model_vendor")}: ${st("anthropic")}  ${k("model_family")}: ${st("claude-haiku")}`), nw(`${k("token_type")}: ${st("input")}  ${k("tokens")}: ${nm("820000")}`), `${k("cost")}: ${nm("0.82")} ${k("currency")}: ${st("USD")} → ${nw(`${k("cost_usd")}: ${nm("0.82")}`)}`, `${k("bronze_table")}: ${st("aws_cur")}  ${k("bronze_source")}: ${st("…part-0001.parquet")}`],
+    note: "<h4>Where meaning is added</h4><ul class='dots small'><li>account → team env → team, department, cost center (as of the usage day)</li><li>profile tag → app, recorded as <code>resource-tag</code></li><li>\"Claude Haiku 4.5\" → canonical <code>claude-haiku-4.5</code>, vendor anthropic (sold by AWS)</li><li>1K-token pricing unit → a token count</li></ul>" },
+  { t: "Gold", s: "gold.spend_daily",
+    rec: [cm("summed to the central grain"), `${k("usage_date")}: ${nm("2026-12-24")}  ${k("channel")}: ${st("bedrock")}  ${k("channel_type")}: ${st("cloud")}`, `${k("team_env")}: ${st("customer-care--prod")}  ${k("app_id")}: ${st("app2201")}`, `${k("model")}: ${st("claude-haiku-4.5")}  ${k("token_type")}: ${st("input")}  ${k("attribution")}: ${st("resource-tag")}`, `${k("current_team_env")}: ${st("customer-care--prod")} ${cm("org as of today")}`, `${k("cost_usd")}: ${nm("19.68")}  ${k("list_cost_usd")}: ${nm("19.68")}  ${k("discount_usd")}: ${nm("0")}`, `${k("tokens")}: ${nm("19680000")}  ${k("line_count")}: ${nm("24")}  ${k("key_retired")}: ${nm("false")}`],
+    note: "<h4>24 hourly lines → 1 row</h4><p class='small'>Every channel lands in the same row shape, so \"Claude Haiku spend by team across Anthropic, Bedrock and Vertex\" is a GROUP BY, not a project.</p>" },
+  { t: "Dashboard", s: "the answer",
+    rec: [cm("what a person sees"), `Spend breakdown › ecommerce › customer-care › care-bot`, `  AWS Bedrock · claude-haiku-4.5      ${nm("$19.68")}  ${cm("Dec 24")}`, `Channels & price › claude-haiku-4.5`, `  Anthropic ${nm("$1.36")} / 1M · AWS Bedrock ${nm("$1.54")} / 1M  ${cm("illustrative")}`],
+    note: "<h4>Clickable back to the source</h4><p class='small'>Every number in the dashboard is a filter on gold, and every gold row has <code>line_count</code> and lineage back to bronze and the original file.</p>" },
+];
+tabs($("#traceSteps"), TRACE, (s) => {
+  $("#traceRec").innerHTML = s.rec.join("\n");
+  $("#traceNote").innerHTML = s.note;
+}, { label: (s) => s.t, initial: 3 });
+$$("#traceSteps .tab").forEach((b, i) => { b.className = "step"; b.innerHTML = `<b>${i + 1}. ${TRACE[i].t}</b>${TRACE[i].s}`; });
+
+/* ---------------------------------------------------------------- data model */
+const T = {
+  dim_team_env: { lane: 0, one: "A team env's place in the org for a date range", pk: ["team_env", "valid_from"], cols: ["team", "team_name", "env", "cost_center", "department", "sub_department", "monthly_budget_usd", "valid_to"], rel: { cost_line: "team_env + usage_date in [valid_from, valid_to)", usage_line: "team_env + usage_date", budget_monthly: "team_env + month" }, note: "Dated (SCD type 2) from registry snapshots. A reorg is a new row from its effective date." },
+  dim_app: { lane: 0, one: "An app's owning team for a date range", pk: ["app_id", "valid_from"], cols: ["short_name", "app_name", "team", "cost_center", "valid_to"], rel: { cost_line: "app_id + usage_date", usage_line: "app_id + usage_date" }, note: "App ids are permanent; ownership is dated (owner_since)." },
+  dim_scope: { lane: 0, one: "A provider container or resource mapped to a team env (and app)", pk: ["platform", "scope_id", "valid_from"], cols: ["scope_type", "team_env", "app_id", "valid_to"], rel: { cost_line: "platform + scope_id (account, subscription, project, workspace) or resource id", usage_line: "platform + scope_id" }, note: "Account ids, subscription ids, project and workspace ids, and app-owned resources (inference profiles, Foundry resources, AI Studio projects). Written by Pulumi, so it never drifts from what exists." },
+  dim_key: { lane: 0, one: "An API key ever issued, with its own from/to dates", pk: ["provider", "key_id"], cols: ["key_name", "app_id", "short_name", "team", "cost_center", "env", "valid_from", "valid_to"], rel: { cost_line: "provider + key_id", usage_line: "provider + key_id" }, note: "From key-lookup.csv. Rotated and retired keys keep their rows; a line after valid_to is flagged key_retired." },
+  dim_model: { lane: 0, one: "A model alias → canonical model, vendor, family", pk: ["alias"], cols: ["model", "vendor", "family"], rel: { cost_line: "normalised model key = alias", usage_line: "normalised model key = alias" }, note: "From registry/models.yaml. Unknown models keep their normalised key and are flagged model_mapped = false." },
+  fx_daily: { lane: 0, one: "Units of a currency one USD buys, per day", pk: ["currency", "rate_date"], cols: ["units_per_usd", "published_date", "carried_forward"], rel: { cost_line: "currency + usage_date" }, note: "Bank of Canada, carried forward over weekends and holidays." },
+  cost_line: { lane: 1, one: "One billed line from any provider", pk: ["line_id"], fk: ["team_env", "app_id", "model", "currency"], cols: ["usage_date", "usage_month", "invoice_month", "provider", "platform", "scope_id", "key_id", "resource_id", "team", "department", "sub_department", "cost_center", "env", "model_raw", "model_vendor", "model_family", "model_mapped", "attribution", "charge_type", "token_type", "usage_quantity", "usage_unit", "tokens", "cost", "list_cost", "units_per_usd", "fx_rate_date", "cost_usd", "list_cost_usd", "bronze_table", "bronze_row_key", "bronze_source"], rel: { spend_daily: "aggregated", spend_monthly: "aggregated", budget_monthly: "aggregated", model_unit_cost_daily: "aggregated", reconciliation_daily: "billing side" }, note: "Partitioned by usage_month. Money of record. Never joined row-to-row with usage_line." },
+  usage_line: { lane: 1, one: "One usage-API line (OpenAI, Claude)", pk: ["line_id"], fk: ["team_env", "app_id", "model"], cols: ["usage_date", "usage_month", "provider", "scope_id", "key_id", "attribution", "input_tokens", "cached_input_tokens", "cache_write_tokens", "output_tokens", "requests", "bronze_table", "bronze_source"], rel: { usage_daily: "aggregated", reconciliation_daily: "usage side", model_unit_cost_daily: "tokens where billing has none", spend_monthly: "Claude's tokens" }, note: "Same attribution as cost_line, so both can be grouped by the same keys." },
+  spend_daily: { lane: 2, central: true, one: "Day × channel × team env × app × model × token type × attribution", pk: ["grain_key"], cols: ["usage_date", "usage_month", "channel", "platform", "channel_type", "team_env", "team", "department", "sub_department", "cost_center", "env", "current_team_env", "current_department", "current_cost_center", "app_id", "app_short_name", "model", "model_vendor", "model_family", "token_type", "attribution", "key_retired", "cost_usd", "list_cost_usd", "discount_usd", "cost_unconverted", "tokens", "line_count"], rel: { cost_line: "source" }, note: "The central fact. grain_key = hash of the grain columns; as-of and current_* org side by side." },
+  usage_daily: { lane: 2, one: "Day × channel × team env × app × model × attribution", pk: ["grain_key"], cols: ["input_tokens", "cached_input_tokens", "cache_write_tokens", "output_tokens", "total_tokens", "requests", "current_team_env"], rel: { usage_line: "source" }, note: "Requests and cache detail; where efficiency questions are answered." },
+  model_unit_cost_daily: { lane: 2, one: "Day × channel × canonical model", pk: ["grain_key"], cols: ["cost_usd", "list_cost_usd", "billed_tokens", "usage_tokens", "usd_per_mtok", "list_usd_per_mtok", "input_usd_per_mtok", "output_usd_per_mtok", "usd_per_request"], rel: { cost_line: "source", usage_line: "tokens for Claude" }, note: "Prices for the same work, comparable across channels." },
+  spend_monthly: { lane: 2, one: "Month × channel × team env × app × model, vs previous month", pk: ["grain_key"], cols: ["status", "spend_usd", "prev_spend_usd", "tokens", "prev_tokens", "volume_usd", "price_usd", "new_usd", "stopped_usd", "other_usd"], rel: { cost_line: "source", usage_line: "Claude's tokens" }, note: "Zero-filled; the effects add up exactly to the change." },
+  budget_monthly: { lane: 2, one: "Team env × month", pk: ["grain_key"], cols: ["budget_usd", "spend_usd", "days_elapsed", "forecast_usd", "spend_pct_of_budget"], rel: { cost_line: "source", dim_team_env: "budget as of the month" }, note: "Run-rate forecast against the budget in force that month." },
+  reconciliation_daily: { lane: 2, one: "Day × channel × team env × model × metric", pk: ["grain_key"], cols: ["metric", "usage_api_value", "billing_value", "delta", "delta_pct", "cost_usd", "status"], rel: { cost_line: "billing side", usage_line: "usage side" }, note: "match · mismatch · billing_only · usage_only · provisional." },
+  "dq_results · pipeline_health · month_close · restatements": { lane: 2, one: "Operational tables: checks per run, freshness per source, frozen months and later changes", pk: ["run_id / source / month"], cols: ["check_name", "status", "detail", "last_commit_at", "age_hours", "sla_hours", "closed_usd", "current_usd", "delta_usd"], rel: {}, note: "What the Trust view and the alarms read." },
+};
+const LANES = ["Dimensions (silver, dated)", "Facts (silver)", "Gold"];
+$("#erd").innerHTML = LANES.map((l, i) => `<div class="lane"><h4>${l}</h4>${Object.entries(T).filter(([, t]) => t.lane === i).map(([n, t]) => `<button type="button" class="tcard" aria-pressed="false" data-t="${esc(n)}"><b>${esc(n)}${t.central ? ' <span class="pill warn" style="font-family:system-ui">central</span>' : ""}</b><span>${esc(t.one)}</span></button>`).join("")}</div>`).join("");
+function relatedOf(name) {
+  const out = new Map(Object.entries(T[name].rel));
+  for (const [n, t] of Object.entries(T)) if (t.rel[name] && !out.has(n)) out.set(n, t.rel[name]);
+  return out;
+}
+function showTable(name) {
+  const t = T[name], rel = relatedOf(name);
+  $("#erd").classList.add("focus");
+  $$("#erd .tcard").forEach((c) => { c.setAttribute("aria-pressed", c.dataset.t === name); c.classList.toggle("rel", rel.has(c.dataset.t)); });
+  $("#tableDetail").innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h4 class="mono" style="font-size:15px">${esc(name)}</h4><span class="small muted">${esc(t.note)}</span></div>
+    <p style="margin-top:6px"><b>One row is:</b> ${esc(t.one)}</p>
+    <div class="cols">${t.pk.map((c) => `<code class="pk" title="key">${esc(c)} 🔑</code>`).join("")}${(t.fk || []).map((c) => `<code class="fk" title="joins a dimension">${esc(c)}</code>`).join("")}${t.cols.map((c) => `<code>${esc(c)}</code>`).join("")}</div>
+    ${rel.size ? `<div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>Related table</th><th>How</th></tr></thead><tbody>${[...rel].map(([n, how]) => `<tr><td class="k mono" style="font-size:13px">${esc(n)}</td><td class="small">${esc(how)}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+}
+$$("#erd .tcard").forEach((c) => c.addEventListener("click", () => showTable(c.dataset.t)));
+showTable("spend_daily");
+
+const GRAIN = [
+  ["day", "The finest grain every billing source shares (OpenAI costs and Azure FOCUS are daily). Matches how budgets and month close work."],
+  ["channel", "The same model bought through different channels is different spend at a different price. Without it, \"which channel is cheapest\" can't be asked."],
+  ["team env", "The billing boundary that every bill carries. Team, department, sub-department and cost center are attributes resolved from it as of the day, so they don't multiply the grain."],
+  ["app", "The product or application: what leadership means by \"by product\". Nullable when only the team is known (team-scope)."],
+  ["model", "Canonical model, so it is comparable across channels; vendor and family ride along as attributes."],
+  ["token type", "Input, cached, cache-write and output tokens are priced 4–10× apart. Without it, a shift to longer answers looks like a price rise."],
+  ["attribution", "How the line was tied to an owner. Keeping it in the grain makes coverage a sum, and lets anyone exclude weakly attributed spend."],
+];
+$("#grain").innerHTML = GRAIN.map(([g], i) => `${i ? '<span class="x" aria-hidden="true">×</span>' : ""}<button type="button" class="g" aria-pressed="false" data-i="${i}">${g}</button>`).join("");
+const showGrain = (i) => {
+  $$("#grain .g").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.i === i));
+  $("#grainWhy").innerHTML = `<h4>${GRAIN[i][0]}</h4><p class="small">${GRAIN[i][1]}</p>`;
+};
+$$("#grain .g").forEach((b) => b.addEventListener("click", () => showGrain(+b.dataset.i)));
+showGrain(2);
+
+/* ---------------------------------------------------------------- org: registry */
+const REG = [
+  { dep: "ecommerce", depName: "Digital & E-commerce", sub: "online-store", team: "storefront", teamName: "Storefront", cc: "cc-2100", apps: [
+    { id: "app2101", short: "search", name: "Product Search", since: "2026-01-15", ch: ["openai", "gemini", "azure-openai"] },
+    { id: "app2102", short: "fit-advisor", name: "Fit Advisor", since: "2026-03-01", ch: ["anthropic", "bedrock"], br: ["claude-haiku", "nova-lite"] }] },
+  { dep: "ecommerce", depName: "Digital & E-commerce", sub: "customer-service", team: "customer-care", teamName: "Customer Care", cc: "cc-2200", apps: [
+    { id: "app2201", short: "care-bot", name: "Care Bot", since: "2026-02-01", ch: ["anthropic", "openai", "bedrock"], br: ["claude-haiku", "nova-micro"] }] },
+  { dep: "design", depName: "Design & Product", sub: "trend-design", team: "trend-studio", teamName: "Trend Studio", cc: "cc-3100", apps: [
+    { id: "app3101", short: "trend-radar", name: "Trend Radar", since: "2026-01-20", ch: ["gemini", "vertex", "openai"] },
+    { id: "app3102", short: "sketch-gen", name: "Sketch Generator", since: "2026-04-10", ch: ["openai", "azure-openai"] }] },
+  { dep: "supply-chain", depName: "Supply Chain & Logistics", sub: "merchandise-planning", team: "demand-planning", teamName: "Demand Planning", cc: "cc-4100", apps: [
+    { id: "app4101", short: "demand-ai", name: "Demand AI", since: "2026-02-15", ch: ["vertex", "bedrock", "gemini"], br: ["nova-micro", "nova-lite"] }] },
+  { dep: "supply-chain", depName: "Supply Chain & Logistics", sub: "logistics", team: "fulfillment", teamName: "Fulfillment", cc: "cc-4200", apps: [
+    { id: "app4201", short: "returns-ai", name: "Returns AI", since: "2026-07-01", ch: ["bedrock", "anthropic"], br: ["nova-micro", "claude-haiku"] }] },
+  { dep: "stores", depName: "Stores", sub: "store-operations", team: "store-ops", teamName: "Store Ops", cc: "cc-5100", apps: [
+    { id: "app5101", short: "store-assist", name: "Store Assist", since: "2026-03-15", ch: ["azure-openai", "openai"] }] },
+  { dep: "marketing", depName: "Marketing & Brand", sub: "brand-content", team: "content-studio", teamName: "Content Studio", cc: "cc-6100", apps: [
+    { id: "app6101", short: "copywriter", name: "Copywriter", since: "2026-01-10", ch: ["anthropic", "gemini", "openai"], rot: 2 }] },
+  { dep: "corporate", depName: "Corporate", sub: "finance", team: "fpa", teamName: "FP&A", cc: "cc-7100", apps: [
+    { id: "app7101", short: "invoice-ai", name: "Invoice AI", since: "2026-03-01", ch: ["openai", "anthropic"] }] },
+  { dep: "technology", depName: "Technology", sub: "platform-engineering", team: "ai-platform", teamName: "AI Platform", cc: "cc-1300", apps: [
+    { id: "app1301", short: "llm-gateway", name: "LLM Gateway", since: "2026-01-01", ch: ["openai", "anthropic", "gemini", "vertex", "azure-openai", "bedrock"], br: ["claude-haiku", "nova-micro", "nova-lite"] }] },
+];
+const SEP = "--", PREFIX = "hl";
+const join = (...p) => p.join(SEP);
+const N = {
+  teamEnv: (team, env) => join(team, env),
+  app: (app, short, env) => join(app, short, env),
+  key: (app, short, env, rot = 1) => join(app, short, env, String(rot).padStart(2, "0")),
+  global: (name) => join(PREFIX, name),
+  bedrock: (name) => name.replaceAll(SEP, "_"),
+};
+function namesFor(t, a, env = "prod") {
+  const te = N.teamEnv(t.team, env), an = N.app(a.id, a.short, env), kn = N.key(a.id, a.short, env, a.rot || 1);
+  const rows = [];
+  for (const ch of a.ch) {
+    if (ch === "openai") rows.push(["openai", `project ${te}`, `service account ${an}`, kn, `openai/${kn}`]);
+    if (ch === "anthropic") rows.push(["anthropic", `workspace ${te}`, `service account ${an}`, kn, `anthropic/${kn}`]);
+    if (ch === "gemini") rows.push(["gemini", `folder ${t.team} (project per app)`, `project ${N.global(an)}`, kn, `gemini/${kn}`]);
+    if (ch === "vertex") rows.push(["vertex", `project ${N.global(te)}`, `service account ${an} + labels`, kn, "—"]);
+    if (ch === "azure-openai") rows.push(["azure-openai", `subscription ${te}`, `Foundry ${N.global(an)}`, "key1 / key2", "—"]);
+    if (ch === "bedrock") rows.push(["bedrock", `account ${te}`, (a.br || []).map((m) => `profile ${N.bedrock(join(an, m))}`).join("<br>"), `IAM user ${kn}`, "—"]);
+  }
+  return rows;
+}
+const ALL_APPS = REG.flatMap((t) => t.apps.map((a) => ({ t, a })));
+$("#appPick").innerHTML = ALL_APPS.map(({ t, a }, i) => `<option value="${i}">${esc(a.name)} (${a.id})</option>`).join("");
+function showApp(i) {
+  const { t, a } = ALL_APPS[i];
+  $("#crumbs").innerHTML = [["Department", t.depName], ["Sub-department", t.sub], ["Team", t.teamName], ["Cost center", t.cc], ["Team env", N.teamEnv(t.team, "prod")], ["App", `${a.id} · ${a.short}`]]
+    .map(([l, v]) => `<span><span class="tiny muted">${l}</span><br><b>${esc(v)}</b></span>`).join('<span class="sep" aria-hidden="true">›</span>');
+  $("#nameGrid").innerHTML = `<thead><tr><th>Channel</th><th>Team env container</th><th>App's own</th><th>Key</th><th>Secret</th></tr></thead><tbody>${namesFor(t, a).map((r) => `<tr><td class="k" style="font-family:system-ui"><i class="sw" style="background:${CH[r[0]].color};margin-right:6px"></i>${CH[r[0]].name}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join("")}
+    <tr><td class="k" style="font-family:system-ui">Tags</td><td>cost-center=${t.cc} team=${t.team} env=prod</td><td colspan="3">cost-center=${t.cc} app-id=${a.id} env=prod managed-by=pulumi</td></tr>
+    <tr><td class="k" style="font-family:system-ui">Key lookup row</td><td colspan="4">openai, key_…, ${N.key(a.id, a.short, "prod", a.rot || 1)}, ${a.id}, ${a.short}, ${t.cc}, ${t.team}, prod, from ${a.since}, to —</td></tr></tbody>`;
+}
+$("#appPick").addEventListener("change", (e) => showApp(+e.target.value));
+$("#appPick").value = "2";
+showApp(2);
+
+const LEVELS = [
+  ["Company", "Helias", "helias · prefix hl", "The organization root on every provider (AWS org, Azure root management group, GCP organization, OpenAI and Claude orgs). <code>hl</code> is used only where a name must be unique across all customers."],
+  ["Department", "Digital & E-commerce", "ecommerce", "A reporting roll-up for leadership. An OU, management group and folder in the clouds; doesn't exist on direct vendors at all, which is why it is resolved from the registry rather than read from bills."],
+  ["Sub-department", "Online Store", "online-store", "A second roll-up level, same treatment as department."],
+  ["Team", "Storefront", "storefront", "The unit that owns apps, has an owner, a cost center and a budget. Slugs are permanent and used in names."],
+  ["Cost center", "Finance code", "cc-2100", "An attribute of the team for finance. It can change, so it is a tag and a dated dimension column, never part of a name."],
+  ["Team env", "Storefront in prod", "storefront--prod", "A team in one environment: the billing boundary on every provider (account, subscription, project, workspace). Budgets and hard caps apply here. Spend known only to this level is <i>team-scope</i>."],
+  ["App", "Product Search", "app2101 · search", "The product or application. A permanent id (<code>app2101</code>) plus a human short name. Can move between teams; ownership is dated with <code>owner_since</code>."],
+  ["App in env", "the app's resources", "app2101--search--prod", "What the app owns on a channel: service account, inference profile, Foundry resource, AI Studio project."],
+  ["Key", "a credential", "app2101--search--prod--01", "One per app per env per channel. <code>NN</code> is the rotation. Keys come and go; each is a dated row in the key lookup so old spend still resolves."],
+];
+$("#ladder").innerHTML = LEVELS.map(([lv, b, c], i) => `<button type="button" class="rung" aria-pressed="false" data-i="${i}"><span class="lv">${i + 1} · ${lv}</span><b>${esc(b)}</b><code>${esc(c)}</code></button>`).join("");
+const showLevel = (i) => {
+  $$("#ladder .rung").forEach((r) => r.setAttribute("aria-pressed", +r.dataset.i === i));
+  $("#ladderDetail").innerHTML = `<h4>${LEVELS[i][0]}</h4><p class="small">${LEVELS[i][3]}</p>`;
+};
+$$("#ladder .rung").forEach((r) => r.addEventListener("click", () => showLevel(+r.dataset.i)));
+showLevel(5);
+
+/* name builder */
+const SLUG = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, APPID = /^app\d{4}$/, CC = /^cc-\d{4}$/;
+function build() {
+  const team = $("#nbTeam").value.trim(), app = $("#nbApp").value.trim(), short = $("#nbShort").value.trim(), cc = $("#nbCc").value.trim();
+  const env = $("#nbEnv").value, rot = Math.max(1, Math.min(99, +$("#nbRot").value || 1)), gem = $("#nbGem").value === "1";
+  const te = N.teamEnv(team, env), an = N.app(app, short, env), kn = N.key(app, short, env, rot);
+  const rows = [["Team env container", te], ["GCP project ID (team env)", N.global(te)], ["App in env", an], ["API key", kn], ["Secret", `openai/${kn}`], ["Bedrock profile", N.bedrock(join(an, "claude-haiku"))], ["Azure Foundry resource", N.global(an)]];
+  if (gem) rows.push(["AI Studio project ID", N.global(an)]);
+  rows.push(["Env container tags", `cost-center=${cc} team=${team} env=${env}`], ["App resource tags", `cost-center=${cc} app-id=${app} env=${env}`]);
+  $("#nbOut").innerHTML = `<tbody>${rows.map(([l, v]) => `<tr><td class="k" style="font-family:system-ui">${l}</td><td>${esc(v)}</td></tr>`).join("")}</tbody>`;
+  const gp = N.global(an).length, tp = N.global(te).length;
+  const checks = [
+    [SLUG.test(team), `team slug is lowercase with single hyphens${SLUG.test(team) ? "" : " (no “--”, starts with a letter)"}`],
+    [APPID.test(app), "app id looks like app + 4 digits"],
+    [SLUG.test(short), "short name is a slug, so “--” can only ever be a separator"],
+    [CC.test(cc), "cost center looks like cc- + 4 digits (a tag, not in any name)"],
+    [tp <= 30, `team env project ID ${N.global(te)} is ${tp}/30 characters`],
+    [!gem || gp <= 30, gem ? `AI Studio project ID is ${gp}/30 characters${gp > 30 ? ` → short name must be ≤ ${short.length - (gp - 30)} characters` : ""}` : "no AI Studio project, so no 30-character limit on the app name"],
+    [kn.length <= 64, `IAM user name ${kn.length}/64 characters`],
+  ];
+  $("#nbCheck").innerHTML = checks.map(([ok, t]) => `<li><span class="${ok ? "ok" : "err"}" aria-hidden="true">${ok ? "✓" : "✕"}</span><span><span class="sr-only" style="position:absolute;left:-9999px">${ok ? "Pass:" : "Fail:"}</span>${esc(t)}</span></li>`).join("");
+}
+$$("#nbTeam,#nbApp,#nbShort,#nbCc,#nbEnv,#nbRot,#nbGem").forEach((e) => e.addEventListener("input", build));
+build();
+
+/* ---------------------------------------------------------------- attribution */
+const RULES = [
+  ["api-key", "API key", "The line names a key id; the dated key lookup gives its app, team and cost center."],
+  ["resource-tag · principal-tag · request-label · resource-name", "Tag or label on the line", "Bedrock profile tag or the key user's IAM tag; Azure Foundry resource tag or its name (hl--app2201--…); Vertex request labels."],
+  ["resource-id", "The app's own resource", "No tag, but the resource id is an app-owned scope Pulumi recorded (inference profile, Foundry resource)."],
+  ["app-project", "App project", "The container itself belongs to one app (an AI Studio project)."],
+  ["team-scope", "Team only", "Only the team env is known (e.g. a shared profile called without labels). Counted, owned by the team, flagged."],
+  ["unattributed", "No owner", "Nothing resolves. Shown as waste until someone claims it; the coverage check warns when more than 10% of spend has no app."],
+];
+const ATTR = {
+  openai: { live: [0, 4, 5], note: "<h4>Direct vendors carry no tags</h4><p class='small'>So the design creates the structure they lack: one <b>project per team env</b> (the bill always names it) and one <b>key per app</b>. The key id on every cost and usage line resolves through <code>dim_key</code>. Lines without a key (some org-level charges) fall to team scope.</p>" },
+  anthropic: { live: [0, 4, 5], note: "<h4>Workspace + key</h4><p class='small'>Same pattern: <b>workspace per team env</b>, <b>key per app</b>. Keys can only be made in the Console, so their ids are captured into <code>key-lookup.csv</code> with a CLI and published to the lake on every change.</p>" },
+  gemini: { live: [3, 4, 5], note: "<h4>A project per app</h4><p class='small'>AI Studio's bill stops at the GCP project and has no key split, so each app gets <b>its own project</b> (<code>hl--app2101--search--prod</code>) inside its team's folder. The project <i>is</i> the app.</p>" },
+  vertex: { live: [1, 4, 5], note: "<h4>Labels per request</h4><p class='small'>One project per team env; each app sends <code>app-id</code>, <code>cost-center</code> and <code>env</code> as request labels, which the billing export carries per line. An unlabelled call still lands on the team (team-scope).</p>" },
+  bedrock: { live: [1, 2, 4, 5], note: "<h4>A profile per app and model</h4><p class='small'>One account per team env; each app calls through its own <b>application inference profile</b>, tagged <code>app-id</code>. If the tag isn't in CUR yet, the IAM principal tag of the key's user, or the profile ARN recorded by Pulumi, still identifies the app.</p>" },
+  "azure-openai": { live: [1, 2, 4, 5], note: "<h4>A Foundry resource per app</h4><p class='small'>One subscription per team env (tags inherited), one <b>Foundry resource per app</b>, tagged and named <code>hl--app2201--care-bot--prod</code>. Azure keys can't be named, so the resource is the identity.</p>" },
+};
+const attrItems = Object.keys(ATTR);
+tabs($("#attrTabs"), attrItems, (ch) => {
+  const live = ATTR[ch].live;
+  $("#ladderRules").innerHTML = RULES.map(([code, t, d], i) => `<div class="rule ${live.includes(i) ? "live" : "dim"}"><span class="num">${i + 1}</span><div><b>${t}</b><p>${d}</p></div><code style="font-size:11px">${code.split(" · ")[0]}</code></div>`).join("");
+  $("#attrNote").innerHTML = ATTR[ch].note + `<p class="tiny muted" style="margin-top:10px">First match wins: <code>coalesce(key, tag, resource, project)</code> in <code>medallion.py</code>. Highlighted rungs can fire for this channel.</p>`;
+}, { label: (c) => CH[c].name, swatch: (c) => CH[c].color });
+
+/* dated attribution */
+const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep"], SPEND = [180, 210, 240, 260, 300, 330];
+pressGroup($("#asofSeg"), (v) => {
+  const max = Math.max(...SPEND);
+  $("#moveBars").innerHTML = MONTHS.map((m, i) => {
+    const moved = i >= 3, color = v === "current" || moved ? "#59A14F" : "#4E79A7";
+    return `<div class="bar"><span>${m}</span><div class="track"><span style="width:${(SPEND[i] / max) * 100}%;background:${color}"></span></div><span class="mono">${usd(SPEND[i])}</span></div>`;
+  }).join("");
+  $("#asofCaption").textContent = v === "asof"
+    ? "April–June stay on Customer Care, as they were reported. Use for finance and month close."
+    : "All months under Fulfillment, today's owner. Use for the app's full trend.";
+});
+
+/* ---------------------------------------------------------------- model normaliser */
+const CATALOG = [
+  ["gpt-4o-mini", "openai", "gpt-4o"], ["gpt-4o", "openai", "gpt-4o"], ["gpt-4.1-mini", "openai", "gpt-4.1"], ["gpt-4.1", "openai", "gpt-4.1"],
+  ["gpt-5.4-nano", "openai", "gpt-5.4"], ["gpt-5.4-mini", "openai", "gpt-5.4"], ["gpt-5.4", "openai", "gpt-5.4"], ["gpt-5.5", "openai", "gpt-5.5"],
+  ["gpt-6-luna", "openai", "gpt-6"], ["text-embedding-3-small", "openai", "text-embedding-3"], ["text-embedding-3-large", "openai", "text-embedding-3"],
+  ["claude-haiku-4.5", "anthropic", "claude-haiku", ["claude-haiku-4-5"]], ["claude-haiku-5.5", "anthropic", "claude-haiku", ["claude-haiku-5-5"]],
+  ["claude-sonnet-5.6", "anthropic", "claude-sonnet", ["claude-sonnet-5-6"]], ["claude-opus-5.6", "anthropic", "claude-opus", ["claude-opus-5-6"]],
+  ["gemini-3.5-flash-lite", "google", "gemini-flash"], ["gemini-3.8-flash", "google", "gemini-flash"], ["gemini-4-carbon", "google", "gemini-carbon"],
+  ["nova-micro", "amazon", "nova"], ["nova-lite", "amazon", "nova"],
+];
+const ALIAS = new Map();
+for (const [m, v, f, al = []] of CATALOG) for (const a of [m, ...al]) ALIAS.set(a, { model: m, vendor: v, family: f });
+const VENDOR = [[/^(gpt|o[1-9]|chatgpt|text-embedding|whisper|tts|dall-e|davinci|babbage|codex)/, "openai"], [/^claude/, "anthropic"], [/^(gemini|gemma|imagen|veo|text-bison|chat-bison)/, "google"], [/^(nova|titan)/, "amazon"], [/^llama/, "meta"], [/^(mistral|mixtral|pixtral)/, "mistral"]];
+/** Mirrors MODEL_KEY_SQL in infra/billing/collectors/src/helias_collectors/medallion.py, step by step. */
+function modelKey(raw) {
+  const steps = [];
+  let s = raw.trim();
+  const r1 = s.replace(/^((us|eu|apac|global)\.)?(anthropic|amazon|meta|mistral|cohere|ai21|openai|google)\./i, "");
+  steps.push(["drop routing prefix (us., anthropic.)", r1]); s = r1;
+  const r2 = s.replace(/([a-z0-9])([A-Z])/g, "$1-$2"); steps.push(["split CamelCase (NovaMicro)", r2]); s = r2;
+  const r3 = s.replace(/[ _]+/g, "-"); steps.push(["spaces and underscores → dashes", r3]); s = r3;
+  const r4 = s.replace(/-(\d{4}-\d{2}-\d{2}|\d{8}|v\d+(:\d+)?)$/i, ""); steps.push(["drop one trailing version (-2025-04-14, -v1:0)", r4]); s = r4;
+  const r5 = s.toLowerCase(); steps.push(["lowercase", r5]);
+  return { key: r5, steps };
+}
+function showModel() {
+  const raw = $("#mRaw").value;
+  const { key, steps } = modelKey(raw);
+  $("#mSteps").innerHTML = steps.map(([l, v], i) => `<li style="margin:6px 0"><span class="tiny muted">${i + 1}. ${l}</span><br><code>${esc(v || "∅")}</code></li>`).join("");
+  const hit = ALIAS.get(key);
+  const vendor = (VENDOR.find(([re]) => re.test(key)) || [null, "other"])[1];
+  $("#mResult").innerHTML = hit
+    ? `<div class="statusbox" style="background:var(--good-bg)"><span class="pill good">mapped</span><b class="mono" style="font-size:20px">${esc(hit.model)}</b><span class="small">vendor <b>${hit.vendor}</b> · family <b>${hit.family}</b></span><span class="tiny muted">key <code>${esc(key)}</code> found in models.yaml${hit.model !== key ? " as an alias" : ""}</span></div>`
+    : `<div class="statusbox" style="background:var(--warn-bg)"><span class="pill warn">unmapped · flagged</span><b class="mono" style="font-size:20px">${esc(key || "∅")}</b><span class="small">kept under its normalised key, vendor guessed as <b>${vendor}</b>, <code>model_mapped = false</code></span><span class="tiny muted">The <code>unmapped_models</code> check reports it until a catalog entry is added. Nothing is dropped.</span></div>`;
+}
+const EX = ["gpt-4.1-mini-2025-04-14", "Claude Haiku 4.5", "claude-haiku-4-5", "NovaMicro", "amazon.nova-lite-v1:0", "Gemini 3.5 Flash Lite", "us.anthropic.claude-haiku-4-5-20251001-v1:0", "mistral-large-2411"];
+$("#mEx").innerHTML = EX.map((e) => `<button type="button" class="tab" data-v="${esc(e)}">${esc(e)}</button>`).join("");
+$$("#mEx .tab").forEach((b) => b.addEventListener("click", () => { $("#mRaw").value = b.dataset.v; showModel(); }));
+$("#mRaw").addEventListener("input", showModel);
+showModel();
+
+const REACH = [["Claude (Haiku, Sonnet, Opus)", "anthropic", ["anthropic", "bedrock", "vertex"]], ["GPT (4o, 4.1, 5.x) and embeddings", "openai", ["openai", "azure-openai"]], ["Gemini", "google", ["gemini", "vertex"]], ["Nova", "amazon", ["bedrock"]]];
+const chOrder = ["openai", "anthropic", "gemini", "bedrock", "azure-openai", "vertex"];
+$("#reach").innerHTML = `<thead><tr><th>Model family (vendor)</th>${chOrder.map((c) => `<th><i class="sw" style="background:${CH[c].color};margin-right:5px"></i>${CH[c].name}</th>`).join("")}</tr></thead><tbody>${REACH.map(([n, v, chs]) => `<tr><td class="k">${n} <span class="muted small">(${v})</span></td>${chOrder.map((c) => `<td>${chs.includes(c) ? '<span class="pill good">✓</span>' : '<span class="muted">—</span>'}</td>`).join("")}</tr>`).join("")}</tbody>`;
+
+/* ---------------------------------------------------------------- reconciliation */
+function recon() {
+  const u = Math.max(0, +$("#rcU").value || 0), b = Math.max(0, +$("#rcB").value || 0), today = $("#rcD").value === "today";
+  const tol = Math.max(1, 0.02 * u), d = b - u;
+  const [status, tone, why] = today ? ["provisional", "info", "today is still being filled in by the provider"]
+    : u === 0 && b > 0 ? ["billing_only", "warn", "only the billing API has this day"]
+    : b === 0 && u > 0 ? ["usage_only", "warn", "only the usage API has this day"]
+    : Math.abs(d) <= tol ? ["match", "good", `|Δ| ${Math.abs(d).toLocaleString()} ≤ tolerance ${Math.round(tol).toLocaleString()}`]
+    : ["mismatch", "bad", `|Δ| ${Math.abs(d).toLocaleString()} > tolerance ${Math.round(tol).toLocaleString()}`];
+  const bg = { good: "var(--good-bg)", warn: "var(--warn-bg)", bad: "var(--bad-bg)", info: "var(--accent-bg)" }[tone];
+  $("#rcOut").style.background = bg;
+  $("#rcOut").innerHTML = `<span class="pill ${tone}">status</span><b>${status}</b><span class="tiny">${why}${u && !today ? ` · ${(d / u * 100 > 0 ? "+" : "")}${(d / u * 100).toFixed(1)}%` : ""}</span>`;
+}
+$$("#rcU,#rcB,#rcD").forEach((e) => e.addEventListener("input", recon));
+recon();
+
+const DQ = [
+  ["enrichment_conservation", "staging → silver keeps every line, cost and list cost (nothing lost or duplicated by joins)"],
+  ["silver_gold_conservation", "gold sums equal silver sums, per month: spend, list, tokens, lines"],
+  ["monthly_daily_conservation", "spend_monthly equals spend_daily for every month"],
+  ["drivers_exact", "volume + price + new + stopped + other = change, on every row"],
+  ["line_id_unique", "no duplicate silver line ids (idempotent loads)"],
+  ["fx_coverage", "every non-USD line found a rate"],
+  ["unmapped_models", "models missing from the catalog, listed by name"],
+  ["attribution_coverage", "share of spend with no app (team-scope or unattributed); warns above 10%"],
+  ["reconciliation", "count of mismatched and one-sided days in the recent window"],
+];
+$("#dqList").innerHTML = DQ.map(([n, d]) => `<div class="card" style="padding:12px 14px;display:flex;gap:10px;align-items:flex-start"><span class="pill good" style="margin-top:1px">check</span><div><code>${n}</code><p class="small" style="margin-top:4px">${d}</p></div></div>`).join("");
+const SLA = [["OpenAI cost + usage", 26, "var(--c-openai)"], ["Claude cost + usage", 26, "var(--c-anthropic)"], ["GCP billing export", 48, "var(--c-vertex)"], ["AWS CUR", 48, "var(--c-bedrock)"], ["Azure FOCUS", 50, "var(--c-azure)"], ["FX rates", 100, "var(--c-fx)"]];
+$("#slaBars").innerHTML = SLA.map(([n, h, c]) => `<div class="sla"><span>${n}</span><div class="track"><span style="width:${h}%;background:${c}"></span></div><span class="mono">${h} h</span></div>`).join("") + '<p class="tiny muted" style="margin-top:8px">SLA = the provider\'s own lag plus ours. Collectors also have heartbeats (20 min for pollers, about 2 h for event loaders), so "no new data" and "broken collector" are different alarms.</p>';
+
+/* ---------------------------------------------------------------- drivers */
+function drivers() {
+  const tA0 = 100, pA0 = 0.5, tB0 = 20, pB0 = 5; // tokens in M, $ per 1M
+  const tA1 = +$("#d1").value, tB1 = +$("#d2").value, pB1 = pB0 * (1 + +$("#d3").value / 100), fresh = +$("#d4").value;
+  $("#o1").textContent = `${tA1}M`; $("#o2").textContent = `${tB1}M`; $("#o3").textContent = `${+$("#d3").value > 0 ? "+" : ""}${$("#d3").value}%`; $("#o4").textContent = usd(fresh);
+  // Same arithmetic as gold.spend_monthly per row, and decomposition() in the dashboard for the totals.
+  const rows = [
+    { t0: tA0, s0: tA0 * pA0, t1: tA1, s1: tA1 * pA0 },
+    { t0: tB0, s0: tB0 * pB0, t1: tB1, s1: tB1 * pB1 },
+    { t0: 0, s0: 0, t1: 0, s1: fresh }, // an app that didn't exist last month
+  ];
+  let S0 = 0, S1 = 0, rowVol = 0, price = 0, fresh_ = 0, stoppedB = 0, c0 = 0, c1 = 0, base0 = 0;
+  for (const r of rows) {
+    S0 += r.s0; S1 += r.s1;
+    const status = r.s0 === 0 && r.t0 === 0 ? (r.s1 ? "new" : "none") : r.s1 === 0 && r.t1 === 0 ? "stopped" : "continuing";
+    if (status === "new") fresh_ += r.s1;
+    if (status === "stopped") stoppedB += -r.s0;
+    if (status === "continuing" && r.t0 > 0 && r.t1 > 0) {
+      rowVol += (r.t1 - r.t0) * (r.s0 / r.t0);
+      price += r.t1 * (r.s1 / r.t1 - r.s0 / r.t0);
+      c0 += r.t0; c1 += r.t1; base0 += r.s0;
+    }
+  }
+  const aggVol = c0 > 0 ? (c1 - c0) * (base0 / c0) : 0;
+  const mix = rowVol - aggVol;
+  const parts = [["Last month", S0, "base"], ["Volume", aggVol], ["Mix", mix], ["Price", price], ["New", fresh_], ["Stopped", stoppedB], ["This month", S1, "base"]];
+  const max = Math.max(S0, S1, ...(() => { let l = S0; return parts.slice(1, -1).map(([, v]) => (l += v)); })()) * 1.08;
+  let level = S0;
+  $("#wf").innerHTML = parts.map(([n, v, kind]) => {
+    let bottom = 0, h;
+    if (kind) { h = v; } else { bottom = v >= 0 ? level : level + v; h = Math.abs(v); level += v; }
+    const color = kind ? "#4E79A7" : v > 0.5 ? "#C62828" : v < -0.5 ? "#2E7D32" : "#cbd5e1";
+    const b = (bottom / max) * 100, hh = (h / max) * 100;
+    return `<div class="c"><div class="blk" style="bottom:${b}%;height:${hh}%;background:${color}"></div><div class="val" style="bottom:${b + hh}%;color:${kind ? "var(--ink)" : color}">${kind ? usd(v) : sgn(v)}</div><div class="lab">${n}</div></div>`;
+  }).join("");
+  const d = S1 - S0, effects = parts.slice(1, -1).filter(([, v]) => Math.abs(v) > 0.5).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  $("#verdict").textContent = Math.abs(d) < 0.5 ? "Spend is flat." : `Spend ${d > 0 ? "rose" : "fell"} ${usd(Math.abs(d))} (${((d / S0) * 100).toFixed(0)}%), mostly from ${effects[0] ? `${effects[0][0].toLowerCase()} (${sgn(effects[0][1])})` : "—"}. The bars add up exactly.`;
+}
+$$("#d1,#d2,#d3,#d4").forEach((e) => e.addEventListener("input", drivers));
+drivers();
+
+/* ---------------------------------------------------------------- decisions */
+const DEC = [
+  ["Sourcing", "Billing data is the number of record; usage APIs only cross-check", "Estimate cost from usage × list price; or blend both.", "Only billed cost matches the invoice: discounts, credits, free tiers and Marketplace pricing are invisible to usage × price. Usage is kept for what billing lacks (requests, cache) and for reconciliation.", "Never: but the cloud channels need a usage source to reconcile against."],
+  ["Sourcing", "Each provider's native export or admin API, read directly", "A third-party FinOps tool (Vantage, CloudZero); metering only at an LLM gateway.", "Native sources are the only ones that see every call, including teams that bypass a gateway. No new vendor contract, full control of attribution rules, and the AI-specific detail (token types, cache) that general FinOps tools flatten.", "If Helias wants one tool for all cloud cost, not just AI: the gold model can feed it."],
+  ["Sourcing", "Keep every original file untouched in landing", "Parse on arrival and discard.", "Audit (show the exact file behind a number) and recovery (replay after a bug) for a few cents a month of S3.", "—"],
+  ["Storage", "Lakehouse on S3 Tables (Iceberg) + Athena, serverless", "Snowflake / BigQuery / Redshift warehouse; Postgres.", "The data is small (thousands of rows a day), lives next to CUR, and is read in bursts: pay-per-query and zero idle cost fit. Iceberg gives atomic partition replace, snapshots and an open format any engine can read later.", "When dashboards need sub-second ad hoc queries at high concurrency, or the company already standardised on a warehouse."],
+  ["Storage", "Medallion layers with fixed contracts", "One transformation from raw to report.", "Each layer has one job: bronze never interprets, silver holds every rule once, gold matches questions. Contracts make schema drift a failed run, not a wrong number.", "—"],
+  ["Model", "Central grain: day × channel × team env × app × model × token type × attribution", "Hourly; per request; per key; monthly.", "Finest grain all billing sources share; every leadership question is a GROUP BY on it; token type keeps price and mix honest; attribution keeps coverage measurable.", "Hourly if a use case appears (silver keeps native timestamps)."],
+  ["Model", "Two fact tables: cost_line and usage_line", "One wide table with cost and usage columns.", "They come from different sources at different grains; joining them row-to-row invents precision and double counts. They share keys, so gold can place them side by side.", "—"],
+  ["Model", "Canonical model catalog in git, plus a flagged fallback", "Map models by hand in reports; trust provider names.", "One reviewed file decides that \"Claude Haiku 4.5\" on Bedrock and claude-haiku-4-5 on Anthropic are the same thing. Unknown models still flow, flagged, so a new model never disappears.", "—"],
+  ["Attribution", "Team env as the billing boundary; one resource and key per app", "Tags only; shared accounts and keys with a gateway that logs callers.", "Direct vendors have no tags; the container is the one thing every bill names. Per-app keys and resources give the app without trusting callers to label. Caps and budgets attach at the same level.", "A shared gateway still needs request metadata to split its own traffic by caller."],
+  ["Attribution", "Dated attribution, not rebuilds", "Overwrite with the current org; rebuild all history whenever the registry changes.", "Reported months must not shift silently, yet people also want the current view. Dated dimensions plus current_* columns give both, and a reorg costs nothing.", "—"],
+  ["Attribution", "Names from one registry; ids in names, cost center as a tag", "Free-form names; cost center in names.", "Accounts and project IDs can't be renamed and cost centers change. A generated, validated name splits back into its parts and can't drift.", "—"],
+  ["Trust", "USD at the usage day's rate, original kept", "Invoice-date rate; report in billing currencies.", "Daily spend should not jump when an invoice posts. The original amount, currency, rate and rate date stay on every line, so finance can redo it at any rate.", "If finance books at a month-end rate: add it as a second column, don't replace."],
+  ["Trust", "Month close with logged restatements", "Freeze numbers; or let them change silently.", "Providers do correct old months. Closing after 10 days and logging any later delta (and alarming) keeps both accuracy and the ability to explain a changed number.", "Write-audit-publish with Iceberg branches would block a bad publish instead of alarming after it."],
+  ["Ops", "Incremental by changed Iceberg partitions; polling re-reads 7 days", "Full rebuild each run; CDC.", "Late corrections to any month are caught, and nothing else is rebuilt. Idempotent: rerunning changes nothing.", "—"],
+  ["Ops", "Everything in Pulumi, registry as the single source of truth", "Click-ops; Terraform.", "The same registry drives resources, names, tags, the key lookup and the lake's dimensions, so the billing model can't drift from what exists. Python matches the collectors.", "—"],
+  ["Ops", "Dashboard loads small gold tables once and slices in the browser", "A BI tool (QuickSight, Looker); query per click.", "Gold is tiny; one load makes every filter instant and costs one Athena scan per refresh. All state in the URL makes views shareable. A BI tool can sit on the same gold tables.", "When gold outgrows a page load (millions of rows): push filters to Athena."],
+];
+const AREAS = ["All", ...new Set(DEC.map((d) => d[0]))];
+function renderDec(area) {
+  $("#adr").innerHTML = DEC.filter((d) => area === "All" || d[0] === area).map(([a, t, alt, why, rev]) => `
+    <details><summary><h4>${esc(t)}</h4><span class="tags"><span class="pill info">${a}</span></span></summary>
+    <div class="body"><div><h5>Alternatives</h5>${esc(alt)}</div><div><h5>Why this</h5>${esc(why)}</div><div><h5>Revisit when</h5>${esc(rev)}</div></div></details>`).join("");
+}
+tabs($("#decTabs"), AREAS, (a) => renderDec(a), { label: (a) => a });
+$("#decTabs").removeAttribute("role");
+$$("#decTabs .tab").forEach((b) => b.removeAttribute("role"));
+window.addEventListener("beforeprint", () => { renderDec("All"); $$("#adr details").forEach((d) => (d.open = true)); });
+
+const NOT = [
+  ["Invoice reconciliation", "Usage and cost data only, by scope. Matching gold to the PDF invoice is the next trust step."],
+  ["A dedicated data account", "The platform runs in the AWS management account; the end state moves it to its own account with CUR replicated."],
+  ["Cloud usage metrics", "Bedrock CloudWatch, Azure Monitor, Vertex Monitoring would give the clouds requests and a second source."],
+  ["Gateway request metadata", "Splitting a shared gateway's spend by caller needs per-request user or feature metadata."],
+  ["Commitments and provisioned throughput", "Amortising reserved capacity across apps; today all usage is on-demand."],
+  ["Write-audit-publish", "Publishing gold through Iceberg branches only when checks pass."],
+];
+$("#notDone").innerHTML = NOT.map(([t, d]) => `<div class="card"><h4>${t}</h4><p class="small">${d}</p></div>`).join("");
+
+/* ---------------------------------------------------------------- hard parts */
+const HARD = [
+  "<b>Lag ranges from minutes to a day</b>: usage APIs in minutes, CUR and FOCUS in hours to a day. Today is always provisional; freshness SLAs differ per source.",
+  "<b>Model strings never stop varying</b>: a Bedrock profile id like <code>us.anthropic.claude-haiku-4-5-20251001-v1:0</code> keeps its date after normalisation (one trailing version is stripped), so it would arrive unmapped. CUR reports <code>Claude Haiku 4.5</code> today, and <code>unmapped_models</code> would flag it; try it in the model box above.",
+  "<b>Tags are not retroactive</b>: AWS cost allocation tags appear in CUR only after activation, so the design never relies on tags alone (principal tag, resource id and account still resolve).",
+  "<b>Units differ</b>: cents, CAD, per-1K and per-1M pricing units, and \"input includes cached\" on OpenAI but not Claude.",
+  "<b>Marketplace and credits</b>: Claude on Bedrock has no public list price; free tiers and credits make billed ≠ list. Both are carried.",
+  "<b>Providers rewrite history</b>: rows change and disappear in the 7-day window; deletes are applied, never on an empty read.",
+  "<b>Real quotas shaped the estate</b>: GCP billing accounts link few projects, Azure caps subscriptions; some team envs are deferred and say so.",
+  "<b>Some keys can't be automated</b>: Claude keys are Console-only, so their ids are captured with a CLI into the dated lookup.",
+];
+const ASSUME = [
+  "Every app calls AI only through its own key or resource, inside its team env. Traffic that bypasses this is visible as team-scope or unattributed, not hidden.",
+  "One team owns an app at a time; ownership changes are dated.",
+  "A shared gateway's spend belongs to the gateway team until request metadata exists.",
+  "USD at the usage day's rate is the reporting currency.",
+  "Prod only in this build (project quotas); the model supports any env.",
+  "Usage data only: no invoice PDFs, commitments or tax.",
+];
+$("#hardList").innerHTML = HARD.map((h) => `<li>${h}</li>`).join("");
+$("#assumeList").innerHTML = ASSUME.map((h) => `<li>${h}</li>`).join("");
+
+const EXT = {
+  provider: [
+    ["Register the source: one entry in <code>sources.py</code> (bronze table, partition, freshness SLA, collector).", 0],
+    ["Write the collector (or point a native export at landing). It inherits the landing layout, the run lock, 7-day re-reads and change detection.", 0],
+    ["Map it: one silver SQL file that selects the provider's columns into the <code>cost_line</code> contract (scope, key or tags, model, quantity, cost, currency).", 0],
+    ["Add the provider's containers to the registry so Pulumi creates them and writes their <code>dim_scope</code> rows.", 0],
+    ["Contracts, attribution ladder, FX, model catalog, gold tables, quality checks, freshness alarms and the dashboard: unchanged.", 1],
+  ],
+  model: [
+    ["Nothing is required: the model flows in under its normalised key, flagged <code>model_mapped = false</code>, and is visible in every view.", 1],
+    ["<code>unmapped_models</code> lists it after the next refresh.", 1],
+    ["Add one line to <code>models.yaml</code> (canonical name, vendor, family, aliases) to group it across channels.", 0],
+    ["Price comparison and drivers pick it up automatically.", 1],
+  ],
+  channel: [
+    ["Example: Llama or Mistral on Bedrock, or Claude on Vertex. Already in the bill the collector reads.", 1],
+    ["Attribution works unchanged: same account, profile, labels.", 1],
+    ["Add the model to the catalog if its vendor or family should group it with the same model elsewhere.", 0],
+  ],
+};
+pressGroup($("#extSeg"), (v) => {
+  $("#extSteps").innerHTML = EXT[v].map(([t, auto]) => `<li class="${auto ? "auto" : ""}"><span>${t}</span><span class="pill ${auto ? "good" : ""}">${auto ? "automatic" : "to do"}</span></li>`).join("");
+});
+
+/* ---------------------------------------------------------------- scrollspy + progress */
+const links = $$("#nav a"), ids = links.map((a) => a.getAttribute("href").slice(1));
+const io = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) links.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === `#${e.target.id}`));
+}, { rootMargin: "-45% 0px -50% 0px" });
+ids.forEach((id) => io.observe(document.getElementById(id)));
+const bar = $("#progress");
+const onScroll = () => { const h = document.documentElement; bar.style.width = `${(h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100}%`; };
+document.addEventListener("scroll", onScroll, { passive: true }); onScroll();
+</script>
+</body>
+</html>
