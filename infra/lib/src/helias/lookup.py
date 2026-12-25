@@ -17,7 +17,7 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING, Final
 
-from helias.registry import find_registry
+from helias.registry import find_registry, load
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -115,14 +115,22 @@ def upsert(rows: Iterable[LookupRow], *, close_others_for: str | None = None) ->
     """Add rows, replacing open rows for the same key. Closed rows (with `to`) are kept as history.
 
     With `close_others_for="openai"`, open rows for that provider whose key isn't in
-    `rows` are closed with today's date: the key was deleted, but its history stays."""
+    `rows` are closed with today's date: the key was deleted, but its history stays.
+    Only rows of registry apps are closed: a key for an app outside the registry (an
+    existing project mapped to a team by hand) isn't managed by the CLIs, so stays open."""
     rows = list(rows)
     table = read()
     if close_others_for:
         current = {str(r["provider_key_id"]) for r in rows}
+        managed = {a.id for team in load().teams for a in team.apps}
         today = dt.date.today().isoformat()
         for r in table:
-            if r["provider"] == close_others_for and not r["to"] and r["provider_key_id"] not in current:
+            if (
+                r["provider"] == close_others_for
+                and not r["to"]
+                and r["provider_key_id"] not in current
+                and r["app_id"] in managed
+            ):
                 r["to"] = today
     for row in rows:
         flat: CsvRow = {k: "" if row.get(k) is None else str(row.get(k)) for k in FIELDS}
