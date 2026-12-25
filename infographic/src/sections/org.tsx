@@ -12,11 +12,11 @@ const PARTS = [
 ];
 
 const LEVELS: { level: string; cells: Partial<Record<string, string>> }[] = [
-  { level: "Department", cells: { bedrock: "OU", "azure-openai": "management group", vertex: "folder", gemini: "folder" } },
+  { level: "Department", cells: { bedrock: "organizational unit (OU)", "azure-openai": "management group", vertex: "folder", gemini: "folder" } },
   { level: "Team", cells: { bedrock: "OU", "azure-openai": "management group", vertex: "folder", gemini: "folder" } },
   { level: "Team env", cells: { openai: "project", anthropic: "workspace", bedrock: "account", "azure-openai": "subscription", vertex: "project" } },
-  { level: "App", cells: { openai: "service account", anthropic: "service account", gemini: "project", bedrock: "inference profile", "azure-openai": "Foundry resource", vertex: "labels + SA" } },
-  { level: "Key", cells: { openai: "API key", anthropic: "API key", gemini: "API key", bedrock: "IAM user key", "azure-openai": "key1 / key2", vertex: "API key" } },
+  { level: "App", cells: { openai: "service account", anthropic: "service account", gemini: "project", bedrock: "inference profile", "azure-openai": "Foundry resource", vertex: "labels + service account" } },
+  { level: "Key", cells: { openai: "application programming interface (API) key", anthropic: "API key", gemini: "API key", bedrock: "IAM user key", "azure-openai": "key1 / key2", vertex: "API key" } },
 ];
 
 export function Org() {
@@ -61,7 +61,7 @@ export function Org() {
             ["Container tags", "cost-center · team · env"],
             ["App tags", "cost-center · app-id · env"],
             ["Never in a name", "cost center"],
-            ["Validated before deploy", "≤ 30 chars on GCP"],
+            ["Validated before deploy", "≤ 30 characters on Google Cloud Platform (GCP)"],
           ].map(([h, v]) => (
             <div key={h} className="bg-hm-paper p-4">
               <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{h}</p>
@@ -158,7 +158,7 @@ export function Org() {
                       <>
                         <td className="px-4 py-2.5 font-mono text-xs">{n.container}</td>
                         <td className="px-4 py-2.5 font-mono text-xs">{n.app}</td>
-                        <td className="px-4 py-2.5 font-mono text-xs">{n.key}</td>
+                        <td className="px-4 py-2.5 font-mono text-xs">{n.key.replace(/^IAM user /, "Identity and Access Management (IAM) user ")}</td>
                       </>
                     ) : (
                       <td colSpan={3} className="px-4 py-2.5 text-xs text-hm-red">

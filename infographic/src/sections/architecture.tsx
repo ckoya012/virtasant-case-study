@@ -7,9 +7,9 @@ import { CHANNELS } from "@/data/content";
 import { cn } from "@/lib/utils";
 
 const TIERS = [
-  { name: "Landing", color: "bg-tier-landing", tables: ["JSON", "Parquet", "as received"], tip: "Originals, byte for byte" },
+  { name: "Landing", color: "bg-tier-landing", tables: ["JavaScript Object Notation (JSON)", "Parquet", "as received"], tip: "Originals, byte for byte" },
   { name: "Bronze", color: "bg-tier-bronze", tables: ["8 sources", "snapshots"], tip: "Typed 1:1 per source, partitioned by month" },
-  { name: "Silver", color: "bg-tier-silver", tables: ["cost_line", "usage_line", "6 dims"], tip: "Conformed, attributed, USD" },
+  { name: "Silver", color: "bg-tier-silver", tables: ["cost_line", "usage_line", "6 dims"], tip: "Conformed, attributed, in US dollars (USD)" },
   { name: "Gold", color: "bg-tier-gold", tables: ["spend_daily ★", "+ 9 more"], tip: "Answers at question grain" },
 ];
 
@@ -40,11 +40,11 @@ function Arrow() {
 
 export function Architecture() {
   return (
-    <Section id="architecture" index="02 · ARCHITECTURE" title="Provider to answer, serverless" lede="One AWS region. GCP read keyless, Azure pushed by webhook." tone="paper">
+    <Section id="architecture" index="02 · ARCHITECTURE" title="Provider to answer, serverless" lede="One Amazon Web Services (AWS) region. Google Cloud Platform (GCP) read keyless, Azure pushed by webhook." tone="paper">
       <div className="grid items-center gap-2 lg:grid-cols-[1.1fr_0.35fr_1fr_0.35fr_2.6fr_0.35fr_1fr]">
         <div className="flex flex-col gap-2">
           {CHANNELS.map((c) => (
-            <Node key={c.id} logo={c.logo} label={c.name} tip={c.via === "direct" ? "Admin API, polled" : "Billing export"} />
+            <Node key={c.id} logo={c.logo} label={c.name} tip={c.via === "direct" ? "Admin application programming interface (API), polled" : "Billing export"} />
           ))}
         </div>
         <Arrow />
@@ -52,17 +52,17 @@ export function Architecture() {
           <Node logo="logos:aws-eventbridge" label="EventBridge" tip="5-minute and hourly schedules" />
           <Node logo="logos:aws-lambda" label="7 Lambdas" tip="One container image, Python 3.14" />
           <Node logo="logos:aws-secrets-manager" label="Secrets" tip="Admin keys, never in Pulumi state" />
-          <Node logo="logos:google-cloud" label="WIF" tip="Keyless read of the GCP billing export" />
+          <Node logo="logos:google-cloud" label="Workload Identity Federation (WIF)" tip="Keyless read of the GCP billing export" />
           <Node logo="logos:azure-icon" label="Event Grid" tip="Azure export lands → webhook → load" />
         </div>
         <Arrow />
         <div className="border-2 border-hm-ink bg-white p-4">
           <div className="mb-3 flex items-center justify-between">
             <span className="flex items-center gap-2 font-semibold">
-              <Logo name="logos:aws-s3" className="size-6" /> S3 Tables · Apache Iceberg
+              <Logo name="logos:aws-s3" className="size-6" /> Amazon Simple Storage Service (S3) Tables · Apache Iceberg
             </span>
             <span className="flex items-center gap-1 bg-hm-red px-2 py-0.5 font-mono text-[11px] text-white">
-              <ShieldCheck className="size-3.5" aria-hidden /> GX on every refresh
+              <ShieldCheck className="size-3.5" aria-hidden /> Great Expectations (GX) on every refresh
             </span>
           </div>
           <div className="grid grid-cols-4 gap-2">
@@ -93,17 +93,17 @@ export function Architecture() {
         </div>
         <Arrow />
         <div className="flex flex-col gap-2">
-          <Node logo="logos:aws-athena" label="Athena" tip="SQL over gold, pay per query" />
+          <Node logo="logos:aws-athena" label="Athena" tip="Structured Query Language (SQL) over gold, pay per query" />
           <Node logo="logos:nextjs-icon" label="Dashboard" tip="10 views over gold" />
-          <Node logo="logos:aws-cloudwatch" label="26 alarms" tip="Freshness, failures, DQ, restatements" />
-          <Node logo="logos:aws-sns" label="Email" tip="SNS to ops" />
+          <Node logo="logos:aws-cloudwatch" label="26 alarms" tip="Freshness, failures, data quality, restatements" />
+          <Node logo="logos:aws-sns" label="Email" tip="Simple Notification Service (SNS) to ops" />
         </div>
       </div>
 
       <div className="mt-10 grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
         {[
           { icon: Clock, t: "5 min", d: "OpenAI · Claude · GCP polled" },
-          { icon: Bolt, t: "on delivery", d: "CUR · FOCUS events" },
+          { icon: Bolt, t: "on delivery", d: "Cost and Usage Report (CUR) · FinOps Open Cost and Usage Specification (FOCUS) events" },
           { icon: Repeat, t: "5 min, on change", d: "medallion rebuilds changed months" },
           { icon: ShieldCheck, t: "after each refresh", d: "29 expectations → alarms" },
         ].map(({ icon: Icon, t, d }) => (
@@ -129,7 +129,7 @@ export function Architecture() {
             ["logos:aws-glue", "Glue catalog"],
             ["logos:nextjs-icon", "Next.js"],
             ["logos:react", "React"],
-            ["logos:github-actions", "CI"],
+            ["logos:github-actions", "Continuous integration (CI)"],
           ] as const
         ).map(([l, n]) => (
           <span key={n} className="flex items-center gap-2 text-sm">
@@ -137,7 +137,7 @@ export function Architecture() {
           </span>
         ))}
         <span className="flex items-center gap-2 text-sm">
-          <span className="grid size-6 place-items-center bg-hm-ink font-mono text-[10px] font-bold text-white">GX</span> Great Expectations
+          <span className="grid size-6 place-items-center bg-hm-ink font-mono text-[10px] font-bold text-white">GX</span> Great Expectations (GX)
         </span>
       </div>
     </Section>

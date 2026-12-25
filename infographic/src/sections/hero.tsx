@@ -15,7 +15,7 @@ export function Hero() {
     [String(TEAMS.length), "teams"],
     [String(APPS.length), "apps"],
     ["4", "lake layers"],
-    ["29", "GX expectations"],
+    ["29", "Great Expectations (GX) checks"],
     ["5 min", "refresh"],
   ];
   return (
@@ -29,7 +29,7 @@ export function Hero() {
             One view<span className="text-hm-red">.</span>
           </h1>
           <p className="mt-6 max-w-lg text-lg text-muted-foreground">
-            Every provider's own bill, conformed into one model, checked on every refresh. Built and running.
+            Every provider's own bill for artificial intelligence (AI), conformed into one model, checked on every refresh. Built and running.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             {CHANNELS.map((c) => (

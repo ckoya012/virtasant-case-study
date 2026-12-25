@@ -10,11 +10,11 @@ const TABLES: T[] = [
   { id: "dim_team_env", x: 10, y: 10, one: "team env × date range", keys: "team_env, valid_from" },
   { id: "dim_app", x: 10, y: 80, one: "app owner × date range", keys: "app_id, valid_from" },
   { id: "dim_scope", x: 10, y: 150, one: "account / project / resource → team env", keys: "platform, scope_id" },
-  { id: "dim_key", x: 10, y: 220, one: "API key → app, from/to", keys: "provider, key_id" },
+  { id: "dim_key", x: 10, y: 220, one: "key id → app, from/to", keys: "provider, key_id" },
   { id: "dim_model", x: 10, y: 290, one: "alias → canonical model", keys: "alias" },
   { id: "fx_daily", x: 10, y: 360, one: "currency × day", keys: "currency, rate_date" },
   { id: "cost_line", x: 395, y: 115, one: "one billed line", keys: "line_id" },
-  { id: "usage_line", x: 395, y: 255, one: "one usage-API line", keys: "line_id" },
+  { id: "usage_line", x: 395, y: 255, one: "one vendor usage-report line", keys: "line_id" },
   { id: "spend_daily", x: 780, y: 10, one: "day × channel × team env × app × model × token × attribution", keys: "grain_key", star: true },
   { id: "usage_daily", x: 780, y: 80, one: "day × channel × team env × app × model", keys: "grain_key" },
   { id: "model_unit_cost_daily", x: 780, y: 150, one: "day × channel × model", keys: "grain_key" },
@@ -132,7 +132,7 @@ export function DataModel() {
       </div>
       <div className="mt-6 grid gap-px bg-border sm:grid-cols-3">
         {[
-          ["Not hourly", "OpenAI costs and Azure FOCUS are daily."],
+          ["Not hourly", "OpenAI costs and the Azure FinOps Open Cost and Usage Specification (FOCUS) export are daily."],
           ["Not per request", "No bill prices a request."],
           ["Not per key", "Keys rotate. Apps don't."],
         ].map(([h, d]) => (

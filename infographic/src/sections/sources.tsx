@@ -6,7 +6,7 @@ import { CHANNELS, SOURCES } from "@/data/content";
 
 export function Sources() {
   return (
-    <Section id="sources" index="01 · SOURCES" title="Where every number comes from" lede="Each channel has a bill. Only the direct vendors also have a usage API.">
+    <Section id="sources" index="01 · SOURCES" title="Where every number comes from" lede="Each channel has a bill. Only the direct vendors also have a usage application programming interface (API).">
       <div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
         {CHANNELS.map((c) => {
           const s = SOURCES[c.id];
@@ -22,7 +22,7 @@ export function Sources() {
                         <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">{c.via}</p>
                       </div>
                     </div>
-                    <span className="font-mono text-xs text-muted-foreground">SLA {s.sla} h</span>
+
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-sm">
                     <div className="flex items-center gap-2 border border-border p-2">
@@ -40,8 +40,13 @@ export function Sources() {
                       </span>
                     </div>
                   </div>
-                  <div className="h-1.5 bg-hm-sand" aria-hidden>
-                    <div className="h-full bg-hm-ink" style={{ width: `${(s.sla / 50) * 100}%` }} />
+                  <div>
+                    <div className="h-1.5 bg-hm-sand" aria-hidden>
+                      <div className="h-full bg-hm-ink" style={{ width: `${(s.sla / 50) * 100}%` }} />
+                    </div>
+                    <p className="mt-1.5 font-mono text-[11px] text-muted-foreground">
+                      freshness service-level agreement (SLA): {s.sla} h
+                    </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Chip>team ← {s.team}</Chip>
@@ -59,9 +64,9 @@ export function Sources() {
       </div>
 
       <div className="mt-12 grid items-center gap-4 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
-        <Lane title="Billing APIs" sub="money of record" items={["Costs API", "Cost report", "CUR 2.0", "FOCUS", "BigQuery export"]} strong />
+        <Lane title="Billing APIs" sub="money of record" items={["Costs API", "Cost report", "Cost and Usage Report (CUR) 2.0", "FinOps Open Cost and Usage Specification (FOCUS)", "BigQuery export"]} strong />
         <ArrowRight className="mx-auto size-8 rotate-90 text-hm-red md:rotate-0" aria-hidden />
-        <Lane title="cost_line" sub="billed USD + list USD" items={["one row per bill line"]} mono />
+        <Lane title="cost_line" sub="billed US dollars (USD) + list USD" items={["one row per bill line"]} mono />
         <ArrowRight className="mx-auto size-8 rotate-90 text-hm-red md:rotate-0" aria-hidden />
         <Lane title="reconcile" sub="vs usage_line, ±2%" items={["OpenAI: tokens", "Claude: requests"]} mono />
       </div>

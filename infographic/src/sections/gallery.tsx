@@ -15,7 +15,7 @@ const SHOTS = [
   { src: channels, t: "Channels & price", d: "$ / 1M by model × channel" },
   { src: budgets, t: "Budgets", d: "forecast vs budget" },
   { src: attribution, t: "Attribution", d: "how each dollar was tied" },
-  { src: trust, t: "Trust", d: "reconciliation + GX checks" },
+  { src: trust, t: "Trust", d: "reconciliation + Great Expectations (GX) checks" },
 ];
 
 export function Gallery() {

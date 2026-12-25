@@ -18,7 +18,7 @@ export function Trust() {
         <div className="flex flex-col justify-between border border-white/15 p-6">
           <div className="flex items-center gap-3">
             <span className="grid size-12 place-items-center bg-hm-red font-mono text-lg font-bold">GX</span>
-            <span className="text-lg font-semibold leading-tight">Great Expectations 1.25</span>
+            <span className="text-lg font-semibold leading-tight">Great Expectations (GX) 1.25</span>
           </div>
           <p className="mt-8 text-8xl font-bold tabular-nums">{total}</p>
           <p className="font-mono text-xs uppercase tracking-widest text-white/60">expectations · 10 checks · 8 frames</p>
@@ -53,7 +53,7 @@ export function Trust() {
       <div className="mt-6 grid items-center gap-4 md:grid-cols-[1fr_auto_1fr_auto_2fr]">
         <div className="flex flex-col gap-2">
           {[
-            ["Usage API", "tokens · requests"],
+            ["Usage application programming interface (API)", "tokens · requests"],
             ["Billing API", "money of record"],
           ].map(([h, d]) => (
             <div key={h} className="flex items-center gap-3 border border-white/20 p-3">
@@ -84,7 +84,7 @@ export function Trust() {
 
       <div className="mt-16 grid gap-10 lg:grid-cols-2">
         <div>
-          <h3 className="text-2xl font-bold">Freshness SLA</h3>
+          <h3 className="text-2xl font-bold">Freshness service-level agreement (SLA)</h3>
           <div className="mt-5 space-y-3">
             {CHANNELS.map((c) => (
               <div key={c.id} className="grid grid-cols-[130px_1fr_48px] items-center gap-3 text-sm">
@@ -101,7 +101,7 @@ export function Trust() {
               </div>
             ))}
             <div className="grid grid-cols-[130px_1fr_48px] items-center gap-3 text-sm">
-              <span>FX rates</span>
+              <span>Foreign exchange (FX) rates</span>
               <div className="h-3 bg-white/10">
                 <div className="h-full bg-hm-red" style={{ width: "100%" }} />
               </div>

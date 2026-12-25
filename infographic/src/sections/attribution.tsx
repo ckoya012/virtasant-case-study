@@ -6,7 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CHANNELS } from "@/data/content";
 
 const RUNGS = [
-  { id: "api-key", icon: KeyRound, label: "API key", reach: ["openai", "anthropic"] },
+  { id: "api-key", icon: KeyRound, label: "Application programming interface (API) key", reach: ["openai", "anthropic"] },
   { id: "tag", icon: Tag, label: "Tag or label", reach: ["bedrock", "azure-openai", "vertex"] },
   { id: "resource-id", icon: Box, label: "App's own resource", reach: ["bedrock", "azure-openai"] },
   { id: "app-project", icon: FolderKanban, label: "App project", reach: ["gemini"] },

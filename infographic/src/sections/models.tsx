@@ -48,7 +48,7 @@ export function Models() {
             <span className={`border px-3 py-1.5 font-mono text-xs ${i === STEPS.length - 1 ? "border-hm-red bg-hm-red text-white" : "border-hm-ink"}`}>{s}</span>
           </li>
         ))}
-        <li className="ml-2 text-sm text-muted-foreground">unknown → kept, flagged by GX</li>
+        <li className="ml-2 text-sm text-muted-foreground">unknown → kept, flagged by Great Expectations (GX)</li>
       </ol>
     </Section>
   );

@@ -55,7 +55,7 @@ export function Drivers() {
     ["New app", n, setN, 0, 400, usd(n)],
   ];
   return (
-    <Section id="drivers" index="08 · DRIVERS" title="Why spend moved" lede="Volume, mix, price, new, stopped. Exact, checked by GX.">
+    <Section id="drivers" index="08 · DRIVERS" title="Why spend moved" lede="Volume, mix, price, new, stopped. Exact, checked by Great Expectations (GX).">
       <div className="grid gap-10 lg:grid-cols-[1fr_2fr]">
         <div className="space-y-7">
           {controls.map(([label, v, set, min, maxV, shown]) => (

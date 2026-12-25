@@ -6,9 +6,9 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 const PLAYS: Record<string, { label: string; steps: [string, boolean][] }> = {
   provider: {
     label: "New provider",
-    steps: [["sources.py entry", false], ["collector → landing", false], ["1 silver SQL file", false], ["registry containers", false], ["contracts", true], ["attribution", true], ["FX", true], ["gold", true], ["GX checks", true], ["alarms", true], ["dashboard", true]],
+    steps: [["sources.py entry", false], ["collector → landing", false], ["1 silver Structured Query Language (SQL) file", false], ["registry containers", false], ["contracts", true], ["attribution", true], ["foreign exchange (FX)", true], ["gold", true], ["Great Expectations (GX) checks", true], ["alarms", true], ["dashboard", true]],
   },
-  model: { label: "New model", steps: [["flows in, flagged", true], ["GX lists it", true], ["1 line in models.yaml", false], ["prices + drivers", true]] },
+  model: { label: "New model", steps: [["flows in, flagged", true], ["Great Expectations (GX) lists it", true], ["1 line in models.yaml", false], ["prices + drivers", true]] },
   cloud: { label: "Known model, new cloud", steps: [["already in the bill", true], ["attribution unchanged", true], ["catalog alias", false]] },
 };
 

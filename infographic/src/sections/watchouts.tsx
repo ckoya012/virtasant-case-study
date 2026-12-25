@@ -4,12 +4,12 @@ import { Section } from "@/components/section";
 const ITEMS = [
   { icon: Clock4, h: "Lag: minutes to a day", d: "Today is always provisional." },
   { icon: Tags, h: "Tags aren't retroactive", d: "Never rely on tags alone." },
-  { icon: Ruler, h: "Units differ", d: "Cents, CAD, per-1K, per-1M." },
+  { icon: Ruler, h: "Units differ", d: "Cents, Canadian dollars (CAD), per-1K, per-1M." },
   { icon: BadgePercent, h: "Credits & Marketplace", d: "Billed ≠ list. Keep both." },
   { icon: FileWarning, h: "Providers rewrite history", d: "Re-read 7 days, log restatements." },
   { icon: KeyRound, h: "Some keys are manual", d: "Claude keys: Console only." },
   { icon: Split, h: "Shared gateways", d: "Need request metadata to split." },
-  { icon: Coins, h: "Quotas shape the estate", d: "GCP links, Azure subscriptions." },
+  { icon: Coins, h: "Quotas shape the estate", d: "Google Cloud Platform (GCP) project links, Azure subscriptions." },
 ];
 
 export function Watchouts() {
