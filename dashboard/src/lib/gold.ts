@@ -25,6 +25,20 @@ const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const nn = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const day = (v: unknown) => s(v).slice(0, 10);
+/**
+ * Athena returns timestamps as "2026-12-25 16:09:48.781000 UTC", which only Chrome's
+ * lenient Date parser accepts (Safari and Firefox give Invalid Date). Emit ISO 8601 UTC.
+ */
+export function isoTimestamp(v: unknown): string {
+  const raw = s(v).trim();
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(\.\d+)?(?: ?(?:UTC|Z|([+-]\d{2}:?\d{2})))?$/.exec(
+    raw,
+  );
+  if (!m) return raw;
+  const ms = (m[3] ?? ".000").slice(0, 4).padEnd(4, "0");
+  const offset = m[4] ? (m[4].includes(":") ? m[4] : `${m[4].slice(0, 3)}:${m[4].slice(3)}`) : "Z";
+  return new Date(`${m[1]}T${m[2]}${ms}${offset}`).toISOString();
+}
 const or = (v: unknown, fallback: string) => s(v) || fallback;
 const dept = (r: Row, col = "department") => s(r[col]) || (s(r.team) ? "(outside registry)" : "(no owner)");
 
@@ -152,13 +166,13 @@ const dq = (r: Row): DqRow => ({
   observed: n(r.observed),
   expected: n(r.expected),
   detail: s(r.detail),
-  runAt: s(r.run_at),
+  runAt: isoTimestamp(r.run_at),
 });
 
 const health = (r: Row): HealthRow => ({
   source: s(r.source),
   kind: s(r.kind) as HealthRow["kind"],
-  lastAt: s(r.last_commit_at) || null,
+  lastAt: isoTimestamp(r.last_commit_at) || null,
   ageHours: n(r.age_hours),
   slaHours: n(r.sla_hours),
   status: s(r.status) as HealthRow["status"],
@@ -202,14 +216,14 @@ async function load(): Promise<Dataset> {
     health: he.map(health),
     closes: cl.map((r) => ({
       month: day(r.usage_month),
-      closedAt: s(r.closed_at),
+      closedAt: isoTimestamp(r.closed_at),
       teamEnv: s(r.team_env),
       costCenter: s(r.cost_center),
       channel: s(r.channel),
       usd: n(r.spend_usd),
     })),
     restatements: rs.map((r) => ({
-      detectedAt: s(r.detected_at),
+      detectedAt: isoTimestamp(r.detected_at),
       month: day(r.usage_month),
       teamEnv: s(r.team_env),
       costCenter: s(r.cost_center),
