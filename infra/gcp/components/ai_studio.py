@@ -1,7 +1,7 @@
 """Google AI Studio projects: one labelled GCP project per Gemini app per env.
 
-    Folder search
-    └─ Project app2101--storefront--prod    ID hl--app2101--storefront--prod,
+    Folder storefront
+    └─ Project app2101--search--prod        ID hl--app2101--search--prod,
                                              labels cost-center / app-id / env
 
 The Gemini API bill stops at the project, so each Gemini app gets its own

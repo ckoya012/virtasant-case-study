@@ -11,7 +11,7 @@
 #
 # Names. Containers never carry the cost center: it changes, and you can't
 # rename an AWS account or a GCP project ID. The cost center is a tag.
-#   department, team        {slug}                                  engineering, search
+#   department, team        {slug}                                  ecommerce, storefront
 #   env container           {team}--{env}                           search--prod
 #   app in an env           {app-id}--{short-name}--{env}           app5678--search-api--prod
 #   API key                 {app-id}--{short-name}--{env}--{NN}     app5678--search-api--prod--01

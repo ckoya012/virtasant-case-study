@@ -37,13 +37,13 @@ Names never carry the cost center: it changes, and you can't rename an AWS accou
 
 | Thing | Pattern | Example |
 |-------|---------|---------|
-| Department, sub-department, team | `{slug}` | `engineering`, `search` |
+| Department, sub-department, team | `{slug}` | `ecommerce`, `online-store`, `storefront` |
 | Env container | `{team}--{env}` | `storefront--prod` |
-| App in an env | `{app-id}--{short-name}--{env}` | `app2101--storefront--prod` |
-| API key | `{app-id}--{short-name}--{env}--{NN}` | `app2101--storefront--prod--01` |
-| Globally unique names only | `hl--{name}` | GCP project ID `hl--storefront--prod`, Foundry resource `hl--app2201--care-bot--prod` |
+| App in an env | `{app-id}--{short-name}--{env}` | `app2101--search--prod` |
+| API key | `{app-id}--{short-name}--{env}--{NN}` | `app2101--search--prod--01` |
+| Globally unique names only | `hl--{name}` | GCP project ID `hl--storefront--prod`, Foundry resource `hl--app1301--llm-gateway--prod` |
 
-`--` splits the parts of every name, and single hyphens stay inside a part. The one exception is Bedrock inference profile names, which reject `--`, so they put `_` between the parts: `app2201_care-bot_prod_claude-sonnet`.
+`--` splits the parts of every name, and single hyphens stay inside a part. The one exception is Bedrock inference profile names, which reject `--`, so they put `_` between the parts: `app2201_care-bot_prod_claude-haiku`.
 
 Only two kinds of name must be unique across every customer of the provider, not just within Helias: GCP project IDs and Azure Foundry resource names (the name becomes a public subdomain). Those get the org prefix `org.prefix` (`hl`). Every other name, including GCP project display names, stays unprefixed. A prefix makes a clash unlikely but not impossible, so if `pulumi up` reports a GCP project ID or Foundry name as taken, change the prefix.
 
@@ -51,14 +51,16 @@ GCP project IDs cap at 30 characters, so apps on Gemini (whose project IDs are `
 
 Env containers are tagged `cost-center`, `team`, `env`. Everything belonging to an app is tagged `cost-center`, `app-id`, `env`.
 
+What is deployed today (checked against each provider, December 2026):
+
 | Provider | Company | Dept → sub-department → team | Env container | App | API key |
 |----------|---------|------------------------------|---------------|-----|---------|
-| AWS (`aws/`) | Organization root | OUs | Account `customer-care--prod` (`create_accounts`) | Resource group `app2201--care-bot--prod` and one tagged inference profile per model, `app2201_care-bot_prod_claude-sonnet` | Bedrock API key on IAM user `app2201--care-bot--prod--01`, allowed to call only the app's profiles |
-| Azure (`azure/`) | MG `helias` (made by hand) | Management groups | Subscription `customer-care--prod`, tag inheritance on (`billing_scope`) | Resource group `app2201--care-bot--prod` with Foundry resource `hl--app2201--care-bot--prod`, tagged | The Foundry resource's key1/key2. Azure keys can't be named |
-| GCP Vertex AI (`gcp/`) | Organization (`org_id`) | Folders | Project `storefront--prod` (ID `hl--storefront--prod`), labelled, with a billing budget | Request labels `cost-center` / `app-id` / `env`, sent on every call (`helias_vertex_request_labels`) | None. Vertex AI uses IAM |
-| Google AI Studio (`gcp/` + `gemini/`) | Same GCP organization | Same GCP folders | One project per app per env, `app2101--storefront--prod` (ID `hl--app2101--storefront--prod`), labelled | Its own project | `app2101--storefront--prod--01` (key ID and display name) |
-| OpenAI (`openai/`) | Organization | none | Project `storefront--prod`, hard spend limit, alerts at 50% and 80% | Service account `app2101--storefront--prod` | `app2101--storefront--prod--01`, created by hand |
-| Claude (`anthropic/`) | Organization | none | Workspace `customer-care--prod`, tagged | Service account `app2201--care-bot--prod` (`service_account_profile`) | `app2201--care-bot--prod--01`, created in the Console |
+| AWS (`aws/`) | Organization root | OUs named by slug (`ecommerce` → `customer-service` → `customer-care`), team OUs tagged `team` / `cost-center` | Account `customer-care--prod`, tagged `cost-center` / `team` / `env`; one per team (9) | Resource group `app2201--care-bot--prod` and one tagged application inference profile per model: `app2201_care-bot_prod_claude-haiku`, `app2201_care-bot_prod_nova-micro` | IAM user `app2201--care-bot--prod--01` with a Bedrock API key, allowed to call only the app's profiles |
+| Azure (`azure/`) | MG `helias` (made by hand) | Management groups: id is the slug, display name the full name (`ecommerce` / "Digital & E-commerce") | Subscription per team env with an Azure app; live: `ai-platform--prod`, `trend-studio--prod` (`storefront--prod`, `store-ops--prod` wait for the subscription quota) | Resource group `app1301--llm-gateway--prod` with Foundry resource `hl--app1301--llm-gateway--prod`, tagged; deployments `gpt-4.1-mini`, `text-embedding-3-small`, `text-embedding-3-large` | The Foundry resource's key1/key2. Azure keys can't be named |
+| GCP Vertex AI (`gcp/`) | Organization (`org_id`) | Folders named by slug | Project ID `hl--storefront--prod` (display name `storefront--prod`), labelled `cost-center` / `team` / `env`; one per team (9) | Service account `app3101--trend-radar--prod` in the team env project; request labels `cost-center` / `app-id` / `env` on every call (`helias_vertex_request_labels`) | API key `app3101--trend-radar--prod--01`, bound to the app's service account |
+| Google AI Studio (`gcp/` + `gemini/`) | Same GCP organization | Same GCP folders | none: the bill stops at the project | One project per app per env, ID `hl--app2101--search--prod` (display `app2101--search--prod`), labelled `cost-center` / `app-id` / `env`; live for search, trend-radar, demand-ai, copywriter, llm-gateway | `app2101--search--prod--01` (key ID and display name) |
+| OpenAI (`openai/`) | Organization | none | Project `storefront--prod`, hard spend limit, alerts at 50% and 80% | Service account `app2101--search--prod` | `app2101--search--prod--01`, created with `helias-openai-keys` |
+| Claude (`anthropic/`) | Organization | none | Workspace `customer-care--prod`, spend limit | Service account `app2201--care-bot--prod` (`service_account_profile`) | `app2201--care-bot--prod--01`, created in the Console |
 
 Every project exports `helias_key_lookup`: one row per key with the provider key ID (when Pulumi knows it), key name, app ID, short name, cost center, team, env and a `from` date (`owner_since`). These rows seed the lookup table that ties a bill to a team and cost center. When an app moves team, change its team and `owner_since` in the registry, close the old row's `to` date in the table, and keep the key.
 
@@ -73,7 +75,7 @@ Switches in `registry/helias.yaml` (each is off until you set it, and the projec
 
 ## API keys and dummy traffic
 
-Every direct-API key (OpenAI, Claude, Gemini; one per app per env) has a secret in AWS Secrets Manager named `{provider}/{key-name}`, e.g. `openai/app2101--storefront--prod--01`, tagged `cost-center` / `app-id` / `env`. Pulumi (`aws/components/dummy_traffic.py`) creates the secrets but never their values, so keys stay out of Pulumi state.
+Every direct-API key (OpenAI, Claude, Gemini; one per app per env) has a secret in AWS Secrets Manager named `{provider}/{key-name}`, e.g. `openai/app2101--search--prod--01`, tagged `cost-center` / `app-id` / `env`. Pulumi (`aws/components/dummy_traffic.py`) creates the secrets but never their values, so keys stay out of Pulumi state.
 
 | Provider | Key created by | Value stored by |
 |----------|----------------|-----------------|
@@ -81,7 +83,7 @@ Every direct-API key (OpenAI, Claude, Gemini; one per app per env) has a secret 
 | Claude | the Console (the API can't create keys) | `aws secretsmanager put-secret-value --secret-id anthropic/<key-name> --secret-string file:///dev/stdin` |
 | Gemini | Pulumi, `gemini/` | the same CLI command, from `pulumi stack output helias_gemini_keys --show-secrets` |
 
-The Lambda `llm-dummy-traffic` runs on the EventBridge schedule `dummy_traffic.schedule` (every 4 hours). Each run, every key with a stored value calls `models_per_key_per_run` models from `dummy_traffic.models`, rotating so every key calls every model over a day, with prompts capped at `max_output_tokens`. Keys without a value are skipped. To run it now: `aws lambda invoke --function-name llm-dummy-traffic /dev/stdout`.
+The Lambda `llm-dummy-traffic` runs on the EventBridge schedule `dummy_traffic.schedule` (hourly). Each run, every key with a stored value calls `models_per_key_per_run` models from `dummy_traffic.models`, rotating so every key calls every model over a day, with prompts capped at `max_output_tokens`. Keys without a value are skipped. To run it now: `aws lambda invoke --function-name llm-dummy-traffic /dev/stdout`.
 
 ## Spend caps
 
@@ -143,17 +145,22 @@ An explicit restatement is `{"rebuild": {"months": ["2026-11"], "sources": ["ope
 
 Attribution (`attribution`), first match wins: `api-key`; `resource-tag` / `resource-name` / `request-label` / `principal-tag` (carried on the line itself); `resource-id` (the app's own resource: Bedrock application inference profile, Foundry resource); `app-project`; `team-scope`; `unattributed`. `cost_usd = cost / units_per_usd` at the usage day's Bank of Canada rate (carried over weekends; USD = 1). Billed cost is the number of record. `list_cost_usd` / `discount_usd` show what was given away (OpenAI's complimentary tokens bill $0 at a non-zero list price).
 
-**Data quality** (`quality.py`, after every refresh that wrote gold) appends to `gold.dq_results`:
+**Data quality** runs [Great Expectations](https://greatexpectations.io) (`quality.py`) after every refresh that wrote gold, on the months it rebuilt. Each check is a set of expectations validated on a pandas frame: Athena sums for the cross-layer checks (no rows move), and the silver and gold rows of the rebuilt months, read from Iceberg, for the row checks. Every expectation appends one row to `gold.dq_results` (`scope` = frame.column, `observed` = unexpected rows, `expected` = rows checked), and failures and warnings go to CloudWatch (`DQFailures` is alarmed). A failure fails the refresh. The suites are plain data in `quality.expectations()`; `tests/test_quality.py` breaks each invariant once and checks that only its own check trips.
 
-| Check | Severity |
-|---|---|
-| `enrichment_conservation` (staging = silver per source and month: lines, billed, list) | fail |
-| `silver_gold_conservation` | fail |
-| `line_id_unique` | fail |
-| `fx_coverage` | fail |
-| `unmapped_models` | warn |
-| `attribution_coverage` (more than 10% with no app) | warn |
-| `reconciliation` (usage API vs billing API on settled days) | warn |
+| Check | Frame | Expectation | Severity |
+|---|---|---|---|
+| `enrichment_conservation` | staging vs silver, per source and month | lines equal; billed and list cost within 1e-9 | fail |
+| `silver_gold_conservation` | silver vs gold, per month | lines equal; USD, list USD, usage tokens within 1e-9 | fail |
+| `monthly_daily_conservation` | `spend_monthly` vs `spend_daily`, per month | totals within 1e-9 | fail |
+| `drivers_exact` | `gold.spend_monthly` rows | volume + price + new + stopped + other = change | fail |
+| `line_id_unique` | `silver.cost_line`, `silver.usage_line` rows | `line_id` unique | fail |
+| `fx_coverage` | `silver.cost_line` rows | `cost_usd` not null | fail |
+| `valid_values` | silver rows | channel, attribution and token type in their sets; currency `^[A-Z]{3}$`; team env `{team}--{env}`; app id `app` + 4 digits; tokens and requests ≥ 0 | fail |
+| `unmapped_models` | silver rows | `model_mapped` is true | warn |
+| `attribution_coverage` | share of spend with no app, per month | at most 10% | warn |
+| `reconciliation` | settled `gold.reconciliation_daily` rows | status `match` | warn |
+
+Great Expectations is imported on first use (about 2 s), so only `refresh-medallion` pays for it; progress bars and usage statistics are off.
 
 **Operations.**
 - **Alarms** (`components/alerts.py`, emailed to registry `alerts.ops` via SNS; confirm the subscription once): Lambda errors, the dead-letter queue `helias-billing-dlq`, `DQFailures`, per-source data age against its SLA, per-collector heartbeat, and Azure SAS expiry. The freshness metrics come from `monitor.py` on every refresh (no Athena), and missing data counts as breaching.

@@ -1,8 +1,8 @@
 """Helias Gemini API keys: one per Gemini app per env, in that app's own project.
 
-    Folder storefront                                     from gcp/
-    └─ Project app2101--storefront--prod              from gcp/ (ID hl--app2101--storefront--prod)
-       └─ API key app2101--storefront--prod--01       key ID and display name
+    Folder storefront                             from gcp/
+    └─ Project app2101--search--prod              from gcp/ (ID hl--app2101--search--prod)
+       └─ API key app2101--search--prod--01       key ID and display name
 
 Keys are restricted to the Gemini API, because the API rejects unrestricted
 keys. Bump the app's `key_rotation` to rotate: the new key is created before the

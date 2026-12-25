@@ -131,11 +131,11 @@ class TeamEnv:
         return {"cost-center": self.cost_center, "team": self.team.slug, "env": self.env, "managed-by": "pulumi"}
 
     def app_name(self, app: App) -> str:
-        """app2101--storefront--prod"""
+        """app2101--search--prod"""
         return join(app.id, app.short_name, self.env)
 
     def key_name(self, app: App) -> str:
-        """app2101--storefront--prod--01"""
+        """app2101--search--prod--01"""
         return join(self.app_name(app), f"{app.key_rotation:02d}")
 
     def app_tags(self, app: App) -> Tags:
@@ -171,7 +171,7 @@ class ApiKey:
 
     @property
     def secret_name(self) -> str:
-        """openai/app2101--storefront--prod--01"""
+        """openai/app2101--search--prod--01"""
         return f"{self.provider}/{self.name}"
 
 

@@ -3,7 +3,7 @@
     Account customer-care--prod
     └─ App app2201--care-bot--prod   one per app that uses Bedrock
        ├─ Resource group, same name (tag query: app-id + env)
-       ├─ Inference profile app2201_care-bot_prod_claude-sonnet   one per model,
+       ├─ Inference profile app2201_care-bot_prod_claude-haiku    one per model,
        │  tags cost-center / app-id / env                             what CUR splits on
        └─ IAM user app2201--care-bot--prod--01 + Bedrock API key, same tags
 

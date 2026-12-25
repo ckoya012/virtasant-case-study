@@ -1,8 +1,8 @@
 """Azure OpenAI apps: a resource group and a Foundry resource per app, in its team env subscription.
 
-    Subscription customer-care--prod
-    └─ Resource group app2201--care-bot--prod
-       └─ Foundry resource hl--app2201--care-bot--prod   tags cost-center / app-id / env
+    Subscription ai-platform--prod
+    └─ Resource group app1301--llm-gateway--prod
+       └─ Foundry resource hl--app1301--llm-gateway--prod   tags cost-center / app-id / env
 
 The Foundry resource name becomes a public subdomain, unique across all of
 Azure, so it's the one Azure name with the org prefix. Azure keys can't be

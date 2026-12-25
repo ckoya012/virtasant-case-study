@@ -1,9 +1,9 @@
 """Naming rules shared by every provider.
 
-    department, team  {slug}                                 engineering, search
+    department, team  {slug}                                 ecommerce, storefront
     env container     {team}--{env}                          storefront--prod
-    app in an env     {app-id}--{short-name}--{env}          app2101--storefront--prod
-    API key           {app-id}--{short-name}--{env}--{NN}    app2101--storefront--prod--01
+    app in an env     {app-id}--{short-name}--{env}          app2101--search--prod
+    API key           {app-id}--{short-name}--{env}--{NN}    app2101--search--prod--01
     globally unique   {prefix}--{name}                       hl--storefront--prod
 
 "--" splits the parts of every name, and single hyphens stay inside a part.
@@ -28,11 +28,11 @@ AWS_IAM_USER_MAX: Final = 64
 
 
 def join(*parts: str) -> str:
-    """join("search", "prod") -> "storefront--prod"."""
+    """join("storefront", "prod") -> "storefront--prod"."""
     return SEP.join(parts)
 
 
 def bedrock_profile_name(name: str) -> str:
     """Bedrock inference profile names match ([0-9a-zA-Z][ _-]?)+, so "--" is rejected:
-    app2201--care-bot--prod--claude-sonnet -> app2201_care-bot_prod_claude-sonnet."""
+    app2201--care-bot--prod--claude-haiku -> app2201_care-bot_prod_claude-haiku."""
     return name.replace(SEP, "_")

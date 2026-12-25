@@ -1,6 +1,6 @@
 """Scheduled dummy traffic: Secrets Manager + Lambda + EventBridge.
 
-    Secrets Manager  openai/app2101--storefront--prod--01      one secret per API key, tagged
+    Secrets Manager  openai/app2101--search--prod--01          one secret per API key, tagged
                      anthropic/app2201--care-bot--prod--01  cost-center / app-id / env
                      gemini/app6101--copywriter--prod--02
     Lambda           llm-dummy-traffic                         reads every secret; each key calls a

@@ -3,7 +3,7 @@
     Group storefront--prod--apps                       the env's app service accounts
     Project storefront--prod
     ├─ Role app-inference                         custom, least privilege; granted to the group
-    └─ Service account app2101--storefront--prod   one per app, member of the group
+    └─ Service account app2101--search--prod       one per app, member of the group
 
 The provider creates service accounts with no project role and can't create API
 keys. So, following OpenAI's Terraform guide, each project gets a custom role
