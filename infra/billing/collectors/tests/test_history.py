@@ -44,6 +44,29 @@ def test_effective_from_backdates_and_cuts_earlier_intervals() -> None:
     ]
 
 
+def test_effective_from_backdates_an_unchanged_row() -> None:
+    """An entity first seen later but known to have existed earlier: same content, earlier start."""
+    rows = build(
+        snap("2026-01-01", {"team_env": "a--prod", "cost_center": "cc-1"}),
+        snap("2026-12-20", {"team_env": "a--prod", "cost_center": "cc-1"},
+             {"team_env": "b--prod", "cost_center": "cc-9"}),
+        snap("2026-12-25", {"team_env": "a--prod", "cost_center": "cc-1"},
+             {"team_env": "b--prod", "cost_center": "cc-9", "effective_from": "2025-01-01"}),
+    )  # fmt: skip
+    b = [(r["valid_from"], r["valid_to"]) for r in rows if r["team_env"] == "b--prod"]
+    assert b == [(date(2025, 1, 1), None)]
+    a_ = [(r["valid_from"], r["valid_to"]) for r in rows if r["team_env"] == "a--prod"]
+    assert a_ == [(history.BEGINNING, None)]  # untouched: no effective_from
+
+
+def test_a_later_effective_from_on_an_unchanged_row_changes_nothing() -> None:
+    rows = build(
+        snap("2026-01-01", {"team_env": "a--prod", "cost_center": "cc-1"}),
+        snap("2026-06-01", {"team_env": "a--prod", "cost_center": "cc-1", "effective_from": "2026-03-01"}),
+    )
+    assert [(r["valid_from"], r["valid_to"]) for r in rows] == [(history.BEGINNING, None)]
+
+
 def test_removed_entities_close() -> None:
     rows = build(snap("2026-01-01", {"team_env": "a--prod", "cost_center": "cc-1"}), snap("2026-04-01"))
     assert rows[0]["valid_to"] == date(2026, 4, 1)

@@ -31,7 +31,7 @@ from components.cur_export import PREFIX as CUR_PREFIX
 from components.lake import TAGS, Lake
 from components.medallion import DIMS_KEY
 
-HISTORY_START: Final = "2026-01-01"  # first month silver and gold cover
+HISTORY_START: Final = "2025-01-01"  # first month silver and gold cover (the backfilled history starts here)
 
 if TYPE_CHECKING:
     from components.analytics import Analytics

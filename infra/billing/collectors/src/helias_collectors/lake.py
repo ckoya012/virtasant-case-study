@@ -22,7 +22,7 @@ import boto3
 import pyarrow as pa
 from pyiceberg.catalog import load_catalog
 from pyiceberg.exceptions import NoSuchTableError
-from pyiceberg.expressions import And, BooleanExpression, EqualTo, GreaterThanOrEqual, In, Not
+from pyiceberg.expressions import And, BooleanExpression, EqualTo, GreaterThanOrEqual, In, Not, NotStartsWith
 from pyiceberg.transforms import MonthTransform
 
 if TYPE_CHECKING:
@@ -31,20 +31,18 @@ if TYPE_CHECKING:
 
 REGION: Final = os.environ.get("AWS_REGION", "us-east-1")
 TABLE_BUCKET_ARN: Final = os.environ["TABLE_BUCKET_ARN"]
-# The lake tier. Unset: the real lake (bronze / silver / gold). LAKE_TIER=demo: a separate set of
-# namespaces (demo_bronze / demo_silver / demo_gold) with its own landing prefix, state, locks,
-# dimension files and CloudWatch namespace, so mock history runs through the real pipeline
-# without touching real data, real checks or the alarms. See demo.py.
-TIER: Final = os.environ.get("LAKE_TIER", "")
-_P: Final = f"{TIER}_" if TIER else ""
-NAMESPACE: Final = os.environ.get("NAMESPACE", f"{_P}bronze")  # the bronze tier
-SILVER: Final = f"{_P}silver"
-GOLD: Final = f"{_P}gold"
-LANDING_PREFIX: Final = f"{TIER}/" if TIER else ""  # originals: <prefix><provider>/<dataset>/...
-STATE_PREFIX: Final = f"_state/{TIER}/" if TIER else "_state/"
-LOCK_PREFIX: Final = f"_locks/{TIER}/" if TIER else "_locks/"
-DIMS_PREFIX: Final = f"_dims/{TIER}/" if TIER else "_dims/"
-METRICS_NAMESPACE: Final = "Helias/BillingDemo" if TIER else "Helias/Billing"  # no alarms watch the demo
+NAMESPACE: Final = os.environ.get("NAMESPACE", "bronze")  # the bronze tier
+SILVER: Final = "silver"
+GOLD: Final = "gold"
+LANDING_PREFIX: Final = ""  # originals: <provider>/<dataset>/...
+STATE_PREFIX: Final = "_state/"
+LOCK_PREFIX: Final = "_locks/"
+DIMS_PREFIX: Final = "_dims/"
+METRICS_NAMESPACE: Final = "Helias/Billing"
+# Mock history written by backfill.py carries this _source prefix. Provider deliveries never
+# replace or prune it: a collector's re-read window and a CUR or FOCUS period replace only
+# remove the provider's own rows.
+BACKFILL_PREFIX: Final = "backfill/"
 LANDING_BUCKET: Final = os.environ["LANDING_BUCKET"]
 
 # Pinned rather than left to the PyIceberg default: zstd gives the smallest files for
@@ -127,6 +125,12 @@ def window(column: str, start: datetime, **equals: str) -> BooleanExpression:
     return expr
 
 
+def delivered(expr: BooleanExpression) -> BooleanExpression:
+    """The provider-delivered rows matching expr: never the backfilled history (BACKFILL_PREFIX),
+    which a provider's prune or period replace must leave alone."""
+    return And(expr, NotStartsWith(term="_source", literal=BACKFILL_PREFIX))  # ty: ignore[missing-argument]
+
+
 def upsert(name: str, schema: pa.Schema, rows: list[Row], *, prune: BooleanExpression | None = None) -> int:
     """Insert new rows and update changed ones, matching on _row_key. Returns rows written.
 
@@ -144,7 +148,7 @@ def upsert(name: str, schema: pa.Schema, rows: list[Row], *, prune: BooleanExpre
         return 0
     tbl = table(name, schema)
     if prune is not None:
-        gone = And(prune, Not(In(term="_row_key", literals=set(batch))))
+        gone = delivered(And(prune, Not(In(term="_row_key", literals=set(batch)))))
         if tbl.scan(row_filter=gone, selected_fields=("_row_key",), limit=1).to_arrow().num_rows:
             tbl.delete(delete_filter=gone)
     match = In(term="_row_key", literals=set(batch))
@@ -195,7 +199,7 @@ def replace_period(name: str, data: pa.Table, period: str, source: str) -> int:
             name, cat.create_table((NAMESPACE, name), schema=data.schema, properties=TABLE_PROPERTIES)
         )
     # ty misreads EqualTo's pydantic-generated __init__; this is the documented call.
-    tbl.overwrite(data, overwrite_filter=EqualTo(term="billing_period", literal=period))  # ty: ignore[missing-argument]
+    tbl.overwrite(data, overwrite_filter=delivered(EqualTo(term="billing_period", literal=period)))  # ty: ignore[missing-argument]
     return n
 
 

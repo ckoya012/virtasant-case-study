@@ -179,18 +179,18 @@ Outside Pulumi (one-time, Pulumi can't do these):
 - Turn on the GCP Cloud Billing **Detailed usage cost** export for each billing account (Console → Billing → Billing export) to that account's `helias_billing` dataset (see `platforms.gcp.billing_export_projects`). Cloud Billing has no API for it.
 - Run an export now instead of waiting for the daily schedule: `az rest --method post --url "https://management.azure.com$(pulumi -C azure stack output cost_export_scope)/providers/Microsoft.CostManagement/exports/helias-focus-daily/run?api-version=2025-03-01"`.
 
-### Demo lake tier
+### Backfilled history
 
-Two years of mock history through the real pipeline, for showing trends and every pipeline step (attribution, FX, the Great Expectations checks, month close, restatements) without touching real data. Everything lives in the `demo_*` namespaces, `landing/demo/`, `_state/demo/`, `_locks/demo/` and `_dims/demo/`; metrics go to `Helias/BillingDemo`, which no alarm watches. From `infra/billing/collectors`, with the same environment as the collectors (`TABLE_BUCKET_ARN`, `LANDING_BUCKET`, `ATHENA_RESULTS_BUCKET`, `ATHENA_WORKGROUP`) and an AWS profile:
+Bronze holds mock provider history from 2025-01-01 up to the day before each vendor's first real line, built in each provider's own shape from the real lines and run through the real pipeline (see ARCHITECTURE.md 3.4). Every backfilled row's `_source` starts with `backfill/`; collectors never replace or prune those rows, and a re-run rewrites only them. From `infra/billing/collectors`, with the same environment as the collectors (`TABLE_BUCKET_ARN`, `LANDING_BUCKET`, `ATHENA_RESULTS_BUCKET`, `ATHENA_WORKGROUP`) and an AWS profile:
 
 ```sh
-export LAKE_TIER=demo HISTORY_START=2025-01-01
-.venv/bin/python -m helias_collectors.demo --reset            # drop the demo tier, generate, refresh (about 4 min)
-.venv/bin/python -m helias_collectors.demo --refresh-only     # re-run the pipeline over the existing demo bronze
-.venv/bin/python -m helias_collectors.demo --restate 2025-10  # a provider credit to a closed month: logged as a restatement
+export HISTORY_START=2025-01-01                                   # as deployed (components/collectors.py)
+.venv/bin/python -m helias_collectors.backfill                    # write the backfill, full refresh (about 5 min)
+.venv/bin/python -m helias_collectors.backfill --restate 2025-10  # a provider credit to a closed month: logged as a restatement
+.venv/bin/python -m helias_collectors.backfill --reset            # remove every backfilled row, full refresh
 ```
 
-The generator reads real bronze only as templates (the shape of every provider line) and refuses to run without `LAKE_TIER=demo`. The rules it follows (the retail calendar, launches, events, model choice) are in `demo.py` and tested in `tests/test_demo.py`. The dashboard shows the result as its Demo source.
+The rules the generator follows (the retail calendar, launches, events, model choice, where each vendor's mock history stops) are in `backfill.py` and tested in `tests/test_backfill.py`.
 
 ## Local configuration (not in git)
 

@@ -1,20 +1,27 @@
-"""Two years of mock provider data for the demo lake tier, to show the pipeline end to end.
+"""Backfill the live lake with two years of mock provider history, before the real data began.
 
-    LAKE_TIER=demo HISTORY_START=2025-01-01 python -m helias_collectors.demo [--reset] [--refresh-only]
-    LAKE_TIER=demo HISTORY_START=2025-01-01 python -m helias_collectors.demo --restate 2025-10
+    HISTORY_START=2025-01-01 python -m helias_collectors.backfill            # write, then refresh
+    HISTORY_START=2025-01-01 python -m helias_collectors.backfill --reset    # remove the backfill
+    HISTORY_START=2025-01-01 python -m helias_collectors.backfill --restate 2025-10
 
-Writes raw rows into demo_bronze in each provider's own shape (OpenAI costs and usage, Claude
-cost and usage reports, AWS CUR 2.0, Azure FOCUS, the GCP billing export) plus real Bank of
-Canada FX, lands the "originals" under landing/demo/, writes demo dimension files under
-landing/_dims/demo/, and then runs the real medallion refresh over it all: attribution, USD
-conversion, the Great Expectations checks and month close produce demo_silver and demo_gold.
+Writes raw rows into bronze in each provider's own shape (OpenAI costs and usage, Claude cost and
+usage reports, AWS CUR 2.0, Azure FOCUS, the GCP billing export) for every day from 2025-01-01 up
+to the day before each vendor's first real line, plus the real Bank of Canada FX history the
+collector hasn't fetched, and dated budgets for the mock years. Then the real medallion refresh
+builds silver and gold from mock history and real data together: one dataset.
 
-How the rows are made. The real lake already holds genuine provider lines (the hourly dummy
-traffic); those are the templates, so every column is exactly what the provider sends and the
-real silver SQL and attribution rules apply unchanged. Each template line is repeated for every
-day in the window with its quantities and costs scaled together (unit prices stay true) by:
+Safe by construction. Every backfilled row's _source starts with backfill/ (lake.BACKFILL_PREFIX):
+a re-run deletes and rewrites only those rows, provider deliveries never replace or prune them
+(lake.upsert, lake.replace_period), and the dashboard reads the cut-over date from it. Real rows
+are only read, as templates; the registry's real budgets (also the spend caps) are untouched and
+apply again from today.
 
-    the app's target spend   today's level, per app (APPS)
+How the rows are made. The real lake's genuine provider lines (the hourly dummy traffic) are the
+templates, so every column is what the provider sends and the silver SQL and attribution rules
+apply unchanged. Each template line is repeated for every day, quantities and costs scaled
+together (unit prices stay true) by:
+
+    the app's target spend   today's level, per app (APPS), split across its channels
     its trend                annual growth, backwards from today; launches ramp in over 30 days
     the retail calendar      Black Friday / Cyber week, the January returns wave, fashion weeks,
                              month and quarter close, the February freeze, the August lull
@@ -24,18 +31,16 @@ day in the window with its quantities and costs scaled together (unit prices sta
                              Google cutting Gemini 3.8 Flash by 40%; two days where OpenAI's
                              billing disagrees with its usage API by 7% (for reconciliation)
 
-The GCP export has no real rows yet, so its lines are built from the collector's own schema,
-for the AI Studio app projects and the Vertex team env projects in the dimension file. Noise is
-seeded per day, app, platform and model, so a usage line and its cost line move together and the
-two direct vendors reconcile. Real bronze is only read; nothing outside the demo tier is written.
+The GCP export has no real rows yet, so its lines are built from the collector's own schema.
+Noise is seeded per day, app and platform, so a usage line and its cost line move together.
 """
 
-import contextlib
 import gzip
 import hashlib
 import json
 import logging
 import random
+import time
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -44,16 +49,17 @@ from typing import TYPE_CHECKING, Any, Final
 import boto3
 import pyarrow as pa
 from pyiceberg.exceptions import NoSuchTableError
-from pyiceberg.expressions import EqualTo
+from pyiceberg.expressions import And, EqualTo, StartsWith
 
-from helias_collectors import fx, gcp_billing, lake, medallion, monitor
+from helias_collectors import fx, gcp_billing, lake, lock, medallion, monitor
+from helias_collectors.sources import BY_TABLE
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
 log = logging.getLogger(__name__)
 
-REAL: Final = "bronze"  # templates are read from here, never written
+BACKFILL: Final = lake.BACKFILL_PREFIX
 START: Final = date(2025, 1, 1)
 CAD_PER_USD: Final = 1.38  # only to size spend before the pipeline converts at real daily rates
 
@@ -482,7 +488,7 @@ def templates(src: Source, rows: list[Row], full: set[date]) -> list[tuple[Row, 
                 continue
             line[c] = sum(_num(v) for v in vals) / max(1, len(full))
         if src.table == "openai_costs" and not line.get("amount") and line.get("list_amount"):
-            line["amount"] = line["list_amount"]  # the real org runs on complimentary tokens; the demo pays list
+            line["amount"] = line["list_amount"]  # the real org runs on complimentary tokens; the backfill pays list
         out.append((line, src.usd(line)))
     return out
 
@@ -510,13 +516,17 @@ def _row_key(*parts: object) -> str:
     return hashlib.md5("|".join(map(str, parts)).encode()).hexdigest()  # noqa: S324 - a row key
 
 
-def generate(src: Source, lines: list[tuple[Row, float]], schema: pa.Schema, ctx: Row, today: date) -> list[Row]:
-    """Every template line for every day from START to yesterday, scaled by the app's calendar."""
+def generate(
+    src: Source, lines: list[tuple[Row, float]], schema: pa.Schema, ctx: Row, *, today: date, until: date
+) -> list[Row]:
+    """Every template line for every day from START up to (not including) `until`, the vendor's
+    first real day, scaled by the app's calendar. `ago` counts from today, so the trend is anchored
+    to the present."""
 
     types = {f.name: f.type for f in schema}
     out: list[Row] = []
     d = START
-    while d < today:
+    while d < until:
         ago = (today - d).days
         weekend = 0.55 if d.weekday() >= 5 else 1.0
         for n, (line, _usd) in enumerate(lines):
@@ -574,7 +584,7 @@ def generate(src: Source, lines: list[tuple[Row, float]], schema: pa.Schema, ctx
             if "_row_key" in types:
                 r["_row_key"] = key
             r["_ingested_at"] = ctx["now"]
-            r["_source"] = f"demo/{src.table}/month={d:%Y-%m}/backfill.json.gz"
+            r["_source"] = f"{BACKFILL}{src.table}/month={d:%Y-%m}.json.gz"
             if "raw" in types:
                 r["raw"] = None
             out.append(r)
@@ -582,16 +592,20 @@ def generate(src: Source, lines: list[tuple[Row, float]], schema: pa.Schema, ctx
     return out
 
 
-def _replace_table(name: str, schema: pa.Schema, rows: list[Row]) -> int:
-    """Drop and recreate a demo bronze table (regenerating is idempotent), partitioned as bronze."""
-    assert lake.NAMESPACE.startswith("demo"), lake.NAMESPACE  # noqa: S101 - never touch real bronze
-    cat = lake.catalog()
-    cat.create_namespace_if_not_exists(lake.NAMESPACE)
-    with contextlib.suppress(NoSuchTableError):
-        cat.purge_table((lake.NAMESPACE, name))  # S3 Tables only drops with purge
-    tbl = lake.table(name, schema)
+def _write(name: str, schema: pa.Schema, rows: list[Row]) -> int:
+    """Replace the backfilled rows of one bronze table; the provider's own rows stay as they are.
+    Held under the table's collector lock, so it never interleaves with a collector's commit."""
+    with lock.exclusive(BY_TABLE[name].collector, wait=600):
+        return _write_locked(name, schema, rows)
+
+
+def _write_locked(name: str, schema: pa.Schema, rows: list[Row]) -> int:
+    tbl = lake.table(name, schema)  # creates it, partitioned as bronze, if no real row came yet
+    mine = StartsWith(term="_source", literal=BACKFILL)  # ty: ignore[missing-argument]
+    if tbl.scan(row_filter=mine, selected_fields=("_source",), limit=1).to_arrow().num_rows:
+        tbl.delete(delete_filter=mine)
     for i in range(0, len(rows), 50_000):
-        tbl.append(pa.Table.from_pylist(rows[i : i + 50_000], schema=schema))
+        tbl.append(pa.Table.from_pylist(rows[i : i + 50_000], schema=tbl.schema().as_arrow()))
     return len(rows)
 
 
@@ -602,7 +616,7 @@ def _jsonable(v: Any) -> Any:  # noqa: ANN401 - any provider value
 
 
 def _land(table: str, rows: list[Row]) -> None:
-    """The "originals": one gzipped JSON document per source and month under landing/demo/."""
+    """The "originals": one gzipped JSON document per source and month under landing/backfill/."""
     s3 = boto3.client("s3")
     months: dict[str, list[Row]] = defaultdict(list)
     for r in rows:
@@ -612,13 +626,13 @@ def _land(table: str, rows: list[Row]) -> None:
                       ContentType="application/json", ContentEncoding="gzip")  # fmt: skip
 
 
-def _fx(now: datetime) -> list[Row]:
-    """Real Bank of Canada rates for the whole window (the real lake's history starts later)."""
+def _fx(now: datetime, before: date) -> list[Row]:
+    """Real Bank of Canada rates for the days the collector hasn't fetched (its window starts later)."""
     names = ["FXUSDCAD"] + [f"FX{c}CAD" for c in fx.CURRENCIES if c != "CAD"]
     observed = fx._series(names, START - timedelta(days=10))  # the collector's own reader
     rows = []
     for day, values in observed.items():
-        if not (usd_cad := values.get("FXUSDCAD")):
+        if date.fromisoformat(day) >= before or not (usd_cad := values.get("FXUSDCAD")):
             continue
         for currency in fx.CURRENCIES:
             rate = usd_cad if currency == "CAD" else usd_cad / v if (v := values.get(f"FX{currency}CAD")) else None
@@ -627,15 +641,16 @@ def _fx(now: datetime) -> list[Row]:
             rows.append({"rate_date": date.fromisoformat(day), "currency": currency, "units_per_usd": rate,
                          "series": "FXUSDCAD" if currency == "CAD" else f"FXUSDCAD/FX{currency}CAD",
                          "source": "bank-of-canada-valet", "_row_key": _row_key(day, currency), "_ingested_at": now,
-                         "_source": "demo/fx/bank-of-canada/backfill.json.gz", "raw": None})  # fmt: skip
+                         "_source": f"{BACKFILL}fx_rates/bank-of-canada.json.gz", "raw": None})  # fmt: skip
     return rows
 
 
 def _dims(real: Row, spend: dict[tuple[str, int], list[float]]) -> tuple[Row, Row]:
-    """Demo dimension files: the real registry with budgets sized to the demo's spend.
+    """Dated budgets for the mock years, as two versions of the real registry document.
 
-    Version one carries 2025's budgets and applies to all history; version two raises them from
-    2026-01-01 (the annual plan), recorded with effective_from so the change is dated, not silent.
+    Version one carries 2025's budgets from 2025-01-01, version two 2026's from 2026-01-01
+    (effective_from: the change is dated, not silent). The real document is then put back, so from
+    today the registry's own budgets (which are also the spend caps) apply again.
     """
 
     def budget(team_env: str, year: int) -> int:
@@ -645,15 +660,36 @@ def _dims(real: Row, spend: dict[tuple[str, int], list[float]]) -> tuple[Row, Ro
 
     v1 = json.loads(json.dumps(real))
     v2 = json.loads(json.dumps(real))
+    # The backfill asserts today's org already existed in 2025: its apps and their resources too,
+    # or lines before the registry first saw a resource (an inference profile, say) would lose it.
+    for section in ("apps", "scopes"):
+        for row in v1[section]:
+            row["effective_from"] = START.isoformat()
     for te1, te2 in zip(v1["team_envs"], v2["team_envs"], strict=True):
-        te1["monthly_budget_usd"] = budget(te1["team_env"], 2025)
-        te2["monthly_budget_usd"] = budget(te2["team_env"], 2026)
-        te2["effective_from"] = "2026-01-01"
+        te1["monthly_budget_usd"], te1["effective_from"] = budget(te1["team_env"], 2025), START.isoformat()
+        te2["monthly_budget_usd"], te2["effective_from"] = budget(te2["team_env"], 2026), "2026-01-01"
     return v1, v2
 
 
+def _first_real_days(raw: dict[str, list[Row]]) -> dict[str, date]:
+    """Each table's first real day; a vendor's cost and usage share the earlier of their two, and
+    a table with no real rows yet (the GCP export) takes the earliest of all."""
+    first: dict[str, date] = {}
+    for src in SOURCES:
+        days = [_day(r, src) for r in raw[src.table] if src.keep(r)]
+        if days:
+            first[src.table] = min(days)
+    for cost, usage in (("openai_costs", "openai_usage"), ("anthropic_cost", "anthropic_usage")):
+        both = [first[t] for t in (cost, usage) if t in first]
+        if both:
+            first[cost] = first[usage] = min(both)
+    earliest = min(first.values())
+    for src in (*SOURCES, GcpExport()):
+        first.setdefault(src.table, earliest)
+    return first
+
+
 def run() -> dict[str, int]:
-    assert lake.TIER == "demo", "set LAKE_TIER=demo"  # noqa: S101 - the guard that keeps real data safe
     today = datetime.now(UTC).date()
     now = lake.now()
     s3 = boto3.client("s3")
@@ -670,8 +706,11 @@ def run() -> dict[str, int]:
     cat = lake.catalog()
     raw: dict[str, tuple[list[Row], pa.Schema]] = {}
     for src in SOURCES:
-        real = cat.load_table((REAL, src.table))
-        raw[src.table] = (real.scan().to_arrow().to_pylist(), real.schema().as_arrow())
+        real = cat.load_table((lake.NAMESPACE, src.table))
+        rows = [r for r in real.scan().to_arrow().to_pylist() if not str(r.get("_source") or "").startswith(BACKFILL)]
+        raw[src.table] = (rows, real.schema().as_arrow())
+    until = _first_real_days({k: v[0] for k, v in raw.items()})
+    log.info("backfilling up to each vendor's first real day: %s", {k: str(v) for k, v in until.items()})
     days = {src.table: full_days(src, raw[src.table][0], today) for src in SOURCES}
     for cost, usage in (("openai_costs", "openai_usage"), ("anthropic_cost", "anthropic_usage")):
         days[cost] = days[usage] = (days[cost] & days[usage]) or days[cost]
@@ -716,64 +755,64 @@ def run() -> dict[str, int]:
     spend: dict[tuple[str, int], list[float]] = defaultdict(list)
     monthly: dict[tuple[str, str], float] = defaultdict(float)
     for src, lines, schema in kept_plan:
-        rows = generate(src, lines, schema, ctx, today)
+        rows = generate(src, lines, schema, ctx, today=today, until=until[src.table])
         for r in rows:
             scope = src.scope(r)
             te = team_env_of.get(scope or "", "")
             if te:
                 monthly[(te, _day(r, src).strftime("%Y-%m"))] += src.usd(r)
         _land(src.table, rows)
-        written[src.table] = _replace_table(src.table, schema, rows)
-        log.info("demo_bronze.%s: %d rows", src.table, written[src.table])
+        written[src.table] = _write(src.table, schema, rows)
+        log.info("bronze.%s: %d backfilled rows, to %s", src.table, written[src.table], until[src.table])
     for (te, month), usd in monthly.items():
         spend[(te, int(month[:4]))].append(usd)
-    written["fx_rates"] = _replace_table("fx_rates", fx.SCHEMA, _fx(now))
+    fx_table = cat.load_table((lake.NAMESPACE, "fx_rates"))
+    real_fx = [r["rate_date"] for r in fx_table.scan(selected_fields=("rate_date", "_source")).to_arrow().to_pylist()
+               if not str(r["_source"] or "").startswith(BACKFILL)]  # fmt: skip
+    written["fx_rates"] = _write("fx_rates", fx.SCHEMA, _fx(now, min(real_fx) if real_fx else today))
 
     v1, v2 = _dims(real_dims, spend)
-    for doc in (v1, v2):  # two S3 versions: the second is the dated budget change
+    # Three S3 versions: 2025's org and budgets, 2026's budgets, then the registry's own. History
+    # orders versions by LastModified, which has one-second resolution: space them apart.
+    for doc in (v1, v2, real_dims):
         s3.put_object(Bucket=lake.LANDING_BUCKET, Key=f"{lake.DIMS_PREFIX}helias-dims.json",
                       Body=json.dumps(doc).encode(), ContentType="application/json")  # fmt: skip
-    s3.put_object(Bucket=lake.LANDING_BUCKET, Key=f"{lake.DIMS_PREFIX}key-lookup.json",
-                  Body=json.dumps(real_keys).encode(), ContentType="application/json")  # fmt: skip
-    for name in ("openai", "anthropic", "gcp", "aws_cur", "azure", "fx"):
-        lake.heartbeat(name)
+        time.sleep(2)
     return written
 
 
 def restate(period: str, factor: float = 0.97) -> int:
-    """Redeliver one CUR billing period the way AWS does after a credit: the period's partition
-    replaced atomically with costs times `factor`. The next incremental refresh rebuilds only that
-    month, and month close logs the change to an already closed month as a restatement."""
-    assert lake.TIER == "demo", "set LAKE_TIER=demo"  # noqa: S101
+    """A provider correction to a closed month: the backfilled CUR lines of one billing period
+    redelivered with costs times `factor`, as AWS does after a credit. The next incremental refresh
+    rebuilds only that month, and month close logs the change as a restatement."""
     tbl = lake.catalog().load_table((lake.NAMESPACE, "aws_cur"))
-    data = tbl.scan(row_filter=EqualTo(term="billing_period", literal=period)).to_arrow()  # ty: ignore[missing-argument]
+    mine = And(
+        EqualTo(term="billing_period", literal=period),  # ty: ignore[missing-argument]
+        StartsWith(term="_source", literal=BACKFILL),  # ty: ignore[missing-argument]
+    )
+    data = tbl.scan(row_filter=mine).to_arrow()
     rows = data.to_pylist()
     for r in rows:
         for c in Cur.cost_cols:
             if r.get(c) is not None:
                 r[c] = r[c] * factor
         r["_ingested_at"] = lake.now()
-    tbl.overwrite(
-        pa.Table.from_pylist(rows, schema=data.schema),
-        overwrite_filter=EqualTo(term="billing_period", literal=period),  # ty: ignore[missing-argument]
-    )
-    log.info("redelivered aws_cur %s: %d lines at %.0f%% of their cost", period, len(rows), factor * 100)
+    tbl.overwrite(pa.Table.from_pylist(rows, schema=data.schema), overwrite_filter=mine)
+    log.info("redelivered aws_cur %s: %d backfilled lines at %.0f%% of their cost", period, len(rows), factor * 100)
     return len(rows)
 
 
 def reset() -> None:
-    """Drop every demo table and the demo state, so the next run starts from nothing."""
-    assert lake.TIER == "demo", "set LAKE_TIER=demo"  # noqa: S101
+    """Remove every backfilled row (the provider's own rows stay); the next refresh rebuilds."""
     cat = lake.catalog()
-    for ns in (lake.NAMESPACE, lake.SILVER, lake.GOLD):
+    mine = StartsWith(term="_source", literal=BACKFILL)  # ty: ignore[missing-argument]
+    for name in (*(s.table for s in SOURCES), "gcp_billing", "fx_rates"):
         try:
-            for ident in cat.list_tables(ns):
-                cat.purge_table(ident)  # S3 Tables only drops with purge
-        except Exception:
-            log.info("namespace %s: nothing to drop", ns)
-    s3 = boto3.resource("s3").Bucket(lake.LANDING_BUCKET)
-    for prefix in (lake.STATE_PREFIX, lake.LOCK_PREFIX):
-        s3.objects.filter(Prefix=prefix).delete()
+            tbl = cat.load_table((lake.NAMESPACE, name))
+        except NoSuchTableError:
+            continue
+        tbl.delete(delete_filter=mine)
+        log.info("bronze.%s: backfill removed", name)
 
 
 def main(argv: Iterable[str] | None = None) -> None:
@@ -781,21 +820,22 @@ def main(argv: Iterable[str] | None = None) -> None:
 
     args = list(argv if argv is not None else sys.argv[1:])
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    if medallion.HISTORY_START > START:
+        sys.exit(f"HISTORY_START is {medallion.HISTORY_START}; set it to {START} so the refresh covers the backfill")
     if "--reset" in args:
         reset()
-    if "--restate" in args:  # e.g. --restate 2025-10: a provider correction to a closed month
-        restate(args[args.index("--restate") + 1])
-        log.info("medallion (incremental): %s tables written", medallion.refresh())
-        monitor.run()
+    elif "--restate" in args:  # e.g. --restate 2025-10
+        with lock.exclusive("aws_cur", wait=600):
+            restate(args[args.index("--restate") + 1])
+        with lock.exclusive("medallion", wait=900):
+            log.info("medallion (incremental): %s tables written", medallion.refresh())
+            monitor.run()
         return
-    if "--refresh-only" not in args:
-        log.info("generated: %s", run())
-    cat = lake.catalog()
-    for ns in (lake.NAMESPACE, lake.SILVER, lake.GOLD):  # the real ones are created by Pulumi
-        cat.create_namespace_if_not_exists(ns)
-    log.info("medallion: %s tables written", medallion.refresh(full=True))
-    lake.heartbeat("medallion")
-    monitor.run()  # freshness and heartbeats into demo_gold.pipeline_health
+    else:
+        log.info("backfilled: %s", run())
+    with lock.exclusive("medallion", wait=900):  # the scheduled refresh waits for this one
+        log.info("medallion: %s tables written", medallion.refresh(full=True))
+        monitor.run()
 
 
 if __name__ == "__main__":

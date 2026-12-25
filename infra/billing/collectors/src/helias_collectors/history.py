@@ -145,11 +145,13 @@ def dated(versions: list[tuple[datetime, Row]], section: str, ident: tuple[str, 
             content = {c: r[c] for c in columns}
             intervals = history.setdefault(k, [])
             open_ = intervals[-1] if intervals and intervals[-1].valid_to is None else None
-            if open_ and open_.row == content:
-                continue
             start = day
             if r["effective_from"] and i > 0:
                 start = min(day, date.fromisoformat(str(r["effective_from"])))
+            # Unchanged: nothing to record, unless effective_from says it has held since earlier
+            # than its current interval (an entity that existed before the registry first saw it).
+            if open_ and open_.row == content and start >= open_.valid_from:
+                continue
             # Cut every interval that reaches past the new start; drop those it fully covers.
             kept = []
             for iv in intervals:
