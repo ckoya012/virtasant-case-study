@@ -2,7 +2,7 @@
 
 import { change, group, slice, sum } from "@/lib/cube";
 import { num, pct } from "@/lib/format";
-import { Card, Empty, Kpi, Td, Th } from "../blocks";
+import { Card, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart } from "../echart";
 import { series, stackedOption, tokensOf } from "./common";
@@ -74,7 +74,7 @@ export function UsageView({ data, filters, win, cmp }: ViewProps) {
 
   return (
     <div className="grid gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <KpiRow>
         <Kpi
           label="Tokens"
           value={num(tokens)}
@@ -98,7 +98,7 @@ export function UsageView({ data, filters, win, cmp }: ViewProps) {
           value={pct(input + cached ? cached / (input + cached) : null)}
           hint="cached ÷ all input tokens (usage APIs)"
         />
-      </div>
+      </KpiRow>
       <Card
         title="Tokens by type"
         subtitle="Uncached input, cached input, cache writes and output"
@@ -114,7 +114,7 @@ export function UsageView({ data, filters, win, cmp }: ViewProps) {
           <Empty>No token data</Empty>
         )}
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card
           title="Requests by app"
           subtitle="Usage APIs (OpenAI, Claude); cloud channels don't report requests yet"

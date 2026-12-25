@@ -1,13 +1,26 @@
 "use client";
 
-import { Activity, AlertTriangle, CheckCircle2, Database, FlaskConical, Menu } from "lucide-react";
+import {
+  AlertTriangle,
+  Gauge,
+  type LucideIcon,
+  Menu,
+  PieChart,
+  Receipt,
+  Scale,
+  ShieldCheck,
+  Sparkles,
+  Table2,
+  Tags,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { decode } from "@/lib/columnar";
 import { withAttribution } from "@/lib/cube";
@@ -17,7 +30,7 @@ import { ago } from "@/lib/format";
 import type { Dataset } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
-import { Badge } from "./blocks";
+import { Segmented } from "./blocks";
 import { FilterBar } from "./filter-bar";
 import { AttributionView } from "./views/attribution";
 import { BreakdownView } from "./views/breakdown";
@@ -129,120 +142,118 @@ export function Dashboard({ payload }: { payload: Payload }) {
   };
 
   const nav = (
-    <nav aria-label="Views" className="flex flex-col gap-0.5 px-2">
-      {(Object.entries(VIEWS) as [View, string][]).map(([key, name]) => {
-        const on = filters.view === key;
-        return (
-          <Button
-            key={key}
-            asChild
-            variant="ghost"
-            className={cn(
-              "relative h-9 justify-start px-3 font-normal text-muted-foreground",
-              on && "bg-secondary font-medium text-foreground",
-            )}
-          >
-            <Link href={viewHref(key)} scroll={false} aria-current={on ? "page" : undefined}>
-              {on && <span aria-hidden className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-brand" />}
-              {name}
-            </Link>
-          </Button>
-        );
-      })}
+    <nav aria-label="Views" className="flex flex-col gap-5 px-3">
+      {NAV.map((section) => (
+        <div key={section.name}>
+          <p className="px-2 pb-1 text-[11px] font-semibold text-muted-foreground">{section.name}</p>
+          <ul className="flex flex-col gap-px">
+            {section.views.map((key) => {
+              const on = filters.view === key;
+              const Icon = ICON[key];
+              return (
+                <li key={key}>
+                  <Link
+                    href={viewHref(key)}
+                    scroll={false}
+                    aria-current={on ? "page" : undefined}
+                    className={cn(
+                      "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] text-foreground/85 outline-none transition-colors hover:bg-black/[0.04] focus-visible:ring-2 focus-visible:ring-ring",
+                      on && "bg-black/[0.06] font-medium text-foreground",
+                    )}
+                  >
+                    <Icon
+                      className={cn("size-4 shrink-0", on ? "text-primary" : "text-muted-foreground")}
+                      aria-hidden
+                    />
+                    {VIEWS[key]}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
   const brand = (
     <div className="flex items-center gap-2.5">
-      <div className="grid size-8 place-items-center rounded-sm bg-brand text-white">
-        <Activity className="size-4" aria-hidden />
-      </div>
-      <div>
-        <div className="text-sm font-semibold">Helias AI spend</div>
-        <div className="text-xs text-muted-foreground">All channels, in USD</div>
+      <Mark />
+      <div className="leading-tight">
+        <div className="text-[13px] font-semibold">Helias AI spend</div>
+        <div className="text-[11px] text-muted-foreground">Six channels, one ledger</div>
       </div>
     </div>
   );
+  const dataStatus =
+    data.source === "sample"
+      ? { tone: "warn" as const, text: "Sample data, not real spend" }
+      : { tone: "good" as const, text: `Live · updated ${now ? ago(freshest, now) : "…"}` };
+  const checks = failing
+    ? { tone: "bad" as const, text: `${failing} quality check${failing > 1 ? "s" : ""} failing` }
+    : {
+        tone: warning || stale ? ("warn" as const) : ("good" as const),
+        text: `Checks pass${warning ? ` · ${warning} warning${warning > 1 ? "s" : ""}` : ""}${stale ? ` · ${stale} stale` : ""}`,
+      };
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="min-h-dvh lg:grid lg:grid-cols-[232px_1fr]">
+      <div className="min-h-dvh lg:grid lg:grid-cols-[240px_1fr]">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-card focus:px-3 focus:py-2"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2"
         >
           Skip to content
         </a>
-        <aside className="hidden border-r bg-card lg:sticky lg:top-0 lg:block lg:h-dvh">
-          <div className="px-4 py-4">{brand}</div>
+        <aside className="hidden border-r border-border/70 bg-sidebar lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
+          <div className="px-5 pb-6 pt-5">{brand}</div>
           {nav}
+          <div className="mt-auto px-5 pb-5 text-[11px] leading-relaxed text-muted-foreground">
+            All amounts in US dollars, billed.
+            <br />
+            List prices shown for context.
+          </div>
         </aside>
 
         <div className="min-w-0">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-card px-6 py-3">
-            <div className="flex items-center gap-2">
+          <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-6 pb-4 pt-6">
+            <div className="flex items-start gap-2">
               <Sheet>
                 <SheetTrigger asChild>
-                  <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open views">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="-ml-2 mt-0.5 lg:hidden"
+                    aria-label="Open views"
+                  >
                     <Menu aria-hidden />
                   </Button>
                 </SheetTrigger>
-                <SheetContent side="left" className="w-64 gap-2 p-0">
-                  <SheetHeader className="px-4 pt-4">
+                <SheetContent side="left" className="w-72 gap-4 bg-sidebar p-0">
+                  <SheetHeader className="px-5 pt-5">
                     <SheetTitle className="sr-only">Views</SheetTitle>
                     {brand}
                   </SheetHeader>
                   {nav}
                 </SheetContent>
               </Sheet>
-              <h1 className="text-lg font-semibold">{VIEWS[filters.view]}</h1>
+              <div>
+                <h1 className="text-display">{VIEWS[filters.view]}</h1>
+                <p className="mt-1 text-[13px] text-muted-foreground">{QUESTION[filters.view]}</p>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {data.source === "sample" ? (
-                <Badge tone="warn">
-                  <FlaskConical className="size-3" aria-hidden /> Sample data, not real spend
-                </Badge>
-              ) : (
-                <Badge tone="info">
-                  <Database className="size-3" aria-hidden /> Live gold tables · data{" "}
-                  {now ? ago(freshest, now) : "…"}
-                </Badge>
-              )}
-              {failing ? (
-                <Badge tone="bad">
-                  <AlertTriangle className="size-3" aria-hidden /> {failing} quality check
-                  {failing > 1 ? "s" : ""} failing
-                </Badge>
-              ) : (
-                <Badge tone={warning || stale ? "warn" : "good"}>
-                  <CheckCircle2 className="size-3" aria-hidden /> Quality checks pass
-                  {warning ? ` · ${warning} warning${warning > 1 ? "s" : ""}` : ""}
-                  {stale ? ` · ${stale} stale` : ""}
-                </Badge>
-              )}
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                size="sm"
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Status {...dataStatus} />
+              <Status {...checks} />
+              <Segmented<"live" | "sample">
+                label="Data source"
                 value={data.source}
-                onValueChange={(v) =>
-                  v && v !== data.source && router.push(sourceHref(v as "live" | "sample"), { scroll: false })
-                }
-                aria-label="Data source"
-              >
-                {(["live", "sample"] as const).map((s) => (
-                  <ToggleGroupItem
-                    key={s}
-                    value={s}
-                    className="px-2.5 text-xs capitalize data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-                  >
-                    {s}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
+                options={{ live: "Live", sample: "Sample" }}
+                onChange={(v) => v !== data.source && router.push(sourceHref(v), { scroll: false })}
+              />
             </div>
           </header>
           {data.error && (
-            <Alert variant="destructive" className="mx-6 mt-4 w-auto">
+            <Alert variant="destructive" className="mx-6 mb-4 w-auto rounded-xl">
               <AlertTriangle aria-hidden />
               <AlertTitle>Live data couldn't be loaded</AlertTitle>
               <AlertDescription>
@@ -257,7 +268,10 @@ export function Dashboard({ payload }: { payload: Payload }) {
           <FilterBar {...props} pending={pending} />
           <main
             id="main"
-            className={cn("px-6 pb-12 pt-4 transition-opacity", pending && "opacity-60")}
+            className={cn(
+              "space-y-5 px-6 pb-16 pt-5 transition-opacity duration-200",
+              pending && "opacity-60",
+            )}
             aria-busy={pending}
           >
             <Active {...props} />
@@ -265,5 +279,75 @@ export function Dashboard({ payload }: { payload: Payload }) {
         </div>
       </div>
     </TooltipProvider>
+  );
+}
+
+const NAV: { name: string; views: View[] }[] = [
+  { name: "Spend", views: ["overview", "breakdown", "drivers", "budgets"] },
+  { name: "Usage & price", views: ["usage", "channels"] },
+  { name: "Governance", views: ["waste", "attribution", "trust"] },
+  { name: "Tools", views: ["explore"] },
+];
+const ICON: Record<View, LucideIcon> = {
+  overview: Gauge,
+  breakdown: PieChart,
+  drivers: TrendingUp,
+  budgets: Wallet,
+  usage: Sparkles,
+  channels: Scale,
+  waste: Receipt,
+  attribution: Tags,
+  trust: ShieldCheck,
+  explore: Table2,
+};
+/** What each view answers, under its title (wayfinding: where am I, what is this for). */
+const QUESTION: Record<View, string> = {
+  overview: "What we spend on AI, against budget, and who owns it.",
+  breakdown: "Spend by any team, app, model or channel, month by month.",
+  drivers: "Why spend moved: volume, mix, price, new and stopped.",
+  budgets: "Each team's month against its budget, and when it runs out.",
+  usage: "Tokens and requests, and how efficiently each app uses them.",
+  channels: "The same model through different channels, priced per million tokens.",
+  waste: "Spend with no owner, on retired keys or in non-prod, and cheaper channels.",
+  attribution: "How every dollar was tied to an app, and what still needs an owner.",
+  trust: "Whether the numbers hold: reconciliation, quality checks, freshness.",
+  explore: "A free pivot over every line, with CSV export.",
+};
+
+function Status({ tone, text }: { tone: "good" | "warn" | "bad"; text: string }) {
+  return (
+    <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <span
+        aria-hidden
+        className={cn(
+          "size-2 rounded-full",
+          tone === "good" ? "bg-good" : tone === "warn" ? "bg-warn" : "bg-bad",
+        )}
+      />
+      {text}
+    </span>
+  );
+}
+
+/** The product's mark: six channels as one ring (one segment each), in the accent. */
+function Mark() {
+  const r = 9;
+  const c = 2 * Math.PI * r;
+  const seg = c / 6;
+  return (
+    <svg viewBox="0 0 24 24" className="size-7 shrink-0" aria-hidden>
+      <rect width="24" height="24" rx="6.5" className="fill-primary" />
+      <circle
+        cx="12"
+        cy="12"
+        r={r - 3}
+        fill="none"
+        stroke="white"
+        strokeWidth="2.4"
+        strokeDasharray={`${(seg * (r - 3)) / r - 1.6} 1.6`}
+        transform="rotate(-90 12 12)"
+        strokeLinecap="butt"
+      />
+    </svg>
   );
 }

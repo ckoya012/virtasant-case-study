@@ -38,18 +38,21 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-/** Tableau 10: categorical, colour-blind friendly. */
+/**
+ * Apple's system colours, in an order that keeps neighbours apart: blue (the accent) first, so a
+ * single-series chart is the accent; no violet or indigo. Darkened a step where they sit on white.
+ */
 export const PALETTE = [
-  "#4E79A7",
-  "#F28E2B",
-  "#E15759",
-  "#76B7B2",
-  "#59A14F",
-  "#EDC948",
-  "#B07AA1",
-  "#FF9DA7",
-  "#9C755F",
-  "#BAB0AC",
+  "#0071E3", // blue
+  "#FF9500", // orange
+  "#30B0C7", // teal
+  "#34C759", // green
+  "#FF2D55", // pink
+  "#FFCC00", // yellow
+  "#A2845E", // brown
+  "#8E8E93", // grey
+  "#32ADE6", // cyan
+  "#FF3B30", // red
 ];
 export const VENDOR_COLOR: Record<string, string> = {
   openai: "#10A37F",
@@ -58,46 +61,57 @@ export const VENDOR_COLOR: Record<string, string> = {
   amazon: "#FF9900",
   meta: "#7B61FF",
   mistral: "#F25C05",
-  other: "#BAB0AC",
+  other: "#8E8E93",
 };
 export const STATUS = {
   // Same values as the --good / --warn / --bad tokens in globals.css.
-  good: "#1E7B3C",
-  warn: "#A35A00",
-  bad: "#C8102E",
-  neutral: "#8C847B",
-  info: "#4E79A7",
+  good: "#1E7B35",
+  warn: "#B25000",
+  bad: "#D70015",
+  neutral: "#8E8E93",
+  info: "#0071E3",
 } as const;
 
+const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif';
+const AXIS = { color: "#6E6E73", fontSize: 11, fontFamily: FONT };
 echarts.registerTheme("helias", {
   color: PALETTE,
   backgroundColor: "transparent",
-  textStyle: { fontFamily: "var(--font-geist-sans), system-ui, sans-serif", color: "#3D3935" },
+  textStyle: { fontFamily: FONT, color: "#1D1D1F" },
   grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
   categoryAxis: {
-    axisLine: { lineStyle: { color: "#D6CFC6" } },
+    axisLine: { lineStyle: { color: "#D2D2D7" } },
     axisTick: { show: false },
-    axisLabel: { color: "#6B6560", fontSize: 11 },
+    axisLabel: AXIS,
     splitLine: { show: false },
   },
   valueAxis: {
     axisLine: { show: false },
-    axisLabel: { color: "#6B6560", fontSize: 11 },
-    splitLine: { lineStyle: { color: "#EFEBE6" } },
+    axisLabel: AXIS,
+    splitNumber: 4,
+    splitLine: { lineStyle: { color: "#EDEDF0" } },
   },
   logAxis: {
     axisLine: { show: false },
-    axisLabel: { color: "#6B6560", fontSize: 11 },
-    splitLine: { lineStyle: { color: "#EFEBE6" } },
+    axisLabel: AXIS,
+    splitLine: { lineStyle: { color: "#EDEDF0" } },
   },
-  legend: { textStyle: { color: "#3D3935", fontSize: 11 }, icon: "roundRect", itemWidth: 10, itemHeight: 10 },
+  line: { symbol: "none", smooth: false, lineStyle: { width: 2 } },
+  bar: { itemStyle: { borderColor: "#FFFFFF", borderWidth: 0.5 } },
+  legend: {
+    textStyle: { color: "#3A3A3C", fontSize: 12, fontFamily: FONT },
+    icon: "circle",
+    itemWidth: 8,
+    itemHeight: 8,
+    itemGap: 14,
+  },
   tooltip: {
-    backgroundColor: "#FFFFFF",
-    borderColor: "#E3DDD5",
-    borderWidth: 1,
-    padding: [8, 10],
-    textStyle: { color: "#222222", fontSize: 12 },
-    extraCssText: "border-radius:4px;box-shadow:0 8px 24px rgba(34,34,34,.12);",
+    backgroundColor: "rgba(255,255,255,0.88)",
+    borderWidth: 0,
+    padding: [8, 12],
+    textStyle: { color: "#1D1D1F", fontSize: 12, fontFamily: FONT },
+    extraCssText:
+      "border-radius:10px;box-shadow:0 0 0 0.5px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.07);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);",
   },
 });
 

@@ -3,59 +3,61 @@
 @import "shadcn/tailwind.css";
 
 @theme {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* San Francisco on Apple devices (optical sizes and tracking tables built in), the platform face elsewhere. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  /* A critically damped spring (no overshoot), sampled for CSS: Apple's default for UI that wasn't flicked. */
+  --ease-spring: linear(0, 0.21 6%, 0.53 15%, 0.78 26%, 0.91 38%, 0.97 52%, 0.99 68%, 1);
 }
 
 /*
- * Helias design tokens, shared with the infographic (H&M palette): near-black primary like
- * H&M's buttons, H&M red for attention (brand mark, failures, focus), white surfaces on a warm
- * off-white page, stone borders. Status colours have their own tokens so views never hard-code
- * a palette. Light only.
+ * Helias design tokens, after Apple's own apps: the system grey ground, white grouped surfaces,
+ * hairline separators, one accent (system blue) for selection and the main data, and status
+ * colours darkened from the system palette so text holds 4.5:1. Light only.
  */
 :root {
   color-scheme: light;
-  --background: #faf9f8;
-  --foreground: #222222;
+  --background: #f5f5f7;
+  --foreground: #1d1d1f;
   --card: #ffffff;
-  --card-foreground: #222222;
+  --card-foreground: #1d1d1f;
   --popover: #ffffff;
-  --popover-foreground: #222222;
-  --primary: #222222;
+  --popover-foreground: #1d1d1f;
+  --primary: #0071e3;
   --primary-foreground: #ffffff;
-  --secondary: #f4f1ec;
-  --secondary-foreground: #222222;
-  --muted: #f4f1ec;
-  --muted-foreground: #6b6560;
-  --accent: #f4f1ec;
-  --accent-foreground: #222222;
-  --destructive: #e50010;
-  --border: #e3ddd5;
-  --input: #d6cfc6;
-  --ring: #e50010;
-  --radius: 0.25rem;
-  --brand: #e50010;
-  --good: #1e7b3c;
-  --good-bg: #e7f3ea;
-  --warn: #a35a00;
-  --warn-bg: #fbf0de;
-  --bad: #c8102e;
-  --bad-bg: #fde8eb;
-  --info: #222222;
-  --info-bg: #f4f1ec;
-  --chart-1: #4e79a7;
-  --chart-2: #f28e2b;
-  --chart-3: #e15759;
-  --chart-4: #76b7b2;
-  --chart-5: #59a14f;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #222222;
-  --sidebar-primary: #222222;
+  --secondary: #ececf0;
+  --secondary-foreground: #1d1d1f;
+  --muted: #f2f2f5;
+  --muted-foreground: #6e6e73;
+  --accent: #ececf0;
+  --accent-foreground: #1d1d1f;
+  --destructive: #d70015;
+  --border: #e3e3e8;
+  --input: #d2d2d7;
+  --ring: #0071e3;
+  --radius: 0.75rem;
+  --brand: #0071e3;
+  --good: #1e7b35;
+  --good-bg: #e9f6ec;
+  --warn: #b25000;
+  --warn-bg: #fff4e5;
+  --bad: #d70015;
+  --bad-bg: #fdecee;
+  --info: #1d1d1f;
+  --info-bg: #f2f2f5;
+  --chart-1: #0071e3;
+  --chart-2: #ff9500;
+  --chart-3: #30b0c7;
+  --chart-4: #34c759;
+  --chart-5: #ff2d55;
+  --sidebar: #fbfbfd;
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-primary: #0071e3;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f4f1ec;
-  --sidebar-accent-foreground: #222222;
-  --sidebar-border: #e3ddd5;
-  --sidebar-ring: #e50010;
+  --sidebar-accent: rgb(0 0 0 / 0.055);
+  --sidebar-accent-foreground: #1d1d1f;
+  --sidebar-border: #e3e3e8;
+  --sidebar-ring: #0071e3;
 }
 
 @theme inline {
@@ -112,9 +114,81 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+    font-size: 14px;
+    line-height: 1.43;
+    letter-spacing: -0.006em; /* SF Text at 14px: a hair tighter than 0 */
+    font-optical-sizing: auto;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/* Size-specific tracking (Apple: tighten as type grows; small text stays open). */
+.text-display {
+  font-size: 1.75rem;
+  line-height: 1.14;
+  font-weight: 600;
+  letter-spacing: -0.021em;
+}
+.text-figure {
+  font-size: 1.625rem;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Translucent chrome: content scrolls under it, blurred (Apple's materials). */
+.material {
+  background: rgb(245 245 247 / 0.72);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .material {
+    background: var(--background);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Response on press, not on release. */
+[data-slot="button"],
+[data-slot="toggle-group-item"],
+[data-slot="select-trigger"],
+[data-slot="popover-trigger"] {
+  transition:
+    transform 100ms ease-out,
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+[data-slot="button"]:active:not(:disabled),
+[data-slot="toggle-group-item"]:active,
+[data-slot="select-trigger"]:active,
+[data-slot="popover-trigger"]:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Menus and popovers grow from their trigger on a critically damped spring. */
+[data-slot="popover-content"],
+[data-slot="select-content"],
+[data-slot="tooltip-content"] {
+  animation-duration: 240ms;
+  animation-timing-function: var(--ease-spring);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="popover-content"],
+  [data-slot="select-content"],
+  [data-slot="tooltip-content"],
+  [data-slot="sheet-content"] {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat the animate-in utilities on the element itself */
+    animation: none !important;
+  }
+  [data-slot="button"]:active:not(:disabled),
+  [data-slot="toggle-group-item"]:active {
+    transform: none;
   }
 }

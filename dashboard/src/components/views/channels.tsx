@@ -43,7 +43,7 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
       left: "center",
       bottom: 0,
       itemHeight: 160,
-      inRange: { color: ["#E8F1FA", "#9ECAE1", "#4E79A7", "#2B4C7E"] },
+      inRange: { color: ["#EAF3FD", "#9CC9F5", "#0071E3", "#004A99"] },
       formatter: (v: number) => perM(v),
     },
     series: [
@@ -117,13 +117,13 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
             position: "top",
             formatter: (p: { data: { name: string } }) => p.data.name,
             fontSize: 11,
-            color: "#222222",
+            color: "#1D1D1F",
           },
         },
         data: [...byPair.entries()].map(([name, v]) => ({
           name,
           value: [v.input, v.output, v.usd],
-          itemStyle: { color: VENDOR_COLOR[v.vendor] ?? "#BAB0AC", opacity: 0.85 },
+          itemStyle: { color: VENDOR_COLOR[v.vendor] ?? "#8E8E93", opacity: 0.85 },
         })),
       },
     ],
@@ -145,7 +145,7 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
           onChange={(v) => set("basis", v === "billed" ? null : v)}
         />
       </div>
-      <div className="grid gap-4 lg:grid-cols-5">
+      <div className="grid items-start gap-4 lg:grid-cols-5">
         <Card
           className="lg:col-span-3"
           title="Price for the same work"
@@ -192,7 +192,7 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
           </ul>
         </Card>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card title="Same model, different channel" subtitle="Models reachable more than one way" id="ch-cmp">
           {multi.length ? (
             <EChart option={compare} height={300} label="Price of the same model on each channel" />

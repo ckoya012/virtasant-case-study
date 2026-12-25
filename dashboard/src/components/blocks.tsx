@@ -1,6 +1,7 @@
 /**
- * The dashboard's building blocks, on shadcn/ui (Radix primitives). Views compose these, never
- * raw colours: status tones come from the --good / --warn / --bad tokens in globals.css.
+ * The dashboard's building blocks, on shadcn/ui (Radix primitives), styled after Apple's own apps:
+ * grouped white surfaces on the system grey, hairline separators, type-led figures, one accent.
+ * Views compose these and never raw colours: status comes from the --good / --warn / --bad tokens.
  */
 import { Info } from "lucide-react";
 import { type ReactNode, useId } from "react";
@@ -45,31 +46,46 @@ export function Card({
       role={title ? "region" : undefined}
       aria-labelledby={title ? id : undefined}
       // Visible overflow: chart tooltips render inside the chart and must not be clipped by the card.
-      className={cn("min-w-0 gap-3 overflow-visible rounded-md py-4 shadow-none", className)}
+      className={cn(
+        "min-w-0 gap-4 overflow-visible rounded-xl border border-border/80 py-5 shadow-none ring-0 ring-transparent",
+        className,
+      )}
     >
       {(title || actions) && (
-        <CardHeader className="px-4">
+        <CardHeader className="gap-1 px-5">
           {title && (
-            <CardTitle id={id} className="text-sm font-semibold">
+            <CardTitle id={id} className="text-[15px] font-semibold tracking-[-0.01em]">
               {title}
             </CardTitle>
           )}
-          {subtitle && <CardDescription className="text-xs">{subtitle}</CardDescription>}
+          {subtitle && <CardDescription className="text-[13px] leading-snug">{subtitle}</CardDescription>}
           {actions && <CardAction className="flex flex-wrap items-center gap-3">{actions}</CardAction>}
         </CardHeader>
       )}
-      <CardContent className="px-4">{children}</CardContent>
+      <CardContent className="px-5">{children}</CardContent>
     </UiCard>
   );
 }
 
 type Tone = "neutral" | "good" | "warn" | "bad";
-const TONE_EDGE: Record<Tone, string> = {
-  neutral: "border-l-border",
-  good: "border-l-good",
-  warn: "border-l-warn",
-  bad: "border-l-bad",
-};
+const DOT: Record<Tone, string> = { neutral: "", good: "bg-good", warn: "bg-warn", bad: "bg-bad" };
+
+/**
+ * A row of headline figures in one surface, split by hairlines (not a card per number). The cells
+ * wrap and each row stretches to the full width, so an odd count never leaves a hole.
+ */
+export function KpiRow({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap gap-px overflow-hidden rounded-xl border border-border/80 bg-border/80",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
 
 export function Kpi({
   label,
@@ -92,17 +108,18 @@ export function Kpi({
   const up = shown && (delta as number) > 0;
   const good = shown && (goodWhenDown ? !up : up);
   return (
-    <UiCard
-      className={cn("gap-1 overflow-visible rounded-md border-l-4 px-4 py-4 shadow-none", TONE_EDGE[tone])}
-    >
-      <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-        {label}
+    <div className="flex min-w-0 flex-[1_1_10rem] flex-col gap-1 bg-card px-5 py-4">
+      <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+        {tone !== "neutral" && (
+          <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])} />
+        )}
+        <span className="truncate">{label}</span>
         {info && (
           <Tooltip>
             <TooltipTrigger asChild>
               <button
                 type="button"
-                className="rounded-sm text-muted-foreground hover:text-foreground"
+                className="rounded-full text-muted-foreground/80 hover:text-foreground"
                 aria-label={info}
               >
                 <Info className="size-3.5" aria-hidden />
@@ -112,28 +129,29 @@ export function Kpi({
           </Tooltip>
         )}
       </div>
-      <div className="flex items-baseline gap-2">
-        <span className="text-2xl font-semibold tracking-tight tabular-nums">{value}</span>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="text-figure">{value}</span>
         {shown && (
-          <Badge tone={good ? "good" : "bad"}>
-            <span aria-hidden>{up ? "▲" : "▼"}</span> {Math.abs((delta as number) * 100).toFixed(1)}%
+          <span className={cn("text-[13px] font-medium tabular-nums", good ? "text-good" : "text-bad")}>
+            <span aria-hidden>{up ? "↑" : "↓"}</span> {Math.abs((delta as number) * 100).toFixed(1)}%
             <span className="sr-only">{up ? " increase" : " decrease"}</span>
-          </Badge>
+          </span>
         )}
       </div>
-      {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
-    </UiCard>
+      {hint && <div className="text-[12px] leading-snug text-muted-foreground">{hint}</div>}
+    </div>
   );
 }
 
 const BADGE_TONE = {
-  neutral: "border-border bg-muted text-foreground",
-  good: "border-good/25 bg-good-bg text-good",
-  warn: "border-warn/25 bg-warn-bg text-warn",
-  bad: "border-bad/25 bg-bad-bg text-bad",
-  info: "border-border bg-info-bg text-info",
+  neutral: "bg-muted text-foreground",
+  good: "bg-good-bg text-good",
+  warn: "bg-warn-bg text-warn",
+  bad: "bg-bad-bg text-bad",
+  info: "bg-muted text-foreground",
 } as const;
 
+/** A capsule label; status tones are a pale tint with dark text of the same hue. */
 export function Badge({
   children,
   tone = "neutral",
@@ -142,7 +160,13 @@ export function Badge({
   tone?: keyof typeof BADGE_TONE;
 }) {
   return (
-    <UiBadge variant="outline" className={cn("gap-1 rounded-sm font-medium tabular-nums", BADGE_TONE[tone])}>
+    <UiBadge
+      variant="outline"
+      className={cn(
+        "h-5 gap-1 rounded-full border-0 px-2 text-[11px] font-medium tabular-nums",
+        BADGE_TONE[tone],
+      )}
+    >
       {children}
     </UiBadge>
   );
@@ -150,13 +174,13 @@ export function Badge({
 
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-32 place-items-center rounded-md border border-dashed bg-muted/40 p-6 text-center text-sm text-muted-foreground">
+    <div className="grid min-h-32 place-items-center rounded-lg border border-dashed border-border p-6 text-center text-[13px] text-muted-foreground">
       {children}
     </div>
   );
 }
 
-/** A single-choice toggle group (Radix): arrow keys move between options. */
+/** The iOS segmented control: a grey track with a raised white thumb (Radix toggle group, arrow keys). */
 export function Segmented<T extends string>({
   label,
   value,
@@ -171,18 +195,16 @@ export function Segmented<T extends string>({
   return (
     <ToggleGroup
       type="single"
-      variant="outline"
-      size="sm"
       value={value}
       onValueChange={(v) => v && onChange(v as T)}
       aria-label={label}
-      className="bg-card"
+      className="h-8 gap-0 rounded-lg bg-[rgb(118_118_128/0.12)] p-0.5"
     >
       {(Object.entries(options) as [T, string][]).map(([k, name]) => (
         <ToggleGroupItem
           key={k}
           value={k}
-          className="px-2.5 text-xs data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+          className="h-7 rounded-[7px] border-0 px-3 text-[13px] font-normal text-foreground hover:bg-transparent data-[state=on]:bg-card data-[state=on]:font-medium data-[state=on]:shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.04)]"
         >
           {name}
         </ToggleGroupItem>
@@ -191,6 +213,7 @@ export function Segmented<T extends string>({
   );
 }
 
+/** A labelled pop-up button (Radix select). */
 export function Select<T extends string>({
   label,
   value,
@@ -204,17 +227,21 @@ export function Select<T extends string>({
 }) {
   const id = useId();
   return (
-    <div className="flex items-center gap-1.5">
-      <label htmlFor={id} className="text-xs text-muted-foreground">
+    <div className="flex items-center gap-2">
+      <label htmlFor={id} className="text-[13px] text-muted-foreground">
         {label}
       </label>
       <UiSelect value={value} onValueChange={(v) => onChange(v as T)}>
-        <SelectTrigger id={id} size="sm" className="h-8 min-w-28 bg-card text-xs">
+        <SelectTrigger
+          id={id}
+          size="sm"
+          className="h-8 min-w-28 rounded-lg border-input bg-card text-[13px] shadow-[0_0.5px_1px_rgb(0_0_0/0.06)]"
+        >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="rounded-xl">
           {(Object.entries(options) as [T, string][]).map(([k, n]) => (
-            <SelectItem key={k} value={k} className="text-xs">
+            <SelectItem key={k} value={k} className="rounded-md text-[13px]">
               {n}
             </SelectItem>
           ))}
@@ -229,7 +256,7 @@ export function Th({ children, right = false }: { children: ReactNode; right?: b
     <TableHead
       scope="col"
       className={cn(
-        "h-9 bg-card pl-4 text-xs text-muted-foreground first:pl-0",
+        "h-9 bg-card pl-4 text-[12px] font-normal text-muted-foreground first:pl-0",
         right ? "text-right" : "whitespace-normal text-left",
       )}
     >
@@ -250,10 +277,10 @@ export function Td({
   return (
     <TableCell
       className={cn(
-        "py-1.5 pl-4 first:pl-0",
+        "border-border/60 py-2 pl-4 text-[13px] first:pl-0",
         // Numbers stay on one line; text wraps so narrow screens don't overflow.
         right ? "text-right tabular-nums" : "whitespace-normal",
-        strong ? "font-medium text-foreground" : "text-foreground/80",
+        strong ? "font-medium text-foreground" : "text-foreground/85",
       )}
     >
       {children}

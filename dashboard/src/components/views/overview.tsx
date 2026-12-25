@@ -4,7 +4,7 @@ import { change, group, slice, sum } from "@/lib/cube";
 import { channelLabel, pct, perM, signedPct, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
-import { Card, DataTable, Empty, Kpi, Select, Td, Th } from "../blocks";
+import { Card, DataTable, Empty, Kpi, KpiRow, Select, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, PALETTE } from "../echart";
 import { dimLabel, GROUPS, series, stackedOption, tokensOf } from "./common";
@@ -112,7 +112,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
         label: { fontSize: 11, minAngle: 14 },
         data: ["direct", "cloud"].map((type, i) => ({
           name: type === "cloud" ? "Through cloud" : "Direct vendor",
-          itemStyle: { color: i ? "#76B7B2" : "#4E79A7" },
+          itemStyle: { color: i ? "#30B0C7" : "#0071E3" },
           children: [...byType.entries()]
             .filter(([k]) => k.startsWith(`${type}|`))
             .map(([k, v]) => ({ name: channelLabel(k.split("|")[1] ?? ""), value: v.usd })),
@@ -130,7 +130,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
 
   return (
     <div className="grid gap-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+      <KpiRow>
         <Kpi
           label="AI spend (billed)"
           value={usd(total)}
@@ -176,7 +176,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
           }
           hint={`latest bronze change · ${data.health.length} sources`}
         />
-      </div>
+      </KpiRow>
 
       <Card
         title="Spend over time"
@@ -198,7 +198,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
         )}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-5">
+      <div className="grid items-start gap-4 lg:grid-cols-5">
         <Card
           className="lg:col-span-3"
           title="Where it goes"

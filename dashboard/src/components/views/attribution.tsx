@@ -2,22 +2,22 @@
 
 import { group, slice, sum } from "@/lib/cube";
 import { ATTRIBUTION_LABEL, channelLabel, pct, usd } from "@/lib/format";
-import { Card, DataTable, Empty, Kpi, Td, Th } from "../blocks";
+import { Card, DataTable, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart } from "../echart";
 import { series, stackedOption } from "./common";
 
 const METHOD = ATTRIBUTION_LABEL;
 const COLORS: Record<string, string> = {
-  "API key": "#4E79A7",
-  "Resource tag": "#76B7B2",
-  "Resource name": "#9C755F",
-  "Request label": "#59A14F",
-  "Principal tag": "#EDC948",
-  "App's own resource": "#B07AA1",
-  "App project": "#FF9DA7",
-  "Team only": "#F28E2B",
-  "No owner": "#C8102E",
+  "API key": "#0071E3",
+  "Resource tag": "#30B0C7",
+  "Resource name": "#A2845E",
+  "Request label": "#34C759",
+  "Principal tag": "#FFCC00",
+  "App's own resource": "#32ADE6",
+  "App project": "#FF6482",
+  "Team only": "#FF9500",
+  "No owner": "#D70015",
 };
 
 export function AttributionView({ data, filters, win, set }: ViewProps) {
@@ -50,7 +50,7 @@ export function AttributionView({ data, filters, win, set }: ViewProps) {
 
   return (
     <div className="grid gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <KpiRow>
         <Kpi
           label="Attributed to an app"
           value={pct(total ? owned / total : null)}
@@ -80,7 +80,7 @@ export function AttributionView({ data, filters, win, set }: ViewProps) {
           value={filters.attr === "asof" ? "As of usage day" : "Current org"}
           hint="toggle in the filter bar"
         />
-      </div>
+      </KpiRow>
       <Card
         title="How spend is attributed"
         subtitle="The first rule that tied each line to an app: key, tag, label, the app's own resource, project, or only the team"
@@ -100,7 +100,7 @@ export function AttributionView({ data, filters, win, set }: ViewProps) {
           <Empty>No spend</Empty>
         )}
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card title="By method" id="at-method">
           <DataTable>
             <thead>

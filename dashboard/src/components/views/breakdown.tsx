@@ -152,7 +152,7 @@ export function BreakdownView({ data, filters, win, set }: ViewProps) {
           {sorted.length === 0 && <Empty>No spend in this slice</Empty>}
         </div>
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card title="Spend by cost center" subtitle="Monthly, stacked · for finance" id="bd-cc">
           {months.length ? (
             <EChart option={ccChart} height={300} label="Monthly spend by cost center" />

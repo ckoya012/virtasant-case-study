@@ -5,7 +5,7 @@ import { days } from "@/lib/filters";
 import { ago, channelLabel, monthLabel, num, pct, signedPct, usd } from "@/lib/format";
 import type { DqRow, ReconRow } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
-import { Badge, Card, DataTable, Empty, Kpi, Td, Th } from "../blocks";
+import { Badge, Card, DataTable, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, STATUS } from "../echart";
 
@@ -20,9 +20,9 @@ const LABEL: Record<ReconRow["status"], string> = {
 const COLOR: Record<ReconRow["status"], string> = {
   mismatch: STATUS.bad,
   billing_only: STATUS.warn,
-  usage_only: "#B07AA1",
+  usage_only: "#32ADE6",
   match: STATUS.good,
-  provisional: "#D6CFC6",
+  provisional: "#D2D2D7",
 };
 
 const DQ_RANK = { fail: 0, warn: 1, pass: 2 } as const;
@@ -95,7 +95,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
 
   return (
     <div className="grid gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <KpiRow>
         <Kpi
           label="Usage API = billing API"
           value={pct(settled.length ? matched / settled.length : null)}
@@ -120,7 +120,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
           tone={data.restatements.length ? "warn" : "good"}
           hint="closed months changed after reporting"
         />
-      </div>
+      </KpiRow>
       <Card
         title="Reconciliation"
         subtitle="Each vendor's usage API against its billing API per day and model (OpenAI: tokens · Claude: requests)"
@@ -136,7 +136,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
           <Empty>No reconciliation data</Empty>
         )}
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card
           title="Data-quality checks"
           subtitle="Latest refresh (gold.dq_results) · worst scope per check · hover a detail for all of it"
@@ -206,7 +206,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
           </DataTable>
         </Card>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card
           title="Disagreements"
           subtitle="Settled days where the two sources differ by more than 2%"

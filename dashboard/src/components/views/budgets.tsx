@@ -2,7 +2,7 @@
 
 import { matches } from "@/lib/cube";
 import { monthLabel, pct, usd } from "@/lib/format";
-import { Card, DataTable, Empty, Kpi, Select, Td, Th } from "../blocks";
+import { Card, DataTable, Empty, Kpi, KpiRow, Select, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, PALETTE, STATUS } from "../echart";
 import { pickMonth } from "./common";
@@ -43,7 +43,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
         data: bars.map((b) => (b.budget ? pct(b.forecast / b.budget, 0) : "no budget")),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: "#3D3935", fontWeight: 500 },
+        axisLabel: { color: "#3A3A3C", fontWeight: 500 },
       },
     ],
     series: [
@@ -66,7 +66,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
         symbol: "rect",
         symbolSize: [3, 22],
         data: bars.map((b) => (b.budget ? b.budget : null)),
-        itemStyle: { color: "#222222" },
+        itemStyle: { color: "#1D1D1F" },
         z: 5,
       },
     ],
@@ -90,7 +90,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
       {
         name: "Total budget",
         type: "line",
-        color: "#222222",
+        color: "#1D1D1F",
         lineStyle: { type: "dashed" },
         data: months.map((m) => rows.filter((b) => b.month === m).reduce((s, b) => s + b.budget, 0)),
       },
@@ -117,7 +117,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
           onChange={(v) => set("month", v)}
         />
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <KpiRow>
         <Kpi
           label={`Budget · ${monthLabel(month)}`}
           value={usd(budget)}
@@ -145,7 +145,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
               .join(", ") || "none"
           }
         />
-      </div>
+      </KpiRow>
       <Card
         title="Budget vs actual"
         subtitle="Solid = spend so far · light = run-rate forecast · dark tick = budget"
@@ -162,7 +162,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
           <Empty>No budgets for {monthLabel(month)}</Empty>
         )}
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card title="Monthly spend against budget" id="bu-trend">
           {months.length ? (
             <EChart option={trend} height={300} label="Monthly spend by team env against total budget" />

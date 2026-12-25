@@ -78,7 +78,7 @@ export function DriversView({ data, filters, latest, set }: ViewProps) {
         itemStyle: {
           borderRadius: 3,
           color: (p: { dataIndex: number }) =>
-            p.dataIndex === 0 || p.dataIndex === labels.length - 1 ? "#4E79A7" : STATUS.bad,
+            p.dataIndex === 0 || p.dataIndex === labels.length - 1 ? "#0071E3" : STATUS.bad,
         },
       },
       {
@@ -117,7 +117,7 @@ export function DriversView({ data, filters, latest, set }: ViewProps) {
         name: "Spend",
         type: "bar",
         data: trend.map((t) => t.usd),
-        color: "#4E79A7",
+        color: "#0071E3",
         barMaxWidth: 36,
         tooltip: { valueFormatter: (v: number) => usd(v) },
       },
@@ -128,7 +128,7 @@ export function DriversView({ data, filters, latest, set }: ViewProps) {
         symbolSize: 6,
         yAxisIndex: 1,
         data: trend.map((t) => t.tok),
-        color: "#F28E2B",
+        color: "#FF9500",
         tooltip: { valueFormatter: (v: number) => num(v) },
       },
       {
@@ -138,7 +138,7 @@ export function DriversView({ data, filters, latest, set }: ViewProps) {
         symbolSize: 6,
         yAxisIndex: 2,
         data: trend.map((t) => t.price),
-        color: "#59A14F",
+        color: "#34C759",
         lineStyle: { type: "dashed" },
         tooltip: { valueFormatter: (v: number | null) => perM(v) },
       },

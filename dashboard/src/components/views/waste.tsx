@@ -4,7 +4,7 @@ import { group, slice, sum } from "@/lib/cube";
 import { bucket, buckets } from "@/lib/filters";
 import { channelLabel, pct, usd } from "@/lib/format";
 import type { SpendRow } from "@/lib/types";
-import { Badge, Card, Empty, Kpi, Td, Th } from "../blocks";
+import { Badge, Card, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, STATUS } from "../echart";
 import { prices, savings } from "./common";
@@ -13,28 +13,28 @@ const CATEGORIES = {
   unowned: {
     name: "No owner",
     tone: "bad",
-    color: "#C8102E",
+    color: "#D70015",
     test: (r: SpendRow) => r.attribution === "unattributed",
     why: "Nothing ties it to a team.",
   },
   teamOnly: {
     name: "Team, no app",
     tone: "warn",
-    color: "#B26A00",
+    color: "#B25000",
     test: (r: SpendRow) => r.attribution === "team-scope",
     why: "Billed to a team but no app (e.g. a shared profile called directly).",
   },
   retired: {
     name: "Retired key",
     tone: "warn",
-    color: "#B07AA1",
+    color: "#32ADE6",
     test: (r: SpendRow) => r.retired,
     why: "A key past its end date is still spending.",
   },
   nonProd: {
     name: "Non-prod",
     tone: "info",
-    color: "#4E79A7",
+    color: "#0071E3",
     test: (r: SpendRow) => r.env !== "prod" && r.env !== "(none)",
     why: "Dev and test environments.",
   },
@@ -115,7 +115,7 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
 
   return (
     <div className="grid gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <KpiRow>
         <Kpi
           label="Needs an owner or a decision"
           value={usd(wasteTotal)}
@@ -134,8 +134,8 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
             />
           );
         })}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-5">
+      </KpiRow>
+      <div className="grid items-start gap-4 lg:grid-cols-5">
         <Card
           className="lg:col-span-3"
           title="Waste signals over time"
@@ -169,7 +169,7 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
           )}
         </Card>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card
           title="What to look at"
           subtitle="Largest lines in a waste category, with every signal"

@@ -89,7 +89,7 @@ export function FilterBar({
   const selectors = GROUPS.map((g) => (
     <fieldset key={g.name} className="flex flex-wrap items-center gap-1.5">
       <legend className="sr-only">{g.name}</legend>
-      <span aria-hidden className="flex items-center gap-1 pr-0.5 text-xs text-muted-foreground">
+      <span aria-hidden className="flex items-center gap-1 pr-0.5 text-[12px] text-muted-foreground">
         <g.icon className="size-3.5" /> {g.name}
       </span>
       {g.dims.map((dim) => (
@@ -144,7 +144,7 @@ export function FilterBar({
   return (
     <section
       aria-label="Filters"
-      className="z-20 space-y-2.5 border-b bg-background/95 px-6 py-3 backdrop-blur lg:sticky lg:top-0"
+      className="material z-20 space-y-2.5 border-b border-black/[0.06] px-6 py-3 lg:sticky lg:top-0"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Select<Range>
@@ -153,7 +153,7 @@ export function FilterBar({
           options={RANGES}
           onChange={(v) => set("range", v === "30d" ? null : v)}
         />
-        <span className="text-xs text-muted-foreground tabular-nums">
+        <span className="text-[13px] text-muted-foreground tabular-nums">
           <span className="font-medium text-foreground">{span(win)}</span> vs {span(cmp)}
         </span>
         <div className="hidden flex-wrap items-center gap-x-4 gap-y-2 md:flex">{timeControls}</div>
@@ -165,14 +165,14 @@ export function FilterBar({
         {/* Small screens: everything but the range lives in a sheet. */}
         <Sheet>
           <SheetTrigger asChild>
-            <Button variant="outline" size="sm" className="ml-auto bg-card md:hidden">
+            <Button variant="outline" size="sm" className="ml-auto h-8 rounded-lg bg-card md:hidden">
               <SlidersHorizontal aria-hidden /> Filters
               {active.length > 0 && (
-                <Badge className="h-4 min-w-4 rounded-sm px-1 text-[10px]">{active.length}</Badge>
+                <Badge className="h-4 min-w-4 rounded-full px-1 text-[10px]">{active.length}</Badge>
               )}
             </Button>
           </SheetTrigger>
-          <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto">
+          <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-2xl">
             <SheetHeader>
               <SheetTitle>Filters</SheetTitle>
               <SheetDescription>Options narrow to what exists under the other filters.</SheetDescription>
@@ -194,20 +194,23 @@ export function FilterBar({
 
       {active.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">Showing only</span>
+          <span className="text-[13px] text-muted-foreground">Showing only</span>
           <ul aria-label="Active filters" className="flex flex-wrap gap-1.5">
             {active.map((dim) => {
               const vs = filters.dims[dim] ?? [];
               const text = vs.length > 3 ? `${vs.length} selected` : vs.map((v) => label(dim, v)).join(", ");
               return (
                 <li key={dim}>
-                  <Badge variant="secondary" className="h-6 gap-1 rounded-sm pr-0.5 font-normal">
-                    <span className="text-muted-foreground">{DIMENSIONS[dim]}:</span>
+                  <Badge
+                    variant="secondary"
+                    className="h-6 gap-1 rounded-full border-0 bg-primary/[0.08] pl-2.5 pr-0.5 text-[12px] font-normal text-primary"
+                  >
+                    <span className="text-primary/75">{DIMENSIONS[dim]}:</span>
                     <span className="max-w-56 truncate">{text}</span>
                     <Button
                       variant="ghost"
                       size="icon-xs"
-                      className="size-5"
+                      className="size-5 rounded-full text-primary hover:bg-primary/10 hover:text-primary"
                       onClick={() => set(dim, null)}
                       aria-label={`Remove the ${DIMENSIONS[dim]} filter`}
                     >
@@ -222,7 +225,7 @@ export function FilterBar({
             variant="ghost"
             size="sm"
             onClick={clearAll}
-            className="h-6 px-2 text-xs text-muted-foreground"
+            className="h-6 rounded-full px-2.5 text-[12px] text-primary hover:bg-primary/10 hover:text-primary"
           >
             Clear all
           </Button>
@@ -277,17 +280,24 @@ function DimensionFilter({
           size="sm"
           disabled={available === 0 && !selected.length}
           className={cn(
-            "max-w-60 bg-card font-normal",
-            selected.length && "border-foreground/30 bg-secondary font-medium",
+            "h-8 max-w-60 rounded-lg border-input bg-card px-2.5 text-[13px] font-normal shadow-[0_0.5px_1px_rgb(0_0_0/0.06)]",
+            selected.length &&
+              "border-primary/30 bg-primary/[0.08] text-primary hover:bg-primary/[0.12] hover:text-primary",
           )}
           aria-label={trigger ? `${name}: ${selected.map(label).join(", ")}` : `Filter by ${name}`}
         >
-          <span className={cn(selected.length && "text-muted-foreground")}>{name}</span>
+          <span className={cn(selected.length && "text-primary/80")}>{name}</span>
           {trigger && <span className="truncate">{trigger}</span>}
-          <ChevronDown className="text-muted-foreground" aria-hidden />
+          <ChevronDown
+            className={cn(selected.length ? "text-primary/70" : "text-muted-foreground")}
+            aria-hidden
+          />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 p-0">
+      <PopoverContent
+        align="start"
+        className="w-80 overflow-hidden rounded-xl p-0 shadow-[0_0_0_0.5px_rgb(0_0_0/0.08),0_12px_32px_rgb(0_0_0/0.14)]"
+      >
         {/* Plain substring search: fuzzy matching surprises ("care" would match "search · storefront"). */}
         <Command
           filter={(value, search) => (value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}
