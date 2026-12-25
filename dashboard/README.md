@@ -11,13 +11,7 @@ bun install
 bun run dev                     # http://localhost:3000
 ```
 
-| Mode | How | Data |
-|---|---|---|
-| Live | AWS credentials that can run Athena in the `helias-billing` workgroup, e.g. `AWS_PROFILE=helias-deployer bun run dev` | the gold tables, cached on the server |
-| Demo | `?source=demo` | the demo lake tier (`demo_gold`): two years of mock provider data run through the real pipeline (`infra/billing/collectors/.../demo.py`), badged "Demo lake" |
-| Sample | `?source=sample`, or the source switch in the header | a small deterministic dataset in the gold shapes, generated in the app (no AWS), badged "Sample data" |
-
-If the live load fails, the page says why and links to sample mode.
+It needs AWS credentials that can run Athena in the `helias-billing` workgroup, e.g. `AWS_PROFILE=helias-deployer bun run dev`, and shows one dataset: the live gold tables, cached on the server. History before each provider's first real day is backfilled mock data run through the real pipeline (`infra/billing/collectors/.../backfill.py`); the header says up to which day, and the Trust view lists it per channel. If the load fails, the page says why rather than showing zeros.
 
 Environment variables (all optional):
 
@@ -50,8 +44,9 @@ Every chart has a tooltip; clicking a bar, tile or cell filters by it.
 
 - **One load, client-side slicing.** The server reads each gold table in full (they are small aggregates) through Athena, encodes them column-wise (`lib/columnar.ts`) and sends them with the page. Filtering, grouping and comparing then happen in the browser (`lib/cube.ts`), so every interaction is instant and needs no query.
 - **Reading Athena.** Results are read as the CSV Athena writes to S3, in one download (paging `GetQueryResults` 1,000 rows at a time takes minutes on two years of gold); the column types come from the query metadata.
-- **No round trip for a filter.** Filters and views only re-slice data already in the browser, so they change the URL through the History API (which Next keeps in sync with `useSearchParams`); only a change of source loads data. The decoded dataset is cached per payload.
-- **Server cache.** `lib/gold.ts` keeps the last load of each lake source (live, demo) in memory and refreshes it in the background after `GOLD_CACHE_TTL_MS` (stale-while-revalidate); concurrent requests share one in-flight load. `/api/data` returns the same payload as JSON.
+- **No round trip for a filter.** Filters and views only re-slice data already in the browser, so they change the URL through the History API (which Next keeps in sync with `useSearchParams`); the decoded dataset is cached per payload.
+- **Server cache.** `lib/gold.ts` keeps the last load in memory and refreshes it in the background after `GOLD_CACHE_TTL_MS` (stale-while-revalidate); concurrent requests share one in-flight load. `/api/data` returns the same payload as JSON.
+- **Times.** Timestamps (data freshness, source ages) show in the viewer's own locale and time zone with a relative age ("3m ago"), rendered after hydration (`lib/use-now.ts`) so server and browser HTML match; usage days stay UTC calendar days, as in the lake.
 - **State in the URL.** View, date range, grain, comparison period, attribution basis, grouping, month and every dimension filter are URL parameters (`lib/filters.ts`), so a view can be bookmarked or shared and the back button works.
 - **As of usage day vs current org.** Gold keeps each line's team, app and cost center as of the usage day and also the current ones. The toggle switches every view between them, so a reorg shows history either way without rebuilding anything.
 - **Billed is the number of record.** Spend is billed USD after discounts; list cost is shown as context (discount KPI, list-price basis on Channels & price).
@@ -64,7 +59,7 @@ Every chart has a tooltip; clicking a bar, tile or cell filters by it.
 
 ```
 src/
-├── app/                 layout, page (loads gold or sample, renders <Dashboard>), api/data route, icon
+├── app/                 layout, page (loads gold, renders <Dashboard>), api/data route, icon
 ├── components/
 │   ├── dashboard.tsx    shell: sidebar and mobile sheet navigation, header badges, filter state, view switch
 │   ├── filter-bar.tsx   range, grain, comparison, attribution basis, grouped faceted filters
@@ -76,7 +71,6 @@ src/
     ├── types.ts         gold row shapes and dimensions
     ├── athena.ts        Athena query runner (server only)
     ├── gold.ts          gold table loading, mapping and cache (server only)
-    ├── sample.ts        deterministic sample dataset; monthlyFrom() mirrors spend_monthly.sql
     ├── columnar.ts      column-wise encoding of the payload
     ├── dataset.ts       payload decoding on the client
     ├── filters.ts       URL state, date windows, buckets

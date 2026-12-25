@@ -73,15 +73,7 @@ function describe(rows: readonly SpendRow[]) {
   return { label, hint };
 }
 
-export function FilterBar({
-  data,
-  filters,
-  set,
-  setMany,
-  win,
-  cmp,
-  pending,
-}: ViewProps & { pending: boolean }) {
+export function FilterBar({ data, filters, set, setMany, win, cmp }: ViewProps) {
   const active = FILTERABLE.filter((d) => filters.dims[d]?.length);
   const { label, hint } = describe(data.spend);
   const setDim = (dim: Dimension, next: string[]) => set(dim, next.length ? next.join(",") : null);
@@ -157,11 +149,6 @@ export function FilterBar({
           <span className="font-medium text-foreground">{span(win)}</span> vs {span(cmp)}
         </span>
         <div className="hidden flex-wrap items-center gap-x-4 gap-y-2 md:flex">{timeControls}</div>
-        {pending && (
-          <span role="status" className="text-xs text-muted-foreground">
-            Updating…
-          </span>
-        )}
         {/* Small screens: everything but the range lives in a sheet. */}
         <Sheet>
           <SheetTrigger asChild>

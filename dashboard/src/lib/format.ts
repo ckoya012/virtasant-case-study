@@ -40,6 +40,34 @@ export function ago(iso: string | null, now = Date.now()): string {
   if (s < 172_800) return `${Math.round(s / 3600)}h ago`;
   return `${Math.round(s / 86_400)}d ago`;
 }
+/** A timestamp in the browser's own locale and time zone, e.g. "Dec 25, 6:09 PM EST". Client
+ * only: the server would render its own zone (call it after useNow() is non-null). */
+export function localTime(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+}
+/** localTime split for a tight layout: the clock ("6:09 PM") and the day with its zone ("Dec 25, EST"). */
+export function localClock(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+export function localDayZone(iso: string): string {
+  const d = new Date(iso);
+  const zone = d.toLocaleTimeString(undefined, { timeZoneName: "short" }).split(" ").at(-1) ?? "";
+  return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${zone}`;
+}
+/** A calendar day ("2026-12-17") as "Dec 17, 2026"; days are UTC in the lake. */
+export const dayLabel = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 export const monthLabel = (m: string) =>
   new Date(`${m.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString("en-US", {
     month: "short",

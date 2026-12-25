@@ -16,8 +16,8 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type MouseEvent, useState, useTransition } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { type MouseEvent, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -26,11 +26,10 @@ import { decode } from "@/lib/columnar";
 import { withAttribution } from "@/lib/cube";
 import type { Payload } from "@/lib/dataset";
 import { comparison, type Filters, readFilters, VIEWS, type View, window } from "@/lib/filters";
-import { ago } from "@/lib/format";
-import type { Dataset, Source } from "@/lib/types";
+import { ago, channelLabel, dayLabel, localTime } from "@/lib/format";
+import type { Dataset } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
-import { Segmented } from "./blocks";
 import { FilterBar } from "./filter-bar";
 import { AttributionView } from "./views/attribution";
 import { BreakdownView } from "./views/breakdown";
@@ -82,7 +81,6 @@ function toDataset(p: Payload): Dataset {
 function decodeDataset(p: Payload): Dataset {
   const t = p.tables;
   return {
-    source: p.source,
     loadedAt: p.loadedAt,
     ...(p.error ? { error: p.error } : {}),
     spend: decode(t.spend),
@@ -95,6 +93,7 @@ function decodeDataset(p: Payload): Dataset {
     health: decode(t.health),
     closes: decode(t.closes),
     restatements: decode(t.restatements),
+    mock: decode(t.mock),
   };
 }
 
@@ -102,9 +101,7 @@ export function Dashboard({ payload }: { payload: Payload }) {
   const now = useNow();
   const raw = toDataset(payload);
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
-  const [pending, startTransition] = useTransition();
   const filters = readFilters(new URLSearchParams(params.toString()));
   const data: Dataset = {
     ...raw,
@@ -126,7 +123,7 @@ export function Dashboard({ payload }: { payload: Payload }) {
     }
     // Filters only re-slice data already in the browser: change the URL in place (Next keeps
     // useSearchParams in sync with the History API) rather than a server round trip that would
-    // re-send the whole dataset. Only a change of data source goes to the server.
+    // re-send the whole dataset.
     globalThis.history.replaceState(null, "", `${pathname}?${next.toString()}`);
   };
   const set = (k: string, v: string | null) => setMany({ [k]: v });
@@ -143,12 +140,6 @@ export function Dashboard({ payload }: { payload: Payload }) {
       .filter(Boolean)
       .sort()
       .at(-1) ?? null;
-  const sourceHref = (s: Source) => {
-    const next = new URLSearchParams(params.toString());
-    if (s === "live") next.delete("source");
-    else next.set("source", s);
-    return `${pathname}?${next.toString()}`;
-  };
   const [menuOpen, setMenuOpen] = useState(false);
   /** A view is another slice of the same data: push it into history without a server round trip. */
   const go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -208,12 +199,22 @@ export function Dashboard({ payload }: { payload: Payload }) {
       </div>
     </div>
   );
-  const dataStatus =
-    data.source === "sample"
-      ? { tone: "warn" as const, text: "Sample data, not real spend" }
-      : data.source === "demo"
-        ? { tone: "warn" as const, text: "Demo lake: 24 months of mock data through the real pipeline" }
-        : { tone: "good" as const, text: `Live · updated ${now ? ago(freshest, now) : "…"}` };
+  const dataStatus = {
+    tone: "good" as const,
+    text: `Live · updated ${now ? ago(freshest, now) : "…"}`,
+    title: freshest && now ? `Latest provider data landed ${localTime(freshest)}` : undefined,
+  };
+  // Backfilled mock history ends on a different day per provider (the day before its first real line).
+  const mockThrough = raw.mock.map((m) => m.through).sort();
+  const mockStatus = mockThrough.length
+    ? {
+        tone: "warn" as const,
+        text: `Mock history through ${dayLabel(mockThrough.at(-1) as string)}`,
+        title: `Days up to these dates are backfilled mock data, real data after: ${raw.mock
+          .map((m) => `${channelLabel(m.provider)} ${dayLabel(m.through)}`)
+          .join(", ")}`,
+      }
+    : null;
   const checks = failing
     ? { tone: "bad" as const, text: `${failing} quality check${failing > 1 ? "s" : ""} failing` }
     : {
@@ -269,39 +270,19 @@ export function Dashboard({ payload }: { payload: Payload }) {
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Status {...dataStatus} />
+              {mockStatus && <Status {...mockStatus} />}
               <Status {...checks} />
-              <Segmented<Source>
-                label="Data source"
-                value={data.source}
-                options={{ live: "Live", demo: "Demo", sample: "Sample" }}
-                onChange={(v) =>
-                  v !== data.source && startTransition(() => router.push(sourceHref(v), { scroll: false }))
-                }
-              />
             </div>
           </header>
           {data.error && (
             <Alert variant="destructive" className="mx-6 mb-4 w-auto rounded-xl">
               <AlertTriangle aria-hidden />
               <AlertTitle>Live data couldn't be loaded</AlertTitle>
-              <AlertDescription>
-                {data.error}. Nothing is shown rather than zeros.{" "}
-                <Link className="underline" href={sourceHref("sample")}>
-                  Use sample data
-                </Link>
-                .
-              </AlertDescription>
+              <AlertDescription>{data.error}. Nothing is shown rather than zeros.</AlertDescription>
             </Alert>
           )}
-          <FilterBar {...props} pending={pending} />
-          <main
-            id="main"
-            className={cn(
-              "space-y-5 px-6 pb-16 pt-5 transition-opacity duration-200",
-              pending && "opacity-60",
-            )}
-            aria-busy={pending}
-          >
+          <FilterBar {...props} />
+          <main id="main" className="space-y-5 px-6 pb-16 pt-5">
             <Active {...props} />
           </main>
         </div>
@@ -342,9 +323,9 @@ const QUESTION: Record<View, string> = {
   explore: "A free pivot over every line, with CSV export.",
 };
 
-function Status({ tone, text }: { tone: "good" | "warn" | "bad"; text: string }) {
+function Status({ tone, text, title }: { tone: "good" | "warn" | "bad"; text: string; title?: string }) {
   return (
-    <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+    <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground" title={title}>
       <span
         aria-hidden
         className={cn(

@@ -1,7 +1,7 @@
 "use client";
 
 import { change, group, slice, sum } from "@/lib/cube";
-import { channelLabel, pct, perM, signedPct, usd } from "@/lib/format";
+import { ago, channelLabel, localClock, localDayZone, pct, perM, signedPct, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { Card, DataTable, Empty, Kpi, KpiRow, Select, Td, Th } from "../blocks";
@@ -169,12 +169,9 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
         />
         <Kpi
           label="Data freshness"
-          value={
-            freshest && clock
-              ? new Date(freshest).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-              : "—"
-          }
-          hint={`latest bronze change · ${data.health.length} sources`}
+          value={freshest && clock ? localClock(freshest) : "—"}
+          hint={freshest && clock ? `${localDayZone(freshest)} · ${ago(freshest, clock)}` : undefined}
+          info="When the latest provider data landed, in your time zone"
         />
       </KpiRow>
 

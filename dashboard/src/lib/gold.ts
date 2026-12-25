@@ -6,7 +6,7 @@ import type {
   Dataset,
   DqRow,
   HealthRow,
-  LakeSource,
+  MockRow,
   MonthlyRow,
   ReconRow,
   SpendRow,
@@ -19,11 +19,9 @@ import type {
  * process. Gold changes at most every 5 minutes; after the first load, requests are served
  * from memory while one background refresh runs (stale-while-revalidate).
  */
-/** The gold namespace of each lake tier (infra: lake.py LAKE_TIER). */
-const GOLD: Record<LakeSource, string> = {
-  live: `"s3tablescatalog/helias-billing".gold`,
-  demo: `"s3tablescatalog/helias-billing".demo_gold`,
-};
+const LAKE = `"s3tablescatalog/helias-billing"`;
+const GOLD = `${LAKE}.gold`;
+const SILVER = `${LAKE}.silver`;
 const TTL_MS = Number(process.env.GOLD_CACHE_TTL_MS ?? 120_000);
 
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
@@ -193,9 +191,9 @@ async function optional(sql: string): Promise<Row[]> {
   }
 }
 
-async function load(source: LakeSource): Promise<Dataset> {
-  const g = GOLD[source];
-  const [sp, us, un, mo, bu, re, dqr, he, cl, rs] = await Promise.all([
+async function load(): Promise<Dataset> {
+  const g = GOLD;
+  const [sp, us, un, mo, bu, re, dqr, he, cl, rs, mk] = await Promise.all([
     query(`SELECT * FROM ${g}.spend_daily`),
     query(`SELECT * FROM ${g}.usage_daily`),
     query(`SELECT * FROM ${g}.model_unit_cost_daily`),
@@ -208,9 +206,12 @@ async function load(source: LakeSource): Promise<Dataset> {
     optional(`SELECT * FROM ${g}.pipeline_health`),
     optional(`SELECT * FROM ${g}.month_close`),
     optional(`SELECT * FROM ${g}.restatements`),
+    // Where the backfilled mock history ends, per provider (infra: backfill.py).
+    optional(
+      `SELECT provider, max(usage_date) AS through FROM ${SILVER}.cost_line WHERE bronze_source LIKE 'backfill/%' GROUP BY 1`,
+    ),
   ]);
   return {
-    source,
     loadedAt: new Date().toISOString(),
     spend: sp.map(spend),
     usage: us.map(usage),
@@ -238,22 +239,19 @@ async function load(source: LakeSource): Promise<Dataset> {
       currentUsd: n(r.current_usd),
       deltaUsd: n(r.delta_usd),
     })),
+    mock: mk.map((r): MockRow => ({ provider: s(r.provider), through: day(r.through) })),
   };
 }
 
-// One cache per process and lake tier: Next bundles each route separately, so module state would
-// be duplicated per route. globalThis is shared.
+// One cache per process: Next bundles each route separately, so module state would be duplicated
+// per route. globalThis is shared.
 type Cache = { data: Dataset | null; at: number; inflight: Promise<Dataset> | null };
-const shared = globalThis as { __heliasGold?: Record<LakeSource, Cache> };
-shared.__heliasGold ??= {
-  live: { data: null, at: 0, inflight: null },
-  demo: { data: null, at: 0, inflight: null },
-};
-const caches = shared.__heliasGold;
+const shared = globalThis as { __heliasGold?: Cache };
+shared.__heliasGold ??= { data: null, at: 0, inflight: null };
+const cache = shared.__heliasGold;
 
-function refresh(source: LakeSource): Promise<Dataset> {
-  const cache = caches[source];
-  cache.inflight ??= load(source)
+function refresh(): Promise<Dataset> {
+  cache.inflight ??= load()
     .then((data) => {
       cache.data = data;
       cache.at = Date.now();
@@ -265,18 +263,16 @@ function refresh(source: LakeSource): Promise<Dataset> {
   return cache.inflight;
 }
 
-/** A lake tier's gold tables; an empty dataset carrying `error` if Athena fails on a cold start. */
-export async function lakeDataset(source: LakeSource): Promise<Dataset> {
-  const cache = caches[source];
+/** The gold tables; an empty dataset carrying `error` if Athena fails on a cold start. */
+export async function lakeDataset(): Promise<Dataset> {
   if (cache.data) {
-    if (Date.now() - cache.at > TTL_MS) refresh(source).catch(() => {});
+    if (Date.now() - cache.at > TTL_MS) refresh().catch(() => {});
     return cache.data;
   }
   try {
-    return await refresh(source);
+    return await refresh();
   } catch (err) {
     return {
-      source,
       loadedAt: new Date().toISOString(),
       spend: [],
       usage: [],
@@ -288,6 +284,7 @@ export async function lakeDataset(source: LakeSource): Promise<Dataset> {
       health: [],
       closes: [],
       restatements: [],
+      mock: [],
       error: err instanceof Error ? err.message : String(err),
     };
   }

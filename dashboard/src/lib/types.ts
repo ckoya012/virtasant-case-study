@@ -173,13 +173,14 @@ export interface RestatementRow {
   deltaUsd: number;
 }
 
-/** live: the real gold tables; demo: the demo lake tier (mock history run through the real
- * pipeline); sample: generated in the app, no AWS. */
-export type Source = "live" | "demo" | "sample";
-export type LakeSource = Exclude<Source, "sample">;
+/** Per provider, the last day of backfilled mock history (bronze rows whose _source starts with
+ * backfill/); its real data starts the day after. */
+export interface MockRow {
+  provider: string;
+  through: string;
+}
 
 export interface Dataset {
-  source: Source;
   loadedAt: string;
   spend: SpendRow[];
   usage: UsageRow[];
@@ -191,6 +192,7 @@ export interface Dataset {
   health: HealthRow[];
   closes: CloseRow[];
   restatements: RestatementRow[];
+  mock: MockRow[];
   /** Set when live data couldn't load: the UI says so rather than showing zeros. */
   error?: string;
 }

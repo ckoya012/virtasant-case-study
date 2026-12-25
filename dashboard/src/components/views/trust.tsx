@@ -2,7 +2,7 @@
 
 import { slice } from "@/lib/cube";
 import { days } from "@/lib/filters";
-import { ago, channelLabel, monthLabel, num, pct, signedPct, usd } from "@/lib/format";
+import { ago, channelLabel, dayLabel, localTime, monthLabel, num, pct, signedPct, usd } from "@/lib/format";
 import type { DqRow, ReconRow } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { Badge, Card, DataTable, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
@@ -193,7 +193,15 @@ export function TrustView({ data, filters, win }: ViewProps) {
                 <tr key={`${h.kind}-${h.source}`}>
                   <Td strong>{h.source}</Td>
                   <Td>{h.kind}</Td>
-                  <Td right>{!h.lastAt ? "never" : now ? ago(h.lastAt, now) : "…"}</Td>
+                  <Td right>
+                    {!h.lastAt ? (
+                      "never"
+                    ) : now ? (
+                      <span title={localTime(h.lastAt)}>{ago(h.lastAt, now)}</span>
+                    ) : (
+                      "…"
+                    )}
+                  </Td>
                   <Td right>
                     {h.slaHours >= 1 ? `${num(h.slaHours)} h` : `${Math.round(h.slaHours * 60)} min`}
                   </Td>
@@ -204,6 +212,16 @@ export function TrustView({ data, filters, win }: ViewProps) {
               ))}
             </tbody>
           </DataTable>
+          {data.mock.length > 0 && (
+            <p className="mt-3 text-[13px] text-muted-foreground">
+              History is backfilled mock data, through the real pipeline, up to each channel's first real day:{" "}
+              {[...data.mock]
+                .sort((x, y) => x.provider.localeCompare(y.provider))
+                .map((m) => `${channelLabel(m.provider)} through ${dayLabel(m.through)}`)
+                .join(" · ")}
+              .
+            </p>
+          )}
         </Card>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-2">
