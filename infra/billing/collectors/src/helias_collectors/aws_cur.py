@@ -22,10 +22,12 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from pyarrow import fs
 
-from helias_collectors import lake
+from helias_collectors import lake, state
 
 TABLE: Final = "aws_cur"
 PERIOD_RE: Final = re.compile(r"BILLING_PERIOD=(\d{4}-\d{2})")
+CUR_PREFIX: Final = "aws/cur/"
+LOADED: Final = "aws_cur_manifests"  # state: billing period -> the manifest (key + ETag) last loaded
 
 
 def _data_files(bucket: str, manifest_key: str) -> list[str]:
@@ -51,7 +53,31 @@ def load(bucket: str, manifest_key: str) -> int:
     data = pa.concat_tables(
         [pq.read_table(f"{bucket}/{key}", filesystem=s3fs) for key in files], promote_options="permissive"
     )
-    return lake.replace_period(TABLE, data, period, manifest_key)
+    rows = lake.replace_period(TABLE, data, period, manifest_key)
+    etag = boto3.client("s3").head_object(Bucket=bucket, Key=manifest_key)["ETag"]
+    loaded = state.load(LOADED)
+    loaded[period] = {"key": manifest_key, "etag": etag, "at": lake.now().isoformat()}
+    state.save(LOADED, loaded)
+    return rows
+
+
+def sweep() -> int:
+    """Load the newest manifest of every billing period that isn't loaded yet: catches S3
+    events that failed or never arrived (runs hourly; event loads stay the fast path)."""
+    s3 = boto3.client("s3")
+    newest: dict[str, dict] = {}
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=lake.LANDING_BUCKET, Prefix=CUR_PREFIX):
+        for obj in page.get("Contents", []):
+            if obj["Key"].endswith("Manifest.json") and (m := PERIOD_RE.search(obj["Key"])):
+                best = newest.get(m.group(1))
+                if best is None or obj["LastModified"] > best["LastModified"]:
+                    newest[m.group(1)] = obj
+    loaded = state.load(LOADED)
+    return sum(
+        load(lake.LANDING_BUCKET, obj["Key"])
+        for period, obj in sorted(newest.items())
+        if (loaded.get(period) or {}).get("etag") != obj["ETag"]
+    )
 
 
 def handle_s3_event(event: dict) -> int:

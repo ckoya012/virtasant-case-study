@@ -26,9 +26,12 @@ import pulumi
 import pulumi_aws as aws
 import pulumi_docker_build as docker_build
 
+from components.azure_focus import SAS_EXPIRY
 from components.cur_export import PREFIX as CUR_PREFIX
 from components.lake import TAGS, Lake
 from components.medallion import DIMS_KEY
+
+HISTORY_START: Final = "2026-01-01"  # first month silver and gold cover
 
 if TYPE_CHECKING:
     from components.analytics import Analytics
@@ -51,6 +54,8 @@ class Collector:
     gcp: bool = False  # reads GCP through Workload Identity Federation
     azure: bool = False  # reads the Azure export through a SAS; invokes itself async
     athena: bool = False  # runs Athena queries in the helias-billing workgroup
+    sweep: bool = False  # also runs hourly with {"sweep": true}: loads exports an event missed
+    dead_letter: bool = False  # async invocations that still fail after retries land in the DLQ
 
 
 COLLECTORS: Final = (
@@ -59,8 +64,10 @@ COLLECTORS: Final = (
     Collector("collect-gcp", "helias_collectors.handler.gcp_handler", SCHEDULE, gcp=True),
     Collector("collect-fx", "helias_collectors.handler.fx_handler", "rate(1 hour)"),
     Collector("refresh-medallion", "helias_collectors.handler.medallion_handler", SCHEDULE, athena=True),
-    Collector("load-aws-cur", "helias_collectors.handler.aws_cur_handler", None),
-    Collector("load-azure-focus", "helias_collectors.handler.azure_handler", None, azure=True),
+    Collector("load-aws-cur", "helias_collectors.handler.aws_cur_handler", None, sweep=True, dead_letter=True),
+    Collector(
+        "load-azure-focus", "helias_collectors.handler.azure_handler", None, azure=True, sweep=True, dead_letter=True
+    ),
 )
 
 
@@ -124,7 +131,9 @@ def _athena_policy(role: aws.iam.Role, analytics: Analytics, account: str, regio
     )  # fmt: skip
 
 
-def _role(lake: Lake, secrets: list[aws.secretsmanager.Secret], self_invoke: list[str]) -> aws.iam.Role:
+def _role(
+    lake: Lake, secrets: list[aws.secretsmanager.Secret], self_invoke: list[str], dlq: aws.sqs.Queue
+) -> aws.iam.Role:
     role = aws.iam.Role(
         "collectors",
         name="helias-billing-collectors",
@@ -139,18 +148,24 @@ def _role(lake: Lake, secrets: list[aws.secretsmanager.Secret], self_invoke: lis
     aws.iam.RolePolicy(
         "collectors-access",
         role=role.id,
-        policy=pulumi.Output.all(lake.landing.arn, lake.table_bucket.arn, *[s.arn for s in secrets]).apply(
+        policy=pulumi.Output.all(lake.landing.arn, lake.table_bucket.arn, dlq.arn, *[s.arn for s in secrets]).apply(
             lambda a: _policy(  # self_invoke: Lambdas that hand slow work to an async copy of themselves
                 [
                     {
                         "Effect": "Allow",
-                        "Action": ["s3:GetObject", "s3:PutObject", "s3:ListBucket"],
+                        # Versions: every version of _dims/* is the registry's history (history.py).
+                        "Action": ["s3:GetObject", "s3:PutObject", "s3:ListBucket", "s3:GetObjectVersion",
+                                   "s3:ListBucketVersions"],
                         "Resource": [a[0], f"{a[0]}/*"],
                     },
+                    {"Effect": "Allow", "Action": "cloudwatch:PutMetricData", "Resource": "*",
+                     "Condition": {"StringEquals": {"cloudwatch:namespace": "Helias/Billing"}}},
+                    # Lambda async on-failure destination (failed event loads).
+                    {"Effect": "Allow", "Action": "sqs:SendMessage", "Resource": a[2]},
                     # Releasing the per-collector run lock (helias_collectors/lock.py); landing data stays undeletable.
                     {"Effect": "Allow", "Action": "s3:DeleteObject", "Resource": f"{a[0]}/_locks/*"},
                     {"Effect": "Allow", "Action": "s3tables:*", "Resource": [a[1], f"{a[1]}/*"]},
-                    {"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": list(a[2:])},
+                    {"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": list(a[3:])},
                     {"Effect": "Allow", "Action": "lambda:InvokeFunction", "Resource": self_invoke},
                 ]
             )
@@ -159,7 +174,9 @@ def _role(lake: Lake, secrets: list[aws.secretsmanager.Secret], self_invoke: lis
     return role
 
 
-def build(lake: Lake, azure: AzureSource, analytics: Analytics) -> dict[str, aws.lambda_.Function]:
+def build(
+    lake: Lake, azure: AzureSource, analytics: Analytics
+) -> tuple[dict[str, aws.lambda_.Function], aws.sqs.Queue]:
     secrets = [
         aws.secretsmanager.Secret(
             name, name=name, description=f"Admin API key for {name.split('/')[1]}", recovery_window_in_days=7, tags=TAGS
@@ -170,7 +187,12 @@ def build(lake: Lake, azure: AzureSource, analytics: Analytics) -> dict[str, aws
     account = aws.get_caller_identity().account_id
     region = aws.get_region().region
     self_invoke = [f"arn:aws:lambda:{region}:{account}:function:{c.name}" for c in COLLECTORS if c.azure]
-    role = _role(lake, [*secrets, azure.secret], self_invoke)
+    # Dead letters: failed async event loads and failed scheduled invocations, kept 14 days (alarmed).
+    dlq = aws.sqs.Queue(
+        "collectors-dlq", name="helias-billing-dlq", message_retention_seconds=14 * 86400,
+        sqs_managed_sse_enabled=True, tags=TAGS,
+    )  # fmt: skip
+    role = _role(lake, [*secrets, azure.secret], self_invoke, dlq)
     _athena_policy(role, analytics, account, region)
     scheduler_role = aws.iam.Role(
         "collectors-scheduler",
@@ -213,6 +235,8 @@ def build(lake: Lake, azure: AzureSource, analytics: Analytics) -> dict[str, aws
                         "ATHENA_WORKGROUP": analytics.workgroup.name,
                         "ATHENA_RESULTS_BUCKET": analytics.results.bucket,
                         "DIMS_KEY": DIMS_KEY,
+                        "AZURE_SAS_EXPIRY": SAS_EXPIRY,
+                        "HISTORY_START": HISTORY_START,
                     }
                     if c.athena
                     else {}
@@ -228,7 +252,34 @@ def build(lake: Lake, azure: AzureSource, analytics: Analytics) -> dict[str, aws
                 name=c.name,
                 schedule_expression=c.schedule,
                 flexible_time_window={"mode": "OFF"},
-                target={"arn": fn.arn, "role_arn": scheduler_role.arn, "retry_policy": {"maximum_retry_attempts": 0}},
+                target={
+                    "arn": fn.arn,
+                    "role_arn": scheduler_role.arn,
+                    "retry_policy": {"maximum_retry_attempts": 0},
+                    "dead_letter_config": {"arn": dlq.arn},
+                },
+            )
+        if c.sweep:
+            aws.scheduler.Schedule(
+                f"{c.name}-sweep",
+                name=f"{c.name}-sweep",
+                schedule_expression="rate(1 hour)",
+                flexible_time_window={"mode": "OFF"},
+                target={
+                    "arn": fn.arn,
+                    "role_arn": scheduler_role.arn,
+                    "input": json.dumps({"sweep": True}),
+                    "retry_policy": {"maximum_retry_attempts": 0},
+                    "dead_letter_config": {"arn": dlq.arn},
+                },
+            )
+        if c.dead_letter:
+            aws.lambda_.FunctionEventInvokeConfig(
+                f"{c.name}-async",
+                function_name=fn.name,
+                maximum_retry_attempts=2,
+                maximum_event_age_in_seconds=6 * 3600,
+                destination_config={"on_failure": {"destination": dlq.arn}},
             )
 
     aws.iam.RolePolicy(
@@ -237,6 +288,11 @@ def build(lake: Lake, azure: AzureSource, analytics: Analytics) -> dict[str, aws
         policy=pulumi.Output.all(*[f.arn for f in functions.values()]).apply(
             lambda arns: _policy([{"Effect": "Allow", "Action": "lambda:InvokeFunction", "Resource": list(arns)}])
         ),
+    )
+    aws.iam.RolePolicy(
+        "collectors-scheduler-dlq",
+        role=scheduler_role.id,
+        policy=dlq.arn.apply(lambda arn: _policy([{"Effect": "Allow", "Action": "sqs:SendMessage", "Resource": arn}])),
     )
 
     # CUR: the manifest is written last, so it marks a complete delivery.
@@ -265,4 +321,4 @@ def build(lake: Lake, azure: AzureSource, analytics: Analytics) -> dict[str, aws
     pulumi.export("collector_image", image_uri)
     pulumi.export("collector_functions", [c.name for c in COLLECTORS])
     pulumi.export("admin_key_secrets", list(SECRETS))
-    return functions
+    return functions, dlq

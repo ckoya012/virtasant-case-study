@@ -6,14 +6,16 @@ components/collectors.py   collector image + Lambdas: OpenAI, Claude, GCP every 
 components/azure_focus.py  Azure cost export -> Event Grid webhook -> load-azure-focus
 components/analytics.py    Glue s3tablescatalog (IAM access control), Athena workgroup + results bucket
 components/medallion.py    dimension data from the registry and stacks, saved gold queries
+components/alerts.py       SNS topic + CloudWatch alarms (errors, dead letters, data quality, freshness)
 """
 
-from components import analytics, azure_focus, collectors, cur_export, lake, medallion
+from components import alerts, analytics, azure_focus, collectors, cur_export, lake, medallion
 
 raw_zone = lake.build()
 athena = analytics.build()
 medallion.build(raw_zone)
 cur_export.build(raw_zone)
 azure = azure_focus.source()
-functions = collectors.build(raw_zone, azure, athena)
+functions, dlq = collectors.build(raw_zone, azure, athena)
 azure_focus.wire(azure, functions[azure_focus.FUNCTION])
+alerts.build(functions, dlq)

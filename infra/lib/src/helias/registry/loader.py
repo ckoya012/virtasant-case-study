@@ -45,6 +45,14 @@ def _check_slug(value: str, what: str) -> None:
     _check(bool(naming.SLUG_RE.match(value)), f"{what} {value!r}: lowercase letters, digits and single hyphens only")
 
 
+def _date_or_none(raw: Raw, what: str) -> str | None:
+    value = raw.get("effective_from")
+    if value is None:
+        return None
+    _check(bool(naming.DATE_RE.match(str(value))), f"{what} must be YYYY-MM-DD")
+    return str(value)
+
+
 class _Loader:
     """Walks the department tree once, validating and collecting as it goes."""
 
@@ -97,6 +105,7 @@ class _Loader:
             bedrock_models=bedrock_models,
             key_rotation=rotation,
             owner_since=since,
+            effective_from=_date_or_none(raw, f"{app_id}: effective_from"),
         )
 
     def team(self, raw: Raw, department: str) -> Team:
@@ -112,6 +121,7 @@ class _Loader:
             department=department,
             budgets={k: int(v) for k, v in (raw.get("monthly_budget_usd") or {}).items()},
             apps=tuple(self.app(a) for a in raw.get("apps") or []),
+            effective_from=_date_or_none(raw, f"team {raw['slug']}: effective_from"),
         )
         self.check_lengths(team)
         return team

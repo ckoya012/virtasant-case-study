@@ -21,3 +21,5 @@ platforms:
     allowed_outside_members:
       - user:you@example.com                                              # runs Pulumi
       - serviceAccount:billing-export-bigquery@system.gserviceaccount.com  # Cloud Billing export
+alerts:
+  ops: you@example.com   # pipeline alarms (SNS email: confirm the subscription once)

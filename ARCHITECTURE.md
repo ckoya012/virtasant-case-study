@@ -12,6 +12,7 @@ virtasant-case-study/
 ├── Candidate_Brief.pdf             the case study brief (local only, not in git)
 ├── AWS, Azure and GCP account structure.png   target org structure (team env containers, tags)
 ├── openai-hierarchy-infographic.html          explainer of the OpenAI org/project/key hierarchy
+├── .github/workflows/ci.yml        lint, type checks and tests on every push
 └── infra/                          all infrastructure code
     ├── README.md                   how to deploy and operate; per-provider detail
     ├── pyproject.toml, uv.lock     dev tools (ruff, ty) and the shared ruff config
@@ -20,6 +21,7 @@ virtasant-case-study/
     │   │                           channels per app, budgets, platform settings
     │   ├── helias.local.yaml       real account identifiers, merged over helias.yaml (not in git;
     │   │                           see helias.local.example.yaml)
+    │   ├── models.yaml             model catalog: canonical name, vendor, family, aliases
     │   └── key-lookup.csv          every API key ever issued: provider key id -> app, team, env,
     │                               cost center, validity dates (not in git; see key-lookup.example.csv)
     ├── lib/                        helias-infra: shared library (registry model, naming, key lookup, CLIs)
@@ -34,10 +36,14 @@ virtasant-case-study/
         ├── components/             lake (landing + S3 Tables bronze/silver/gold), analytics (Glue/Athena),
         │                           medallion (dims, saved queries), cur_export (CUR 2.0 + cost
         │                           allocation tags), collectors (image, Lambdas, IAM), azure_focus
-        └── collectors/             container image, package helias_collectors:
+        │                           alerts (SNS + CloudWatch alarms)
+        └── collectors/             container image, package helias_collectors (+ tests/):
+            ├── sources.py                                         the source catalog (one entry per bronze table)
             ├── openai.py, anthropic.py, gcp_billing.py, fx.py     polling collectors -> bronze
-            ├── aws_cur.py, azure_focus.py                         event-driven loaders -> bronze
-            ├── medallion.py + sql/silver/*.sql + sql/gold/*.sql   bronze -> silver -> gold
+            ├── aws_cur.py, azure_focus.py                         event loaders + hourly sweeps -> bronze
+            ├── medallion.py + sql/silver/*.sql + sql/gold/*.sql   bronze -> silver -> gold, incremental by month
+            ├── history.py, changes.py, contracts.py               dated dimensions, changed partitions, table contracts
+            ├── quality.py, monitor.py                             data-quality checks, freshness metrics
             └── lake.py, lock.py, state.py, handler.py             Iceberg helpers, run lock, state, entry points
 ```
 
@@ -95,7 +101,18 @@ Each makes a team env a native billing boundary (AWS account under an OU, Azure 
 
 Bronze rules: polling sources re-read 7 whole UTC days, write only changed rows, and delete rows the provider no longer returns in that window (never on an empty read); GCP rows are keyed on content plus occurrence; CUR and Azure replace their billing period per delivery. One run per collector at a time (S3 conditional-write lock), since Iceberg accepts concurrent appends.
 
-**Conforming (silver)** and **aggregates (gold)**: `refresh-medallion` every 5 minutes, only when something changed (bronze snapshots, dims, FX, SQL or the date). Silver applies one set of rules in `medallion.py`: attribution (api-key → tag/label → the app's own resource id → app project → team scope → unattributed), canonical model and vendor (the same model through different channels gets one name), token type, normalized tokens (uncached vs cached input), cost in major units and USD at the day's rate, list cost before discounts and free tiers (from each provider's own list-price field), retired-key flag, lineage to bronze. Gold answers the brief's questions. Every write is Athena `UNLOAD` to Parquet then one PyIceberg replace of the window, so readers never see a partial table. Invariants checked after changes: bronze = silver = gold totals per source; one silver line per bronze line; reconciliation all `match` on settled days; no spend without an FX rate.
+**Conforming (silver) and aggregates (gold).** `refresh-medallion` runs every 5 minutes and rebuilds exactly what changed:
+- **Incremental by month.** Bronze is partitioned by month (or billing period). The months a source must rebuild are the partitions touched by Iceberg commits since its last processed snapshot, so late corrections to old months are caught and nothing else is rebuilt.
+- **Other triggers.** Months are also rebuilt from the earliest day the dated dimensions change, for FX changes, and for the current month on a new day. Everything is rebuilt only when SQL, rules or contracts change. Explicit restatement: `{"rebuild": {"months": [...], "sources": [...]}}`.
+- **Dated attribution.** Every version of the reference data (registry, scopes, model catalog, keys) is a bronze snapshot. Team env, app and scope mappings carry `valid_from`/`valid_to`, and each line is attributed as of its usage day; gold also carries current attribution. A reorganisation or correction is recorded with `effective_from`, so history changes only by a dated fact and only from its date, never silently.
+- **One set of rules in `medallion.py`:**
+  - attribution (api-key → tag/label → the app's own resource → app project → team scope → unattributed);
+  - canonical model, vendor and family from the model catalog, with a normalized fallback that is flagged;
+  - token type and normalized tokens;
+  - billed and list cost in major units and USD at the day's rate, with FX lineage;
+  - `invoice_month`, a stable `line_id`, the retired-key flag and lineage to bronze.
+- **Contracts and atomic writes.** Contracts (`contracts.py`) fix every silver and gold table's columns and types; drift fails the run. Every write is Athena `UNLOAD` → contract cast → one PyIceberg replace of the affected partitions.
+- **Quality and freshness.** Data-quality checks (`quality.py`) run after every refresh that writes gold: conservation from staging to silver to gold, unique line ids, FX coverage, model mapping, attribution coverage and reconciliation. They append to `gold.dq_results` and are alarmed. Freshness and liveness metrics (`monitor.py`) are published every run and alarmed against each source's SLA.
 
 ## 4. Data Stores
 
@@ -107,12 +124,12 @@ Provider originals exactly as received (gzipped API JSON, export Parquet), under
 
 | Namespace | Tables | One row is |
 |---|---|---|
-| `bronze` | `openai_costs`, `openai_usage`, `anthropic_cost`, `anthropic_usage`, `gcp_billing`, `aws_cur`, `azure_costs`, `fx_rates` | one provider line as reported, plus `raw` / `_row_key` / `_ingested_at` / `_source` (or `billing_period` for period exports) |
-| `silver` | `cost_line` | one billed line, conformed: usage date, provider, scope, key, team env, team, department, cost center, env, app, model, vendor, token type, tokens, cost, currency, USD, attribution, bronze lineage |
+| `bronze` | `openai_costs`, `openai_usage`, `anthropic_cost` (cents, as reported), `anthropic_usage`, `gcp_billing`, `aws_cur`, `azure_costs` (FOCUS 1.0), `fx_rates`; `registry_snapshots` | one provider line as reported (partitioned by month or billing period) plus `raw` / `_row_key` / `_ingested_at` / `_source`; one version of the reference data |
+| `silver` | `cost_line` | one billed line (key `line_id`, partition `usage_month`): attribution as of the usage day, team env, team, department, cost center, env, app, model / vendor / family, token type, tokens, billed and list cost, currency, USD, FX rate date, invoice month, bronze lineage |
 | `silver` | `usage_line` | one usage-API line: uncached / cached / cache-write input, output tokens, requests, same attribution |
-| `silver` | `fx_daily`, `dim_team_env`, `dim_app`, `dim_scope`, `dim_key` | a currency-day rate; reference rows from the registry and stack outputs (unique join keys enforced) |
-| `gold` | `spend_daily` | day × channel × team env × app × model × token type × attribution (the central fact) |
-| `gold` | `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily`, `pipeline_health` | usage per day and app; $/1M per day, channel and model; team env × month budget vs actual; usage vs billing API per day and model; one row per bronze source |
+| `silver` | `fx_daily`, `dim_team_env`, `dim_app`, `dim_scope`, `dim_key`, `dim_model` | a currency-day rate; dated reference rows (`valid_from`/`valid_to`) for team envs, apps and scopes; keys (own from/to); the model catalog |
+| `gold` | `spend_daily` | day × channel × team env × app × model × token type × attribution (the central fact; `grain_key`, as-of and `current_*` attribution, billed / list / discount USD) |
+| `gold` | `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily`, `dq_results`, `pipeline_health` | usage per day and app; billed and list $/1M per day, channel and model; team env × month budget vs actual (budget as of the month); usage vs billing API per day and model; one row per check per run; freshness per source and collector |
 
 Queried through the Glue federated catalog `s3tablescatalog` (IAM access control) in Athena workgroup `helias-billing`; results in `helias-athena-results-<account>` (30-day expiry). Athena can't create views over S3 Tables, so analysis starting points are saved queries (`helias gold/*`).
 
@@ -144,7 +161,7 @@ Key services: Lambda (container images), EventBridge Scheduler, S3, S3 Tables, G
 
 CI/CD: none. Stacks deploy from a workstation with `pulumi up` (one `prod` stack per project). State lives in a versioned S3 bucket (`backend.url` in each `Pulumi.yaml`); stack secrets are encrypted with the KMS key `alias/helias-pulumi`. Both were bootstrapped with the AWS CLI. The gitignored local files are backed up in Secrets Manager `helias/local-config` (`helias-local-config push|pull`). `billing/` needs `BUILDX_NO_DEFAULT_ATTESTATIONS=1` (Lambda wants single-platform Docker v2 images). Pulumi builds and pushes the collector image. A few one-time steps can't be done by Pulumi (Azure resource provider registration, enabling GCP billing exports in the console); they are in `infra/README.md`.
 
-Monitoring & logging: CloudWatch Logs per Lambda (30 days); one JSON summary line per collector run; `gold.pipeline_health` and `gold.reconciliation_daily` (freshness, reconciliation, FX coverage); provider budgets and alerts.
+Monitoring & logging: CloudWatch Logs per Lambda (30 days); one JSON summary line per run. Alarms (SNS email to registry `alerts.ops`) on Lambda errors, the dead-letter queue, data-quality failures, per-source freshness against its SLA, per-collector heartbeats and credential expiry. `gold.dq_results` and `gold.pipeline_health` hold the history.
 
 ## 7. Security Considerations
 
@@ -159,16 +176,18 @@ Monitoring & logging: CloudWatch Logs per Lambda (30 days); one JSON summary lin
 Infrastructure: Python 3.14 and uv (`cd infra && uv sync`; each Pulumi project has its own venv via `pulumi install`); ruff (strict, generated SDKs excluded) and ty per project. Credentials: `~/.config/virtasant/vendor-keys.env`, AWS profile `helias-deployer`, `az` and `gcloud` logged in.
 
 
-Testing: no automated suites. Pipeline changes are verified against live data with the medallion invariants (Section 3.3) and `pulumi preview` for drift.
+Testing: pytest suites for the library (`infra/lib/tests`) and the collectors (`infra/billing/collectors/tests`: dated dimensions, change detection, contracts, SQL assembly). GitHub Actions (`.github/workflows/ci.yml`) runs ruff, ty and both suites on every push, with no cloud credentials. In production, the data-quality checks assert the invariants on every refresh.
 
 ## 9. Future Considerations / Roadmap
 
-- Pending first deliveries: GCP billing exports (Gemini / Vertex rows), Azure last-month export (first run early next month).
+- Pending first deliveries: GCP billing exports (Gemini / Vertex rows; `stale-gcp_billing` alarms until then), Azure's last-month export (first run early next month).
 - Pending quotas: GCP billing project links (7 team projects unbilled), Azure subscription limit (2 team envs deferred), AWS Lambda concurrency (10 → 1000).
-- Cost allocation tags apply to CUR going forward only: Bedrock is attributed by inference profile ARN meanwhile.
-- Silver older than the refresh window keeps the attribution it had when built; rebuild with `{"full": true}` after registry changes that should apply to history.
-- A presentation layer over gold (a dashboard was prototyped and removed, to be reassessed).
-- CI (lint, type checks, `pulumi preview`, SQL tests against fixtures) and alarms on `pipeline_health`.
+- Deliberately deferred:
+  - **A dedicated data account.** The billing platform runs in the management account; the end state moves it to its own account, with CUR replicated there.
+  - **Cloud-channel usage metrics** (Bedrock CloudWatch, Azure Monitor, Vertex Monitoring) would give request counts and reconciliation for the cloud channels too.
+  - **A bronze replay tool.** Landing holds every original and bronze has snapshots; a tool to rebuild bronze from landing would make recovery one command.
+- Write-audit-publish with Iceberg branches, so a failed data-quality check blocks publishing instead of alarming after it.
+- Presentation layer over gold (a dashboard was prototyped and removed, to be reassessed).
 - Trim temporary broad GCP grants; rotate the Claude keys that were exposed in chat.
 
 ## 10. Project Identification

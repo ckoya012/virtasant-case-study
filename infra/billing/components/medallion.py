@@ -19,10 +19,11 @@ from typing import TYPE_CHECKING, Any, Final
 
 import pulumi
 import pulumi_aws as aws
+import yaml
 
 from components.analytics import WORKGROUP
 from helias import lookup
-from helias.registry import load
+from helias.registry import find_registry, load
 
 if TYPE_CHECKING:
     from components.lake import Lake
@@ -86,6 +87,7 @@ def _registry_dims() -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[t
                 "sub_department": path[-1] if len(path) > 1 else None,
                 "sub_department_name": depts[path[-1]].name if len(path) > 1 else None,
                 "monthly_budget_usd": te.monthly_budget_usd,
+                "effective_from": te.team.effective_from,
             }
         )
         for app in te.team.apps:
@@ -93,30 +95,16 @@ def _registry_dims() -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[t
     for team in reg.teams:
         apps += [
             {"app_id": a.id, "short_name": a.short_name, "app_name": a.name, "team": team.slug,
-             "cost_center": team.cost_center}
+             "cost_center": team.cost_center, "effective_from": a.effective_from}
             for a in team.apps
         ]  # fmt: skip
     return team_envs, apps, app_team_env
 
 
-def _keys() -> list[dict[str, Any]]:
-    """Every key in the lookup table, including rotated and retired ones (they keep their history)."""
-    return [
-        {
-            "provider": r["provider"],
-            "key_id": r["provider_key_id"],
-            "key_name": r["key_name"],
-            "app_id": r["app_id"],
-            "short_name": r["short_name"],  # kept for retired apps that left the registry
-            "team": r["team"],
-            "cost_center": r["cost_center"],
-            "env": r["env"],
-            "valid_from": r["from"] or None,
-            "valid_to": r["to"] or None,
-        }
-        for r in lookup.read()
-        if r["provider_key_id"]
-    ]
+def _models() -> list[dict[str, Any]]:
+    """registry/models.yaml: the model catalog (one canonical name per model, with aliases)."""
+    raw = yaml.safe_load(find_registry().with_name("models.yaml").read_text()) or {}
+    return sorted(raw.get("models") or [], key=lambda m: m["model"])
 
 
 def _dims() -> pulumi.Output[str]:
@@ -155,8 +143,7 @@ def _dims() -> pulumi.Output[str]:
                            "team_env": app_team_env.get((app_id, env)), "app_id": app_id})  # fmt: skip
         # Stack output maps don't keep key order: sort so an unchanged org writes an identical document.
         scopes.sort(key=lambda s: (s["platform"], s["scope_type"], s["scope_id"]))
-        keys = sorted(_keys(), key=lambda k: (k["provider"], k["key_id"]))
-        doc: Doc = {"team_envs": team_envs, "apps": apps, "scopes": scopes, "keys": keys}
+        doc: Doc = {"team_envs": team_envs, "apps": apps, "scopes": scopes, "models": _models()}
         return json.dumps(doc, sort_keys=True, indent=1)
 
     return pulumi.Output.all(*outputs, gemini_apps, bedrock_profiles, foundry_apps).apply(build)
@@ -174,4 +161,12 @@ def build(lake: Lake) -> None:
         aws.athena.NamedQuery(
             f"gold-{name}", name=f"helias gold/{name}", workgroup=WORKGROUP, database="gold", query=sql
         )
+    # The key lookup is its own document: the key CLIs publish it too (helias.lookup.publish).
+    aws.s3.BucketObjectv2(
+        "helias-key-lookup",
+        bucket=lake.landing.id,
+        key=lookup.DIMS_KEY_OBJECT,
+        content=lookup.dims_document(),
+        content_type="application/json",
+    )
     pulumi.export("medallion_dims", dims.key)

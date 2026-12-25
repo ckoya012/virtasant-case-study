@@ -11,7 +11,10 @@ cost center and `from` date. The key itself doesn't change.
 
 import csv
 import datetime as dt
+import json
 import re
+import subprocess
+import sys
 from typing import TYPE_CHECKING, Final
 
 from helias.registry import find_registry
@@ -63,6 +66,51 @@ def _is_open_row_for(existing: CsvRow, row: CsvRow) -> bool:
     )
 
 
+DIMS_KEY_OBJECT = "_dims/key-lookup.json"  # in the billing landing bucket; S3 keeps every version
+
+
+def dims_rows(table: list[CsvRow] | None = None) -> list[dict[str, str | None]]:
+    """The key lookup as the billing pipeline's reference rows (silver.dim_key), sorted.
+    Used by both the billing stack (on deploy) and publish() (after a key change)."""
+    rows = [
+        {
+            "provider": r["provider"],
+            "key_id": r["provider_key_id"],
+            "key_name": r["key_name"],
+            "app_id": r["app_id"],
+            "short_name": r["short_name"],  # kept for retired apps that left the registry
+            "team": r["team"],
+            "cost_center": r["cost_center"],
+            "env": r["env"],
+            "valid_from": r["from"] or None,
+            "valid_to": r["to"] or None,
+        }
+        for r in (read() if table is None else table)
+        if r["provider_key_id"]
+    ]
+    return sorted(rows, key=lambda k: (k["provider"], k["key_id"]))
+
+
+def dims_document(table: list[CsvRow] | None = None) -> str:
+    return json.dumps({"keys": dims_rows(table)}, sort_keys=True, indent=1)
+
+
+def publish() -> None:
+    """Upload the key lookup to the billing landing bucket, so new keys are attributed on the
+    next refresh without a billing deploy. Best effort: a failure only warns."""
+    try:
+        from helias import stacks  # noqa: PLC0415 - needs the Pulumi CLI; only for publishing
+
+        bucket = stacks.output("billing", "landing_bucket")
+        subprocess.run(
+            ["aws", "s3", "cp", "-", f"s3://{bucket}/{DIMS_KEY_OBJECT}", "--content-type", "application/json"],
+            input=dims_document(), text=True, check=True, capture_output=True,
+        )  # fmt: skip
+        sys.stderr.write(f"registry/key-lookup.csv: published to s3://{bucket}/{DIMS_KEY_OBJECT}\n")
+    except Exception as err:
+        sys.stderr.write(f"warning: key lookup not published ({err}); `pulumi up` in billing/ publishes it too\n")
+
+
 def upsert(rows: Iterable[LookupRow], *, close_others_for: str | None = None) -> None:
     """Add rows, replacing open rows for the same key. Closed rows (with `to`) are kept as history.
 
@@ -89,3 +137,4 @@ def upsert(rows: Iterable[LookupRow], *, close_others_for: str | None = None) ->
     from helias import local_config  # noqa: PLC0415 - local_config imports this module's package
 
     local_config.push_after_change("registry/key-lookup.csv")
+    publish()

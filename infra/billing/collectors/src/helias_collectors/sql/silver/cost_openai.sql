@@ -21,6 +21,8 @@ SELECT
     upper(currency) AS currency,
     'openai_costs' AS bronze_table,
     _row_key AS bronze_row_key,
-    _source AS bronze_source
+    _source AS bronze_source,
+    _row_key AS source_line_id,
+    CAST(date_trunc('month', CAST(bucket_start AS date)) AS date) AS invoice_month
 FROM __BRONZE__.openai_costs
-WHERE CAST(bucket_start AS date) >= DATE '__SINCE__'
+WHERE CAST(bucket_start AS date) >= DATE '__FROM__' AND CAST(bucket_start AS date) < DATE '__TO__'

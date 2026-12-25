@@ -1,0 +1,40 @@
+# Lint, type-check and test the infrastructure code on every push and pull request.
+# No cloud credentials: deploys stay manual (`pulumi up`), and the tests touch no AWS.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - name: Tools and shared library
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Type-check the library
+        run: uv run ty check lib
+      - name: Test the library
+        run: uv run pytest lib/tests
+      - name: Collector package
+        run: |
+          uv venv billing/collectors/.venv --python 3.14
+          uv pip install --python billing/collectors/.venv -e billing/collectors pytest
+      - name: Type-check the collectors
+        working-directory: infra/billing
+        run: uv run --project .. ty check --python collectors/.venv collectors/src
+      - name: Test the collectors
+        run: billing/collectors/.venv/bin/python -m pytest billing/collectors/tests

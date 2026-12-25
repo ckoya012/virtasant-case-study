@@ -72,6 +72,9 @@ class App:
     bedrock_models: tuple[str, ...]
     key_rotation: int
     owner_since: str
+    # When the app's current definition (owner team, name) took effect, if not the day the
+    # registry change was deployed: dated attribution applies it from here (silver dim_app).
+    effective_from: str | None = None
 
     def uses(self, channel: Channel) -> bool:
         return channel in self.channels
@@ -86,6 +89,9 @@ class Team:
     department: str  # slug of the department or sub-department it sits in
     budgets: dict[str, int]
     apps: tuple[App, ...]
+    # When the team's current definition (cost center, department, budget) took effect, if not
+    # the day the registry change was deployed (silver dim_team_env).
+    effective_from: str | None = None
 
     @property
     def node(self) -> str:

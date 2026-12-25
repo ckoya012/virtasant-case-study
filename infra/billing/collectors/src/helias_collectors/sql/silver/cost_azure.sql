@@ -22,7 +22,9 @@ SELECT
     upper(BillingCurrency) AS currency,
     'azure_costs' AS bronze_table,
     CAST(NULL AS varchar) AS bronze_row_key,
-    _source AS bronze_source
+    _source AS bronze_source,
+    to_hex(md5(to_utf8(concat_ws('|', CAST(ChargePeriodStart AS varchar), CAST(ChargePeriodEnd AS varchar), ResourceId, x_SkuMeterId, SkuPriceId, ChargeCategory, ChargeFrequency, x_SkuOrderId, CAST(PricingQuantity AS varchar), CAST(BilledCost AS varchar), Tags)))) || '|' || CAST(row_number() OVER (PARTITION BY ChargePeriodStart, ResourceId, x_SkuMeterId, SkuPriceId, ChargeCategory, ChargeFrequency, x_SkuOrderId, PricingQuantity, BilledCost, Tags ORDER BY BilledCost) AS varchar) AS source_line_id,
+    CAST(date_trunc('month', CAST(BillingPeriodStart AS date)) AS date) AS invoice_month
 FROM __BRONZE__.azure_costs
 WHERE ServiceCategory = 'AI and Machine Learning'
-  AND CAST(ChargePeriodStart AS date) >= DATE '__SINCE__'
+  AND CAST(ChargePeriodStart AS date) >= DATE '__FROM__' AND CAST(ChargePeriodStart AS date) < DATE '__TO__'

@@ -19,20 +19,26 @@ import hmac
 import io
 import json
 import os
+from email.utils import parsedate_to_datetime
 from functools import cache
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
+from xml.etree import ElementTree
 
 import boto3
 import pyarrow as pa
 import pyarrow.parquet as pq
 import requests
 
-from helias_collectors import lake, secrets
+from helias_collectors import lake, secrets, state
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 TABLE: Final = "azure_costs"
 SECRET: Final = os.environ.get("AZURE_SECRET", "collectors/azure-billing")
 CONTAINER_URL: Final = os.environ.get("AZURE_CONTAINER_URL", "").rstrip("/")  # https://<acct>.blob.core.windows.net/<c>
 TIMEOUT: Final = 120
+LOADED: Final = "azure_manifests"  # state: export folder (export/date range) -> manifest last loaded
 
 type Json = dict[str, Any]
 
@@ -74,7 +80,50 @@ def load(manifest_name: str) -> int:
     if not parts:
         return 0
     data = pa.concat_tables(parts, promote_options="permissive")
-    return lake.replace_period(TABLE, data, period, f"{landing}/manifest.json")
+    rows = lake.replace_period(TABLE, data, period, f"{landing}/manifest.json")
+    loaded = state.load(LOADED)
+    loaded[_folder(manifest_name)] = {"blob": manifest_name, "at": lake.now().isoformat()}
+    state.save(LOADED, loaded)
+    return rows
+
+
+def _folder(manifest_name: str) -> str:
+    """focus/<export>/<YYYYMMDD-YYYYMMDD>/<run>/manifest.json -> focus/<export>/<YYYYMMDD-YYYYMMDD>"""
+    return manifest_name.rsplit("/", 2)[0]
+
+
+def _list_manifests() -> list[tuple[str, str]]:
+    """(blob name, Last-Modified) of every manifest in the container (List Blobs with the SAS)."""
+    out: list[tuple[str, str]] = []
+    marker = ""
+    while True:
+        resp = requests.get(
+            f"{CONTAINER_URL}?restype=container&comp=list&prefix=focus/&marker={marker}&{_secret()['sas']}",
+            timeout=TIMEOUT,
+        )
+        resp.raise_for_status()
+        root = ElementTree.fromstring(resp.content)  # noqa: S314 - Azure's own response
+        for blob in root.iter("Blob"):
+            name = blob.findtext("Name") or ""
+            if name.endswith("manifest.json"):
+                out.append((name, blob.findtext("Properties/Last-Modified") or ""))
+        if not (marker := root.findtext("NextMarker") or ""):
+            return out
+
+
+def sweep() -> int:
+    """Load the newest run of every export folder that isn't loaded yet: catches Event Grid
+    deliveries that failed or never arrived (runs hourly; the webhook stays the fast path)."""
+    newest: dict[str, tuple[str, datetime]] = {}
+    for name, modified in _list_manifests():
+        when = parsedate_to_datetime(modified)
+        folder = _folder(name)
+        if folder not in newest or when > newest[folder][1]:
+            newest[folder] = (name, when)
+    loaded = state.load(LOADED)
+    return sum(
+        load(name) for folder, (name, _) in sorted(newest.items()) if (loaded.get(folder) or {}).get("blob") != name
+    )
 
 
 def _response(status: int, body: Json | None = None) -> Json:

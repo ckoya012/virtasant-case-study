@@ -36,10 +36,12 @@ SELECT
     upper(line_item_currency_code) AS currency,
     'aws_cur' AS bronze_table,
     CAST(NULL AS varchar) AS bronze_row_key,
-    _source AS bronze_source
+    _source AS bronze_source,
+    identity_line_item_id || '|' || identity_time_interval AS source_line_id,
+    CAST(date_parse(billing_period || '-01', '%Y-%m-%d') AS date) AS invoice_month
 FROM __BRONZE__.aws_cur
 WHERE (line_item_product_code LIKE 'AmazonBedrock%' OR product_servicecode LIKE 'AmazonBedrock%'
        OR lower(coalesce(element_at(product, 'product_name'), '')) LIKE '%bedrock%')
   AND line_item_line_item_type <> 'Tax'
-  AND billing_period >= substr('__SINCE__', 1, 7)
-  AND CAST(line_item_usage_start_date AS date) >= DATE '__SINCE__'
+  AND billing_period >= substr('__FROM__', 1, 7) AND billing_period < substr('__TO__', 1, 7)
+  AND CAST(line_item_usage_start_date AS date) >= DATE '__FROM__' AND CAST(line_item_usage_start_date AS date) < DATE '__TO__'

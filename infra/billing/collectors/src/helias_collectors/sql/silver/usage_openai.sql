@@ -18,6 +18,7 @@ SELECT
     CAST(coalesce(num_model_requests, 0) AS double) AS requests,
     'openai_usage' AS bronze_table,
     _row_key AS bronze_row_key,
-    _source AS bronze_source
+    _source AS bronze_source,
+    _row_key AS source_line_id
 FROM __BRONZE__.openai_usage
-WHERE CAST(bucket_start AS date) >= DATE '__SINCE__'
+WHERE CAST(bucket_start AS date) >= DATE '__FROM__' AND CAST(bucket_start AS date) < DATE '__TO__'

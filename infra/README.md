@@ -122,22 +122,47 @@ Upserts write only new rows and rows whose provider data (`raw`) changed, so re-
 
 | Tier | Where | What | Written by |
 |------|-------|------|-----------|
-| Landing | S3 `helias-billing-landing-<account>` | Provider originals, untouched (API JSON gzipped, export Parquet as delivered) | collectors, CUR |
-| Bronze | S3 Tables `bronze.*` | Typed 1:1 with each provider + lineage (`raw`, `_row_key`, `_ingested_at`, `_source`); provider units as sent (Claude cents) | collectors |
-| Silver | `silver.cost_line`, `silver.usage_line`, `silver.fx_daily`, `silver.dim_*` | Conformed lines across providers: attribution, canonical model and vendor, token type, normalized tokens (uncached vs cached input), cost in major units and USD, list cost (before discounts, credits and free tiers: OpenAI `list_amount`, Claude `list_amount`, FOCUS `ListCost`, GCP cost before credits, CUR public on-demand cost), retired-key flag, bronze lineage | `refresh-medallion` |
-| Gold | `gold.spend_daily`, `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily`, `pipeline_health` | Business aggregates for the brief's questions | `refresh-medallion` |
+| Landing | S3 `helias-billing-landing-<account>` | Provider originals, untouched; `_dims/*` (every version kept: the registry's history) | collectors, CUR, `pulumi up`, key CLIs |
+| Bronze | S3 Tables `bronze.*`, partitioned by month or billing period | Typed 1:1 with each provider + lineage; provider units as sent (Claude cents); `registry_snapshots`: every version of the reference data | collectors |
+| Silver | `cost_line`, `usage_line` (partitioned by `usage_month`), `fx_daily`, `dim_*` | Conformed lines: `line_id`, attribution **as of the usage day**, canonical model / vendor / family, token type, normalized tokens, billed and list cost in major units and USD, `invoice_month`, FX lineage, retired-key flag, bronze lineage | `refresh-medallion` |
+| Gold | `spend_daily`, `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily` (by `usage_month`); `dq_results`, `pipeline_health` | Business aggregates with a `grain_key`, as-of and `current_*` attribution | `refresh-medallion` |
 
-`refresh-medallion` (every 5 minutes) loads `landing/_dims/helias-dims.json` (written by `pulumi up` from the registry, `key-lookup.csv` and the stacks' outputs, including Bedrock application inference profile ARNs and Foundry resource names) into `silver.dim_*`, refusing duplicate join keys. It rebuilds a silver source when its bronze snapshot changed, everything when dims, FX, SQL or the date changed, and gold after any silver change. Every write is atomic: Athena `UNLOAD`s Parquet, then PyIceberg replaces the window (first day of last month on; `{"full": true}` for all) in one snapshot. A source whose SQL fails is reported and retried; the others proceed. SQL: `collectors/src/helias_collectors/sql/{silver,gold}/*.sql`; shared rules (attribution, model, vendor, token type) in `medallion.py`. Saved Athena queries `helias gold/*` are starting points.
+**One source catalog.** `collectors/src/helias_collectors/sources.py` lists every bronze table: partitioning, its silver SQL, freshness SLA and collector. The lake, the refresh, the checks and the alarms all read it. Adding a provider means a catalog entry, a collector, and one `sql/silver/<stem>.sql` file.
 
-Attribution (`attribution`), first match wins: `api-key` (OpenAI, Claude), `resource-tag` / `resource-name` / `request-label` / `principal-tag` (on the line), `resource-id` (the app's own resource: Bedrock application inference profile, Foundry resource), `app-project` (AI Studio), `team-scope`, `unattributed`. `cost_usd = cost / units_per_usd` at the usage day's Bank of Canada rate (carried over weekends; USD = 1).
+**Incremental by month.** Every 5 minutes `refresh-medallion` rebuilds exactly what changed:
+- a source's months whose bronze partitions changed since the last processed snapshot (from Iceberg commit metadata, so late corrections to old months are caught);
+- months from the earliest day the dated dimensions now map differently;
+- months whose FX changed, and the current month when the day rolls over;
+- everything, only when SQL, rules or contracts change.
 
-Bronze sync rules: OpenAI and Claude windows are re-read from UTC midnight 7 days back; rows the provider no longer returns inside the window are deleted (an empty read never deletes). GCP rows are keyed on content plus occurrence (identical export rows are separate charges). CUR and Azure replace their billing period per delivery; Azure also exports last month monthly (`helias-focus-lastmonth`) so month-end adjustments land. Bedrock includes Marketplace models (Claude on Bedrock bills under a Marketplace product code).
+An explicit restatement is `{"rebuild": {"months": ["2026-11"], "sources": ["openai_costs"]}}` (or `{"full": true}`). Every write is Athena `UNLOAD` → contract cast → one PyIceberg replace of the affected partitions (in silver, only that source's rows). History is never rewritten silently.
 
-Billed cost (`cost_usd`) is the number of record; `list_cost_usd` and `discount_usd` show what was given away (e.g. OpenAI's complimentary tokens bill $0 at a non-zero list price), and `list_usd_per_mtok` compares channels even when one is free.
+**Dated attribution** (`helias_collectors/history.py`). Each version of `_dims/helias-dims.json` (team envs, apps, scopes, model catalog) and `_dims/key-lookup.json` is a registry snapshot. `dim_team_env`, `dim_app` and `dim_scope` carry `valid_from` / `valid_to`. A change applies from the day it's observed, or from its `effective_from` (a team or app field in `helias.yaml`) to record a reorganisation or correction with its real date. Gold also carries `current_team_env` / `current_department` / `current_cost_center`. Keys are dated by their own `from` / `to`. The key CLIs publish `key-lookup.json` immediately, so no billing deploy is needed for new keys.
 
-Checks that must hold (run after changes): bronze total = silver total = gold total per source, for billed and for list cost; one silver line per bronze line; `gold.reconciliation_daily` all `match` except today's `provisional`; `gold.pipeline_health.lines_missing_fx` = 0.
+**Contracts** (`contracts.py`): exact columns, types and partitioning for silver and gold. A query that drifts fails the run. **Model catalog** (`registry/models.yaml`): canonical name, vendor and family per model, with aliases (`claude-haiku-4-5` = `claude-haiku-4.5`). Unknown models keep a normalized name and are flagged (`model_mapped`).
 
-Cost allocation tags `app-id`, `cost-center`, `env`, `team` (+ `accountTag/`, `iamPrincipal/app-id`) are activated (`billing/components/cur_export.py`); AWS applies them to CUR going forward only, which is why Bedrock is attributed by inference profile ARN.
+Attribution (`attribution`), first match wins: `api-key`; `resource-tag` / `resource-name` / `request-label` / `principal-tag` (carried on the line itself); `resource-id` (the app's own resource: Bedrock application inference profile, Foundry resource); `app-project`; `team-scope`; `unattributed`. `cost_usd = cost / units_per_usd` at the usage day's Bank of Canada rate (carried over weekends; USD = 1). Billed cost is the number of record. `list_cost_usd` / `discount_usd` show what was given away (OpenAI's complimentary tokens bill $0 at a non-zero list price).
+
+**Data quality** (`quality.py`, after every refresh that wrote gold) appends to `gold.dq_results`:
+
+| Check | Severity |
+|---|---|
+| `enrichment_conservation` (staging = silver per source and month: lines, billed, list) | fail |
+| `silver_gold_conservation` | fail |
+| `line_id_unique` | fail |
+| `fx_coverage` | fail |
+| `unmapped_models` | warn |
+| `attribution_coverage` (more than 10% with no app) | warn |
+| `reconciliation` (usage API vs billing API on settled days) | warn |
+
+**Operations.**
+- **Alarms** (`components/alerts.py`, emailed to registry `alerts.ops` via SNS; confirm the subscription once): Lambda errors, the dead-letter queue `helias-billing-dlq`, `DQFailures`, per-source data age against its SLA, per-collector heartbeat, and Azure SAS expiry. The freshness metrics come from `monitor.py` on every refresh (no Athena), and missing data counts as breaching.
+- **Sweeps:** CUR and Azure loads are event-driven, with an hourly sweep (`{"sweep": true}`) that loads any manifest not loaded yet. Failed async loads go to the dead-letter queue after 2 retries.
+- **Lifecycle:** landing keeps every version of originals and `_dims/`; `_state/` and `_locks/` keep 7 days of old versions.
+
+Bronze sync rules: OpenAI and Claude windows are re-read from UTC midnight 7 days back. Rows the provider no longer returns inside the window are deleted (an empty read never deletes). GCP rows are keyed on content plus occurrence. CUR and Azure replace their billing period per delivery; Azure also exports last month monthly (`helias-focus-lastmonth`). Bedrock includes Marketplace models.
+
+Cost allocation tags `app-id`, `cost-center`, `env`, `team` (+ `accountTag/`, `iamPrincipal/app-id`) are activated (`billing/components/cur_export.py`). AWS applies them to CUR going forward only, which is why Bedrock is attributed by inference profile ARN.
 
 Deploy with `BUILDX_NO_DEFAULT_ATTESTATIONS=1` set: Lambda only accepts single-platform Docker v2 images, without attestations.
 
@@ -204,9 +229,10 @@ infra/
 ├─ gemini/                  components/: case_study_key, api_keys
 ├─ openai/                  components/: case_study_project, projects, access, spending
 ├─ anthropic/               components/: case_study_workspace, workspaces, service_accounts
-└─ billing/                 components/: lake, analytics, medallion, cur_export, collectors, azure_focus
-   └─ collectors/           the collector image (helias_collectors: openai, anthropic, gcp_billing,
-                            aws_cur, azure_focus, fx, medallion + sql/, lake, lock, state)
+└─ billing/                 components/: lake, analytics, medallion, cur_export, collectors, azure_focus, alerts
+   └─ collectors/           the collector image (helias_collectors: sources, openai, anthropic, gcp_billing,
+                            aws_cur, azure_focus, fx, medallion + sql/, history, changes, contracts,
+                            quality, monitor, lake, lock, state); tests/
 ```
 
 Each `__main__.py` only loads the registry and calls its components in order. A component is a module with a `build()` function that creates resources and exports its outputs.
@@ -215,6 +241,7 @@ Each `__main__.py` only loads the registry and calls its components in order. A 
 cd infra
 uv sync                                   # tools + helias-infra
 uv run ruff check . && uv run ruff format --check .
+uv run pytest lib/tests                   # library tests (CI also runs billing/collectors/tests)
 uv run ty check lib                       # the library
 (cd aws && uv run --project .. ty check --python .venv .)   # a Pulumi project, against its own venv
 uv run helias-tree                        # print the registry tree

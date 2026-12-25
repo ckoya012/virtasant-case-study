@@ -5,7 +5,7 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
-from helias_collectors import anthropic, aws_cur, azure_focus, fx, gcp_billing, lock, medallion, openai
+from helias_collectors import anthropic, aws_cur, azure_focus, fx, gcp_billing, lake, lock, medallion, monitor, openai
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)
@@ -39,6 +39,7 @@ def _run(name: str, steps: Mapping[str, Callable[[], int]], *, wait: float = 0) 
     log.info(json.dumps({"collector": name, "rows_written": results, "errors": errors}))
     if errors:
         raise RuntimeError(f"{name}: {len(errors)} step(s) failed: {errors}")
+    lake.heartbeat(name)
     return results
 
 
@@ -59,16 +60,27 @@ def fx_handler(event: Event, context: object) -> dict[str, int]:
 
 
 def medallion_handler(event: Event, context: object) -> dict[str, int]:
-    """Every 5 minutes: bronze -> silver -> gold. {"full": true} rebuilds every date, not the window."""
-    return _run("medallion", {"tables": lambda: medallion.refresh(full=bool(event.get("full")))})
+    """Every 5 minutes: bronze -> silver -> gold (incremental), then freshness metrics.
+    {"rebuild": {"months": ["2026-11"], "sources": ["openai_costs"]}} restates chosen months;
+    {"full": true} restates everything."""
+    return _run("medallion", {
+        "tables": lambda: medallion.refresh(full=bool(event.get("full")), rebuild=event.get("rebuild")),
+        "monitor": monitor.run,  # runs even when the refresh fails: staleness must still alarm
+    })  # fmt: skip
 
 
 def azure_handler(event: Event, context: object) -> Mapping[str, Any]:
-    """Event Grid webhook (function URL), or the async load it queues: {"manifests": [...]}."""
+    """Event Grid webhook (function URL), the async load it queues ({"manifests": [...]}),
+    or the hourly sweep ({"sweep": true}) that loads anything an event missed."""
+    if event.get("sweep"):
+        return _run("azure", {"sweep": azure_focus.sweep}, wait=LOAD_WAIT)
     if "manifests" in event:
         return _run("azure", {"focus": lambda: azure_focus.load_all(list(event["manifests"]))}, wait=LOAD_WAIT)
     return azure_focus.webhook(dict(event))
 
 
 def aws_cur_handler(event: Event, context: object) -> dict[str, int]:
+    """S3 events for CUR manifests, or the hourly sweep ({"sweep": true})."""
+    if event.get("sweep"):
+        return _run("aws_cur", {"sweep": aws_cur.sweep}, wait=LOAD_WAIT)
     return _run("aws_cur", {"load": lambda: aws_cur.handle_s3_event(dict(event))}, wait=LOAD_WAIT)

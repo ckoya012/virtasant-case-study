@@ -22,7 +22,9 @@ SELECT
     upper(currency) AS currency,
     'gcp_billing' AS bronze_table,
     _row_key AS bronze_row_key,
-    _source AS bronze_source
+    _source AS bronze_source,
+    _row_key AS source_line_id,
+    CAST(date_parse(invoice_month || '01', '%Y%m%d') AS date) AS invoice_month
 FROM __BRONZE__.gcp_billing
 WHERE (service_description IN ('Vertex AI', 'Gemini API', 'Generative Language API') OR service_description LIKE '%Gemini%')
-  AND CAST(usage_start_time AS date) >= DATE '__SINCE__'
+  AND CAST(usage_start_time AS date) >= DATE '__FROM__' AND CAST(usage_start_time AS date) < DATE '__TO__'

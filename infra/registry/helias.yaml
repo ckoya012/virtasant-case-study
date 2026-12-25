@@ -144,6 +144,8 @@ dummy_traffic:
 alerts:
   # .example is a reserved domain, so sample alerts go nowhere until you replace it.
   finance: finops@helias.example
+  # Pipeline alarms (billing/components/alerts.py): a real address goes in helias.local.yaml.
+  ops: ops@helias.example
 
 # Helias is a global fashion retailer, organised like Inditex (Zara) or H&M:
 # department -> sub-department -> team. A team is a cost center and owns apps.

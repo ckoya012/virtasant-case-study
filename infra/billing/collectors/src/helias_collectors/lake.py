@@ -23,6 +23,7 @@ import pyarrow as pa
 from pyiceberg.catalog import load_catalog
 from pyiceberg.exceptions import NoSuchTableError
 from pyiceberg.expressions import And, BooleanExpression, EqualTo, GreaterThanOrEqual, In, Not
+from pyiceberg.transforms import MonthTransform
 
 if TYPE_CHECKING:
     from pyiceberg.catalog import Catalog
@@ -58,14 +59,39 @@ def catalog() -> Catalog:
     )
 
 
+def partition_field(name: str) -> tuple[str, str] | None:
+    """(partition field name, transform) of a bronze table in the source catalog."""
+    from helias_collectors.sources import BY_TABLE  # noqa: PLC0415 - sources is a leaf module
+
+    if (source := BY_TABLE.get(name)) is None:
+        return None
+    transform, column = source.partition
+    return (f"{column}_month" if transform == "month" else column), transform
+
+
+def ensure_partitioned(name: str, tbl: Table) -> Table:
+    """Give a bronze table its catalog partitioning if it has none (new tables, or a migration)."""
+    from helias_collectors.sources import BY_TABLE  # noqa: PLC0415
+
+    if (source := BY_TABLE.get(name)) is None or tbl.spec().fields:
+        return tbl
+    transform, column = source.partition
+    with tbl.update_spec() as spec:
+        if transform == "month":
+            spec.add_field(column, MonthTransform(), f"{column}_month")
+        else:
+            spec.add_identity(column)
+    return tbl
+
+
 def table(name: str, schema: pa.Schema) -> Table:
-    """Load raw.<name>, creating it (and the namespace) on first use."""
+    """Load bronze.<name>, creating it (partitioned per the source catalog) on first use."""
     cat = catalog()
     cat.create_namespace_if_not_exists(NAMESPACE)
     try:
         return cat.load_table((NAMESPACE, name))
     except NoSuchTableError:
-        return cat.create_table((NAMESPACE, name), schema=schema, properties=TABLE_PROPERTIES)
+        return ensure_partitioned(name, cat.create_table((NAMESPACE, name), schema=schema, properties=TABLE_PROPERTIES))
 
 
 def with_lineage(*fields: pa.Field) -> pa.Schema:
@@ -152,10 +178,20 @@ def replace_period(name: str, data: pa.Table, period: str, source: str) -> int:
         with tbl.update_schema() as update:
             update.union_by_name(data.schema)  # providers add columns over time
     except NoSuchTableError:
-        tbl = cat.create_table((NAMESPACE, name), schema=data.schema, properties=TABLE_PROPERTIES)
+        tbl = ensure_partitioned(
+            name, cat.create_table((NAMESPACE, name), schema=data.schema, properties=TABLE_PROPERTIES)
+        )
     # ty misreads EqualTo's pydantic-generated __init__; this is the documented call.
     tbl.overwrite(data, overwrite_filter=EqualTo(term="billing_period", literal=period))  # ty: ignore[missing-argument]
     return n
+
+
+def heartbeat(name: str) -> None:
+    """Record that a collector run finished (the freshness monitor reads these)."""
+    boto3.client("s3").put_object(
+        Bucket=LANDING_BUCKET, Key=f"_state/heartbeat/{name}.json",
+        Body=json.dumps({"at": now().isoformat()}).encode(), ContentType="application/json",
+    )  # fmt: skip
 
 
 def land(provider: str, dataset: str, payload: object, at: datetime) -> str:

@@ -4,6 +4,7 @@
 #
 #   uv run ruff check .        lint
 #   uv run ruff format .       format
+#   uv run pytest lib/tests    library tests (collectors: see .github/workflows/ci.yml)
 #   uv run helias-tree         print the registry tree
 #   uv run helias-openai-keys  create OpenAI keys and store them in Secrets Manager
 
@@ -14,7 +15,7 @@ requires-python = ">=3.14,<3.15"
 dependencies = ["helias-infra"]
 
 [dependency-groups]
-dev = ["ruff>=0.17", "ty>=0.0.1a1"]
+dev = ["ruff>=0.17", "ty>=0.0.1a1", "pytest>=8"]
 
 [tool.uv]
 package = false
@@ -58,6 +59,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "PLR2004", "SLF001", "INP001"]  # pytest: asserts, literals, private helpers
 "lib/src/helias/cli/*" = ["T20"]  # command-line tools report progress with print()
 
 [tool.ruff.lint.isort]
@@ -65,3 +67,6 @@ known-first-party = ["helias", "components"]
 
 [tool.ruff.format]
 docstring-code-format = true
+
+[tool.pytest.ini_options]
+addopts = "-q"

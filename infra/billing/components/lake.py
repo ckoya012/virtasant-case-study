@@ -40,6 +40,19 @@ def build() -> Lake:
         restrict_public_buckets=True,
     )
     aws.s3.BucketVersioning("landing-versioning", bucket=landing.id, versioning_configuration={"status": "Enabled"})
+    # Run state and locks are rewritten every few minutes: keep 7 days of their old versions.
+    # Everything else (provider originals, and _dims/* whose versions are the registry's
+    # history) keeps every version.
+    aws.s3.BucketLifecycleConfiguration(
+        "landing-lifecycle",
+        bucket=landing.id,
+        rules=[
+            {"id": f"expire-old-{p}", "status": "Enabled", "filter": {"prefix": f"_{p}/"},
+             "noncurrent_version_expiration": {"noncurrent_days": 7}}
+            for p in ("state", "locks")
+        ] + [{"id": "abort-incomplete-uploads", "status": "Enabled", "filter": {},
+              "abort_incomplete_multipart_upload": {"days_after_initiation": 7}}],
+    )  # fmt: skip
     aws.s3.BucketServerSideEncryptionConfiguration(
         "landing-sse",
         bucket=landing.id,

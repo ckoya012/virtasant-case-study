@@ -1,32 +1,28 @@
-"""Medallion refresh: bronze -> silver -> gold, every 5 minutes, only when something changed.
+"""Medallion refresh: bronze -> silver -> gold, incremental by month, every 5 minutes.
 
-    landing   S3: provider originals, untouched                     (collectors)
-    bronze    Iceberg: typed 1:1 with each provider + lineage       (collectors)
-    silver    Iceberg: conformed lines across providers             (this module)
-                dim_team_env, dim_app, dim_scope, dim_key   reference data (Pulumi -> _dims JSON)
-                fx_daily     one rate per currency per day (carried over weekends), USD = 1
-                cost_line    one row per billed line: attribution, canonical model and vendor,
-                             token type, tokens, cost in major units and USD, retired-key flag
-                usage_line   one row per usage-API line: tokens split uncached / cached /
-                             cache write / output, requests, same attribution
-    gold      Iceberg: business aggregates                          (this module)
-                spend_daily, usage_daily, model_unit_cost_daily, budget_monthly,
-                reconciliation_daily, pipeline_health
+    landing   S3: provider originals, untouched                            (collectors)
+    bronze    Iceberg, partitioned by month: typed 1:1 with each provider  (collectors)
+              + registry_snapshots: every version of the reference data    (history.py)
+    silver    dim_* (dated, see history.py), fx_daily, and the conformed lines:
+                cost_line   one row per billed line, attributed as of its usage day
+                usage_line  one row per usage-API line, same attribution
+    gold      spend_daily, usage_daily, model_unit_cost_daily, budget_monthly,
+              reconciliation_daily (+ dq_results, pipeline_health)
+    Contracts (columns, types, partitioning): contracts.py. Sources: sources.py.
 
-Every write is atomic: Athena UNLOADs the query result as Parquet, then PyIceberg replaces the
-matching rows (window, and source for silver) in one snapshot, so readers never see a gap.
-
-A silver source is rebuilt when its bronze snapshot changed; everything is rebuilt when the
-dims, FX, SQL or the date changed (FX and budget forecasts depend on today). Gold follows any
-silver change. A source whose SQL fails is reported and retried next run; the others proceed.
-The window is the first day of last month onward ({"full": true}: everything since 2026-01-01).
-
-Attribution, first match wins (`attribution`): api-key; resource-tag / resource-name /
-request-label / principal-tag (carried on the line itself); resource-id (the app's own resource:
-Bedrock application inference profile, Foundry resource); app-project; team-scope; unattributed.
+What gets rebuilt, per run, is exactly what changed:
+    - a source's months whose bronze partitions changed since the last processed snapshot
+      (from Iceberg commit metadata: late corrections to old months are caught; changes.py)
+    - every source's months from the earliest day the dated dimensions now map differently
+    - months whose FX rates changed, and the current month when the day rolls over
+      (carried-forward rates and budget forecasts depend on today)
+    - everything, when the SQL, rules or contracts changed (one consistent logic for all months)
+    - {"rebuild": {"months": ["2026-11"], "sources": ["openai_costs"]}} or {"full": true}: explicit
+Every write is atomic: Athena UNLOADs Parquet; PyIceberg replaces the affected partitions
+(and, in silver, only that source's rows) in one snapshot. History is never rewritten
+silently: only new data or a new dated fact changes a month.
 """
 
-import json
 import logging
 import os
 import time
@@ -40,9 +36,10 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from pyarrow import fs
 from pyiceberg.exceptions import NoSuchTableError
-from pyiceberg.expressions import AlwaysTrue, And, BooleanExpression, EqualTo, GreaterThanOrEqual
+from pyiceberg.expressions import AlwaysTrue, And, BooleanExpression, EqualTo, In
 
-from helias_collectors import lake, state
+from helias_collectors import changes, contracts, history, lake, quality, state
+from helias_collectors.sources import SILVER_SOURCES, Source
 
 if TYPE_CHECKING:
     from pyiceberg.table import Table
@@ -51,77 +48,28 @@ log = logging.getLogger(__name__)
 
 WORKGROUP: Final = os.environ.get("ATHENA_WORKGROUP", "helias-billing")
 RESULTS_BUCKET: Final = os.environ.get("ATHENA_RESULTS_BUCKET", "")
-DIMS_KEY: Final = os.environ.get("DIMS_KEY", "_dims/helias-dims.json")
+HISTORY_START: Final = date.fromisoformat(os.environ.get("HISTORY_START", "2026-01-01"))
 BRONZE: Final = lake.NAMESPACE
 SILVER: Final = "silver"
 GOLD: Final = "gold"
 CATALOG: Final = '"s3tablescatalog/helias-billing"'
-FULL_SINCE: Final = date(2026, 1, 1)
+STATE: Final = "medallion"
 
-# bronze table -> (silver SQL file, silver table)
-SOURCES: Final = {
-    "openai_costs": ("cost_openai", "cost_line"),
-    "anthropic_cost": ("cost_anthropic", "cost_line"),
-    "gcp_billing": ("cost_gcp", "cost_line"),
-    "aws_cur": ("cost_bedrock", "cost_line"),
-    "azure_costs": ("cost_azure", "cost_line"),
-    "openai_usage": ("usage_openai", "usage_line"),
-    "anthropic_usage": ("usage_anthropic", "usage_line"),
-}
 COST_CARRY: Final = (
-    "charge_type",
-    "token_type_raw",
-    "usage_quantity",
-    "usage_unit",
-    "tokens",
-    "cost",
-    "list_cost",
-    "currency",
-)
+    "charge_type", "token_type_raw", "usage_quantity", "usage_unit", "tokens", "cost", "list_cost", "currency",
+    "invoice_month",
+)  # fmt: skip
 USAGE_CARRY: Final = ("input_tokens", "cached_input_tokens", "cache_write_tokens", "output_tokens", "requests")
-# gold table -> its date column (the replaced window)
-GOLD_TABLES: Final = {
-    "spend_daily": "usage_date",
-    "usage_daily": "usage_date",
-    "model_unit_cost_daily": "usage_date",
-    "budget_monthly": "usage_month",
-    "reconciliation_daily": "usage_date",
-}
-# bronze table -> its usage date column (pipeline_health)
-BRONZE_DATES: Final = {
-    "openai_costs": "bucket_start", "openai_usage": "bucket_start", "anthropic_cost": "bucket_start",
-    "anthropic_usage": "bucket_start", "gcp_billing": "usage_start_time", "aws_cur": "line_item_usage_start_date",
-    "azure_costs": "ChargePeriodStart", "fx_rates": "rate_date",
-}  # fmt: skip
-
-S = pa.string()
-DIMS: Final = {
-    "dim_team_env": pa.schema(
-        [pa.field(n, S) for n in ("team_env", "team", "team_name", "env", "cost_center", "department",
-                                 "department_name", "sub_department", "sub_department_name")]
-        + [pa.field("monthly_budget_usd", pa.int64())]
-    ),
-    "dim_app": pa.schema([pa.field(n, S) for n in ("app_id", "short_name", "app_name", "team", "cost_center")]),
-    "dim_scope": pa.schema([pa.field(n, S) for n in ("platform", "scope_type", "scope_id", "team_env", "app_id")]),
-    "dim_key": pa.schema([pa.field(n, S) for n in ("provider", "key_id", "key_name", "app_id", "short_name", "team",
-                                                  "cost_center", "env", "valid_from", "valid_to")]),
-}  # fmt: skip
-# Join keys: a duplicate would fan out every cost line joined to it (double counting).
-DIM_KEYS: Final = {
-    "dim_team_env": ("team_env",),
-    "dim_app": ("app_id",),
-    "dim_scope": ("platform", "scope_id"),
-    "dim_key": ("provider", "key_id"),
-}
-DOC_SECTION: Final = {"dim_team_env": "team_envs", "dim_app": "apps", "dim_scope": "scopes", "dim_key": "keys"}
 
 type Json = dict[str, Any]
 
 # --- shared conforming rules (SQL fragments; § is the input expression) ----------------
 
-# Canonical model: drop routing prefixes (us., anthropic.), split CamelCase (NovaMicro), spaces
-# and underscores to dashes, drop version dates (-2025-04-14, -20241022, -v1:0), lowercase.
-MODEL_SQL: Final = (
+# Model key: drop routing prefixes (us., anthropic.), split CamelCase (NovaMicro), spaces and
+# underscores to dashes, drop version dates (-2025-04-14, -20241022, -v1:0), lowercase. The
+# model catalog (silver.dim_model, from registry/models.yaml) maps keys to canonical models;
+# this normalisation is the fallback for models the catalog doesn't know yet (model_mapped).
+MODEL_KEY_SQL: Final = (
     "lower(regexp_replace(regexp_replace(regexp_replace(regexp_replace(trim(§),"
     " '(?i)^((us|eu|apac|global)\\.)?(anthropic|amazon|meta|mistral|cohere|ai21|openai|google)\\.', ''),"
     " '([a-z0-9])([A-Z])', '$1-$2'), '[ _]+', '-'),"
@@ -147,23 +95,39 @@ TOKEN_TYPE_SQL: Final = """CASE
 END"""  # noqa: S105 - SQL, not a secret
 
 
+def _valid(alias: str, day: str) -> str:
+    """A dated dimension row in force on `day`."""
+    return f"{day} >= {alias}.valid_from AND ({alias}.valid_to IS NULL OR {day} < {alias}.valid_to)"
+
+
 def _sql(path: str) -> str:
     return resources.files("helias_collectors").joinpath(f"sql/{path}.sql").read_text()
 
 
-def _fill(sql: str, since: date) -> str:
+def _months_sql(months: list[date]) -> str:
+    return ", ".join(f"DATE '{m.isoformat()}'" for m in months)
+
+
+def _next_month(m: date) -> date:
+    return m.replace(year=m.year + 1, month=1) if m.month == 12 else m.replace(month=m.month + 1)
+
+
+def _fill(sql: str, months: list[date]) -> str:
     return (
         sql.replace("__BRONZE__", f"{CATALOG}.{BRONZE}")
         .replace("__SILVER__", f"{CATALOG}.{SILVER}")
         .replace("__GOLD__", f"{CATALOG}.{GOLD}")
-        .replace("__SINCE__", since.isoformat())
+        .replace("__FROM__", min(months).isoformat() if months else HISTORY_START.isoformat())
+        .replace("__TO__", _next_month(max(months)).isoformat() if months else HISTORY_START.isoformat())
+        .replace("__MONTHS__", _months_sql(months) or "DATE '1970-01-01'")
     )
 
 
 def _enrich(stg: str, carry: tuple[str, ...]) -> str:
-    """Attribute a staging query to key / app / team env / department and conform the model."""
+    """Attribute a staging query as of each line's usage day and conform its model."""
     s = f"{CATALOG}.{SILVER}"
     carried = ",\n    ".join(f"r.{c}" for c in carry)
+    model_key = MODEL_KEY_SQL.replace("§", "a.model_raw")
     return f"""
 WITH stg AS (
 {stg}
@@ -189,11 +153,13 @@ attributed AS (
         coalesce(rte.team, ste.team) AS scope_team
     FROM stg AS s
     LEFT JOIN {s}.dim_key AS k ON k.provider = s.provider AND k.key_id = s.key_id
-    LEFT JOIN {s}.dim_scope AS sc ON sc.platform = s.platform AND sc.scope_id = s.scope_id
-    LEFT JOIN {s}.dim_team_env AS ste ON ste.team_env = sc.team_env
+    LEFT JOIN {s}.dim_scope AS sc
+        ON sc.platform = s.platform AND sc.scope_id = s.scope_id AND {_valid("sc", "s.usage_date")}
+    LEFT JOIN {s}.dim_team_env AS ste ON ste.team_env = sc.team_env AND {_valid("ste", "s.usage_date")}
     -- The app's own resource (Bedrock application inference profile, Foundry resource).
-    LEFT JOIN {s}.dim_scope AS rs ON rs.platform = s.platform AND rs.scope_id = s.resource_id
-    LEFT JOIN {s}.dim_team_env AS rte ON rte.team_env = rs.team_env
+    LEFT JOIN {s}.dim_scope AS rs
+        ON rs.platform = s.platform AND rs.scope_id = s.resource_id AND {_valid("rs", "s.usage_date")}
+    LEFT JOIN {s}.dim_team_env AS rte ON rte.team_env = rs.team_env AND {_valid("rte", "s.usage_date")}
 ),
 resolved AS (
     SELECT
@@ -201,12 +167,14 @@ resolved AS (
         coalesce(ap.short_name, a.key_short_name) AS app_short_name,
         coalesce(a.key_team, ap.team, a.scope_team) AS team_,
         coalesce(a.key_cost_center, ap.cost_center) AS app_cost_center,
-        {MODEL_SQL.replace("§", "a.model_raw")} AS model
+        {model_key} AS model_key
     FROM attributed AS a
-    LEFT JOIN {s}.dim_app AS ap ON ap.app_id = a.app_id_
+    LEFT JOIN {s}.dim_app AS ap ON ap.app_id = a.app_id_ AND {_valid("ap", "a.usage_date")}
 )
 SELECT
+    to_hex(md5(to_utf8(r.bronze_table || '|' || coalesce(r.source_line_id, '')))) AS line_id,
     r.usage_date,
+    CAST(date_trunc('month', r.usage_date) AS date) AS usage_month,
     r.provider,
     r.platform,
     r.scope_id,
@@ -225,43 +193,57 @@ SELECT
     coalesce(r.key_valid_to IS NOT NULL AND r.key_valid_to <> '' AND r.usage_date > CAST(r.key_valid_to AS date), false)
         AS key_retired,
     r.model_raw,
-    r.model,
-    {VENDOR_SQL.replace("§", "r.model")} AS model_vendor,
+    coalesce(m.model, r.model_key) AS model,
+    coalesce(m.vendor, {VENDOR_SQL.replace("§", "r.model_key")}) AS model_vendor,
+    m.family AS model_family,
+    m.model IS NOT NULL AS model_mapped,
     r.attribution,
     r.bronze_table,
     r.bronze_row_key,
     r.bronze_source,
     {carried}
 FROM resolved AS r
-LEFT JOIN {s}.dim_team_env AS te ON te.team_env = r.team_ || '--' || r.env_
+LEFT JOIN {s}.dim_team_env AS te ON te.team_env = r.team_ || '--' || r.env_ AND {_valid("te", "r.usage_date")}
+LEFT JOIN {s}.dim_model AS m ON m.alias = r.model_key
 """  # noqa: S608 - module constants and SQL files shipped in this package only
 
 
-def silver_sql(stem: str, since: date) -> str:
-    stg = _fill(_sql(f"silver/{stem}"), since)
+def silver_sql(stem: str, months: list[date]) -> str:
+    """The silver rows of one source for the given months."""
+    stg = _fill(_sql(f"silver/{stem}"), months)
+    where = f"WHERE usage_month IN ({_months_sql(months) or "DATE '1970-01-01'"})"
     if stem.startswith("usage_"):
-        return _enrich(stg, USAGE_CARRY)
+        return f"SELECT * FROM ({_enrich(stg, USAGE_CARRY)}) {where}"  # noqa: S608 - constants only
     fx = f"{CATALOG}.{SILVER}.fx_daily"
     return f"""
 SELECT
-    e.*,
-    {TOKEN_TYPE_SQL.replace("§", "e.token_type_raw")} AS token_type,
+    e.line_id, e.usage_date, e.usage_month, e.invoice_month,
+    e.provider, e.platform, e.scope_id, e.key_id, e.resource_id,
+    e.team_env, e.team, e.department, e.sub_department, e.cost_center, e.env,
+    e.app_id, e.app_short_name, e.key_name, e.key_retired,
+    e.model_raw, e.model, e.model_vendor, e.model_family, e.model_mapped, e.attribution,
+    e.charge_type, e.token_type_raw, {TOKEN_TYPE_SQL.replace("§", "e.token_type_raw")} AS token_type,
+    e.usage_quantity, e.usage_unit, e.tokens, e.cost, e.list_cost, e.currency,
     fx.units_per_usd,
+    fx.published_date AS fx_rate_date,
     e.cost / fx.units_per_usd AS cost_usd,
     -- List price (before discounts, credits, free tiers): billed cost is the number of record.
-    e.list_cost / fx.units_per_usd AS list_cost_usd
+    e.list_cost / fx.units_per_usd AS list_cost_usd,
+    e.bronze_table, e.bronze_row_key, e.bronze_source
 FROM ({_enrich(stg, COST_CARRY)}) AS e
 LEFT JOIN {fx} AS fx ON fx.currency = e.currency AND fx.rate_date = e.usage_date
+{where}
 """  # noqa: S608 - constants only
 
 
-def _sql_digest() -> str:
-    """Changes when any SQL or conforming rule changes, so outputs are rebuilt."""
+def code_digest() -> str:
+    """Changes when any SQL, rule or contract changes: everything is rebuilt then."""
+    probe = [date(2000, 1, 1)]
     return state.digest(
-        [silver_sql(stem, FULL_SINCE) for stem, _ in SOURCES.values()]
+        [silver_sql(s.silver[0], probe) for s in SILVER_SOURCES if s.silver]
         + [_sql("silver/fx_daily")]
-        + [_sql(f"gold/{g}") for g in GOLD_TABLES]
-        + [_health_sql(dict.fromkeys(BRONZE_DATES, 0))]
+        + [_sql(f"gold/{g}") for g in contracts.GOLD]
+        + [str(contracts.SILVER), str(contracts.GOLD)]
     )
 
 
@@ -272,11 +254,13 @@ def athena(sql: str) -> list[list[str | None]]:
     """Run one statement in the workgroup; rows (header first). Raises with Athena's reason."""
     client = boto3.client("athena")
     qid = client.start_query_execution(QueryString=sql, WorkGroup=WORKGROUP)["QueryExecutionId"]
+    wait = 0.3
     while True:
         status = client.get_query_execution(QueryExecutionId=qid)["QueryExecution"]["Status"]
         if status["State"] in {"SUCCEEDED", "FAILED", "CANCELLED"}:
             break
-        time.sleep(1)
+        time.sleep(wait)
+        wait = min(wait * 1.5, 2)
     if status["State"] != "SUCCEEDED":
         raise RuntimeError(f"Athena {status['State']}: {status.get('StateChangeReason')}")
     rows: list[list[str | None]] = []
@@ -311,173 +295,157 @@ def _load(namespace: str, name: str) -> Table | None:
         return None
 
 
-def materialize(namespace: str, name: str, sql: str, where: BooleanExpression) -> int:
-    """Replace the rows of namespace.name matching `where` with the query's result, in one snapshot."""
-    data = unload(sql)
+def _contract(namespace: str, name: str) -> pa.Schema:
+    return (contracts.SILVER if namespace == SILVER else contracts.GOLD)[name]
+
+
+def table_for(namespace: str, name: str) -> Table:
+    """The table, created from its contract (and partitioned by usage_month) on first use."""
+    schema = _contract(namespace, name)
     table = _load(namespace, name)
-    if data is None:
-        if table is None:
-            return 0
-        data = table.schema().as_arrow().empty_table()
+    if table is None:
+        cat = lake.catalog()
+        cat.create_namespace_if_not_exists(namespace)
+        table = cat.create_table((namespace, name), schema=schema, properties=lake.TABLE_PROPERTIES)
+        if name in contracts.MONTHLY:
+            with table.update_spec() as spec:
+                spec.add_identity("usage_month")
     else:
-        data = lake.iceberg_compatible(data)
-        data = data.append_column("_processed_at", pa.array([lake.now()] * data.num_rows, pa.timestamp("us", tz="UTC")))
-        if table is None:
-            table = lake.catalog().create_table((namespace, name), schema=data.schema, properties=lake.TABLE_PROPERTIES)
-        else:
-            with table.update_schema() as update:
-                update.union_by_name(data.schema)
-    table.overwrite(data, overwrite_filter=where)
-    return data.num_rows
-
-
-def _since(column: str, since: date) -> BooleanExpression:
-    return GreaterThanOrEqual(term=column, literal=since.isoformat())  # ty: ignore[missing-argument]
-
-
-# --- reference data -----------------------------------------------------------------
-
-
-def load_dims() -> bool:
-    """Replace silver.dim_* with the dimension document when it changed. True if it did."""
-    body = boto3.client("s3").get_object(Bucket=lake.LANDING_BUCKET, Key=DIMS_KEY)["Body"].read()
-    digest = state.digest(body.decode())
-    if state.load("medallion_dims").get("digest") == digest and all(_load(SILVER, d) for d in DIMS):
-        return False
-    doc: Json = json.loads(body)
-    for name, schema in DIMS.items():
-        rows = [{f.name: r.get(f.name) for f in schema} for r in doc.get(DOC_SECTION[name], [])]
-        keys = [tuple(r[k] for k in DIM_KEYS[name]) for r in rows]
-        if dupes := sorted({k for k in keys if keys.count(k) > 1}, key=str):
-            raise ValueError(f"silver.{name}: duplicate join keys {dupes} would double count; fix the registry")
-        table = _load(SILVER, name) or lake.catalog().create_table(
-            (SILVER, name), schema=schema, properties=lake.TABLE_PROPERTIES
-        )
         with table.update_schema() as update:
-            update.union_by_name(schema)  # a dimension gained a column
-        table.overwrite(pa.Table.from_pylist(rows, schema=schema))
-    state.save("medallion_dims", {"digest": digest, "at": lake.now().isoformat()})
-    return True
+            update.union_by_name(schema)  # the contract gained a column
+    return table
 
 
-# --- pipeline health ----------------------------------------------------------------
+def materialize(namespace: str, name: str, sql: str, where: BooleanExpression) -> int:
+    """Replace the rows of namespace.name matching `where` with the query's result, in one
+    snapshot, after casting it to the table's contract."""
+    schema = _contract(namespace, name)
+    data = unload(sql)
+    body = schema.remove(schema.get_field_index("_processed_at"))
+    conformed = contracts.conform(data, schema, name) if data is not None else body.empty_table()
+    stamped = conformed.append_column("_processed_at", pa.array([lake.now()] * conformed.num_rows, contracts.TS))
+    table_for(namespace, name).overwrite(stamped, overwrite_filter=where)
+    return stamped.num_rows
 
 
-def _health_sql(present: dict[str, int | None]) -> str:
-    """Per bronze table: rows, last ingest, last usage date; per silver source: lines, USD, gaps."""
-    b, s = f"{CATALOG}.{BRONZE}", f"{CATALOG}.{SILVER}"
-    ingested = {"aws_cur": "_ingested_at", "azure_costs": "_ingested_at"}
-    bronze = "\n    UNION ALL\n".join(
-        f"    SELECT '{t}' AS bronze_table, count(*) AS bronze_rows, "  # noqa: S608 - constants only
-        f"to_iso8601(max({ingested.get(t, '_ingested_at')})) AS last_ingested_at, "
-        f"max(CAST({col} AS date)) AS last_usage_date FROM {b}.{t}"
-        for t, col in BRONZE_DATES.items()
-        if present.get(t) is not None
-    )
-    return f"""
-WITH bronze AS (
-{bronze}
-),
-silver AS (
-    SELECT bronze_table, count(*) AS silver_lines, sum(cost_usd) AS cost_usd,
-           sum(CASE WHEN cost_usd IS NULL THEN 1 ELSE 0 END) AS lines_missing_fx,
-           sum(CASE WHEN attribution = 'unattributed' THEN cost_usd ELSE 0e0 END) AS unattributed_usd,
-           sum(CASE WHEN attribution = 'team-scope' THEN cost_usd ELSE 0e0 END) AS team_only_usd,
-           sum(CASE WHEN key_retired THEN cost_usd ELSE 0e0 END) AS retired_key_usd,
-           max(usage_date) AS last_silver_date
-    FROM {s}.cost_line GROUP BY 1
-    UNION ALL
-    SELECT bronze_table, count(*), CAST(NULL AS double), 0, 0e0, 0e0, 0e0, max(usage_date)
-    FROM {s}.usage_line GROUP BY 1
-)
-SELECT
-    b.bronze_table, b.bronze_rows, b.last_ingested_at, b.last_usage_date,
-    coalesce(s.silver_lines, 0) AS silver_lines, s.cost_usd, coalesce(s.lines_missing_fx, 0) AS lines_missing_fx,
-    s.unattributed_usd, s.team_only_usd, s.retired_key_usd, s.last_silver_date,
-    to_iso8601(current_timestamp) AS checked_at
-FROM bronze AS b
-LEFT JOIN silver AS s ON s.bronze_table = b.bronze_table
-"""  # noqa: S608 - constants only
+def _in_months(months: list[date]) -> BooleanExpression:
+    return In(term="usage_month", literals={m.isoformat() for m in months})
 
 
 # --- orchestration ------------------------------------------------------------------
 
 
-def _snapshots() -> dict[str, int | None]:
-    cat = lake.catalog()
-    out: dict[str, int | None] = {}
-    for ns, name in [(BRONZE, t) for t in BRONZE_DATES] + [(SILVER, d) for d in DIMS]:
-        try:
-            snap = cat.load_table((ns, name)).current_snapshot()
-            out[f"{ns}.{name}"] = snap.snapshot_id if snap else None
-        except NoSuchTableError:
-            out[f"{ns}.{name}"] = None
+def month_range(start: date, end: date) -> list[date]:
+    out, m = [], start.replace(day=1)
+    while m <= end:
+        out.append(m)
+        m = _next_month(m)
     return out
 
 
-def window_start(today: date) -> date:
-    """First day of last month: exports restate the current and previous month."""
-    first = today.replace(day=1)
-    return first.replace(year=first.year - 1, month=12) if first.month == 1 else first.replace(month=first.month - 1)
+def _bronze(source: Source) -> Table | None:
+    return _load(BRONZE, source.table)
 
 
-def refresh(*, full: bool = False) -> int:
-    """Bring silver and gold up to date. Returns the number of tables rebuilt."""
-    load_dims()
-    snaps = _snapshots()
-    if snaps.get(f"{BRONZE}.fx_rates") is None:
-        return 0  # no FX yet (collect-fx runs hourly): nothing can be converted
+def _partition(source: Source) -> tuple[str, str]:
+    transform, column = source.partition
+    return (f"{column}_month" if transform == "month" else column), transform
+
+
+def refresh(*, full: bool = False, rebuild: Json | None = None) -> int:
+    """Bring silver and gold up to date. Returns the number of tables written."""
     today = datetime.now(UTC).date()
-    since = FULL_SINCE if full else window_start(today)
-    previous = {} if full else state.load("medallion")
-    everything = {
-        "dims": {k: v for k, v in snaps.items() if k.startswith(f"{SILVER}.")},
-        "fx": snaps[f"{BRONZE}.fx_rates"],
-        "sql": _sql_digest(),
-        "today": today.isoformat(),
-        "since": since.isoformat(),
-    }
-    global_digest = state.digest(everything)
-    global_changed = previous.get("global") != global_digest
-    done: dict[str, int] = {} if global_changed else dict(previous.get("sources", {}))
+    all_months = month_range(HISTORY_START, today)
+    previous: Json = {} if full else state.load(STATE)
+    code = code_digest()
+    everything = full or previous.get("code") != code
+    explicit = {date.fromisoformat(f"{m[:7]}-01") for m in (rebuild or {}).get("months", [])}
+    explicit_sources = set((rebuild or {}).get("sources", []))
+    if everything:
+        log.info("rebuilding all months: %s", "full requested" if full else "SQL, rules or contracts changed")
 
-    rebuilt, failures = 0, []
-    if global_changed:
-        materialize(SILVER, "fx_daily", _fill(_sql("silver/fx_daily"), since), AlwaysTrue())
-        rebuilt += 1
-    for table, (stem, target) in SOURCES.items():
-        snap = snaps.get(f"{BRONZE}.{table}")
-        if snap is None or done.get(table) == snap:
+    dims = history.refresh_dims(today)
+    shared: set[date] = set()  # months every source must rebuild
+    if dims.affected_from is not None:
+        shared |= {m for m in all_months if m >= dims.affected_from.replace(day=1)}
+
+    fx_table = _load(BRONZE, "fx_rates")
+    fx_current = fx_table.current_snapshot() if fx_table is not None else None
+    if fx_table is None or fx_current is None:
+        return 0  # no FX yet (collect-fx runs hourly): nothing can be converted
+    fx_snap = fx_current.snapshot_id
+    written = 0
+    fx_months = changes.changed_months(fx_table, previous.get("fx_snapshot"), "rate_date_month", "month")
+    new_day = previous.get("day") != today.isoformat()
+    if everything or new_day or fx_months != set():
+        materialize(SILVER, "fx_daily", _fill(_sql("silver/fx_daily"), all_months), AlwaysTrue())
+        written += 1
+        shared |= set(all_months) if fx_months is None else {m for m in fx_months if m in all_months}
+        if new_day:
+            shared.add(today.replace(day=1))
+
+    done: dict[str, int] = dict(previous.get("sources", {}))
+    present: set[str] = set()
+    gold_months: set[date] = set()
+    failures: list[str] = []
+    for source in SILVER_SOURCES:
+        stem, target = source.silver  # ty: ignore[not-iterable]
+        table = _bronze(source)
+        current = table.current_snapshot() if table is not None else None
+        if table is None or current is None:
             continue
-        where = And(_since("usage_date", since), EqualTo(term="bronze_table", literal=table))  # ty: ignore[missing-argument]
+        present.add(source.table)
+        snap = current.snapshot_id
+        if everything:
+            months = set(all_months)
+        else:
+            field, transform = _partition(source)
+            changed = changes.changed_months(table, done.get(source.table), field, transform)
+            months = set(all_months) if changed is None else changed | shared
+            if not explicit_sources or source.table in explicit_sources:
+                months |= explicit
+        months = {m for m in months if m in all_months}
+        if not months:
+            done[source.table] = snap
+            continue
+        ordered = sorted(months)
+        where = And(_in_months(ordered), EqualTo(term="bronze_table", literal=source.table))  # ty: ignore[missing-argument]
         try:
-            materialize(SILVER, target, silver_sql(stem, since), where)
-        except RuntimeError as err:
-            log.exception("silver.%s from bronze.%s failed", target, table)
-            failures.append(f"{table}: {err}")
+            materialize(SILVER, target, silver_sql(stem, ordered), where)
+        except Exception as err:
+            log.exception("silver.%s from bronze.%s failed", target, source.table)
+            failures.append(f"{source.table}: {err}")
             continue
-        done[table] = snap
-        rebuilt += 1
+        done[source.table] = snap
+        gold_months |= months
+        written += 1
 
-    if rebuilt:
-        for name, column in GOLD_TABLES.items():
+    if new_day:
+        gold_months.add(today.replace(day=1))  # forecasts and "current" attribution move with the date
+    if everything:
+        gold_months = set(all_months)
+    gold_failed = False
+    if gold_months:
+        ordered = sorted(gold_months)
+        for name in contracts.GOLD:
             try:
-                materialize(GOLD, name, _fill(_sql(f"gold/{name}"), since), _since(column, since))
-                rebuilt += 1
-            except RuntimeError as err:
+                materialize(GOLD, name, _fill(_sql(f"gold/{name}"), ordered), _in_months(ordered))
+                written += 1
+            except Exception as err:
                 log.exception("gold.%s failed", name)
                 failures.append(f"gold.{name}: {err}")
-        present = {t: snaps.get(f"{BRONZE}.{t}") for t in BRONZE_DATES}
-        materialize(GOLD, "pipeline_health", _health_sql(present), AlwaysTrue())
-        rebuilt += 1
+                gold_failed = True
+        if not gold_failed:
+            failures += quality.run(
+                ordered, present=present, athena=athena, fill=_fill, sql=_sql, silver_sql=silver_sql
+            )
 
-    # A failed gold table must retry next run: forget the global digest so it rebuilds.
-    gold_failed = any(f.startswith("gold.") for f in failures)
-    state.save(
-        "medallion",
-        {"global": None if gold_failed else global_digest, "sources": done, "since": since.isoformat(),
-         "at": lake.now().isoformat(), "failures": failures},
-    )  # fmt: skip
+    state.save(STATE, {
+        # A failed gold table must rebuild next run: forget the code digest so everything does.
+        "code": None if gold_failed else code,
+        "sources": done, "fx_snapshot": fx_snap, "day": today.isoformat(),
+        "at": lake.now().isoformat(), "failures": failures, "months": sorted(m.isoformat() for m in gold_months),
+    })  # fmt: skip
     if failures:
         raise RuntimeError(f"medallion: {len(failures)} failed: {failures}")
-    return rebuilt
+    return written
