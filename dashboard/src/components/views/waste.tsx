@@ -4,16 +4,16 @@ import { group, slice, sum } from "@/lib/cube";
 import { bucket, buckets } from "@/lib/filters";
 import { channelLabel, pct, usd } from "@/lib/format";
 import type { SpendRow } from "@/lib/types";
+import { Badge, Card, Empty, Kpi, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, STATUS } from "../echart";
-import { Badge, Card, Empty, Kpi, Td, Th } from "../ui";
 import { prices, savings } from "./common";
 
 const CATEGORIES = {
   unowned: {
     name: "No owner",
     tone: "bad",
-    color: "#C62828",
+    color: "#C8102E",
     test: (r: SpendRow) => r.attribution === "unattributed",
     why: "Nothing ties it to a team.",
   },
@@ -175,9 +175,13 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
           subtitle="Largest lines in a waste category, with every signal"
           id="wa-items"
         >
-          <div className="max-h-96 overflow-auto">
+          <div
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
+            tabIndex={0}
+            className="max-h-96 overflow-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <table className="w-full">
-              <thead className="sticky top-0 bg-white">
+              <thead className="sticky top-0 z-10 bg-card">
                 <tr>
                   <Th>Team env</Th>
                   <Th>App</Th>
@@ -222,10 +226,10 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
             {opportunities.map((s) => (
               <li
                 key={s.model}
-                className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-sm"
+                className="flex items-center justify-between rounded-md border border-border p-3 text-sm"
               >
                 <span>
-                  <b className="text-slate-900">{s.model}</b>: move to {channelLabel(s.best.channel)}
+                  <b className="text-foreground">{s.model}</b>: move to {channelLabel(s.best.channel)}
                 </span>
                 <Badge tone="good">save {usd(s.save)}</Badge>
               </li>

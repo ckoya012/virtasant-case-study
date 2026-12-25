@@ -3,9 +3,9 @@
 import { matches } from "@/lib/cube";
 import { channelLabel, monthLabel, num, perM, usd } from "@/lib/format";
 import type { MonthlyRow } from "@/lib/types";
+import { Badge, Card, Empty, Select, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, STATUS } from "../echart";
-import { Badge, Card, Empty, Select, Td, Th } from "../ui";
 import { decomposition, pickMonth, verdict } from "./common";
 
 const driverOf = (r: MonthlyRow) => {
@@ -163,27 +163,27 @@ export function DriversView({ data, filters, latest, set }: ViewProps) {
           />
         }
       >
-        <p className="mb-3 text-sm font-medium text-slate-900">{verdict(d)}</p>
+        <p className="mb-3 text-sm font-medium text-foreground">{verdict(d)}</p>
         {these.length ? (
           <EChart option={waterfall} height={320} label="Spend bridge from previous month to this month" />
         ) : (
           <Empty>No monthly data for this slice</Empty>
         )}
-        <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-slate-600 md:grid-cols-3">
+        <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-muted-foreground md:grid-cols-3">
           <div>
-            <dt className="inline font-medium text-slate-800">Volume</dt>{" "}
+            <dt className="inline font-medium text-foreground">Volume</dt>{" "}
             <dd className="inline">more or fewer tokens at last month's blended price</dd>
           </div>
           <div>
-            <dt className="inline font-medium text-slate-800">Mix</dt>{" "}
+            <dt className="inline font-medium text-foreground">Mix</dt>{" "}
             <dd className="inline">the same work moved between cheaper and pricier models</dd>
           </div>
           <div>
-            <dt className="inline font-medium text-slate-800">Price</dt>{" "}
+            <dt className="inline font-medium text-foreground">Price</dt>{" "}
             <dd className="inline">the same model cost more or less per token</dd>
           </div>
           <div>
-            <dt className="inline font-medium text-slate-800">New / Stopped</dt>{" "}
+            <dt className="inline font-medium text-foreground">New / Stopped</dt>{" "}
             <dd className="inline">model-channel-app combinations that started or ended</dd>
           </div>
         </dl>
@@ -200,7 +200,11 @@ export function DriversView({ data, filters, latest, set }: ViewProps) {
         subtitle="Per channel × team env × app × model, against the previous month"
         id="dr-movers"
       >
-        <div className="overflow-x-auto">
+        <div
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
+          tabIndex={0}
+          className="overflow-x-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <table className="w-full">
             <thead>
               <tr>

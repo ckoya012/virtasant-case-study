@@ -3,9 +3,9 @@
 import { useSearchParams } from "next/navigation";
 import { slice } from "@/lib/cube";
 import { channelLabel, num, pct, perM, usd } from "@/lib/format";
+import { Badge, Card, Empty, Segmented } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, PALETTE, VENDOR_COLOR } from "../echart";
-import { Badge, Card, Empty, Segmented } from "../ui";
 import { prices, savings } from "./common";
 
 export function ChannelsView({ data, filters, win, set }: ViewProps) {
@@ -117,13 +117,13 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
             position: "top",
             formatter: (p: { data: { name: string } }) => p.data.name,
             fontSize: 11,
-            color: "#0F172A",
+            color: "#222222",
           },
         },
         data: [...byPair.entries()].map(([name, v]) => ({
           name,
           value: [v.input, v.output, v.usd],
-          itemStyle: { color: VENDOR_COLOR[v.vendor] ?? "#94A3B8", opacity: 0.85 },
+          itemStyle: { color: VENDOR_COLOR[v.vendor] ?? "#BAB0AC", opacity: 0.85 },
         })),
       },
     ],
@@ -132,7 +132,7 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
   return (
     <div className="grid gap-4">
       {orgFiltered && (
-        <p role="note" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+        <p role="note" className="rounded-md border border-warn/25 bg-warn-bg p-3 text-sm text-warn">
           Prices are per channel and model across all teams: team, app and attribution filters don't narrow
           this view.
         </p>
@@ -172,9 +172,9 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
           <ul className="grid gap-2">
             {save.length === 0 && <Empty>No model is used through more than one channel here</Empty>}
             {save.map((s) => (
-              <li key={s.model} className="rounded-lg border border-slate-200 p-3">
+              <li key={s.model} className="rounded-md border border-border p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-slate-900">{s.model}</span>
+                  <span className="text-sm font-medium text-foreground">{s.model}</span>
                   {s.save > 0 ? (
                     <Badge tone="good">
                       save {usd(s.save)} ({pct(s.spent ? s.save / s.spent : 0)})
@@ -183,7 +183,7 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
                     <Badge>already cheapest</Badge>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-slate-600">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Cheapest: <b>{channelLabel(s.best.channel)}</b> {perM(s.best.perM)} · priciest{" "}
                   {channelLabel(s.worst.channel)} {perM(s.worst.perM)} (+{pct(s.premium, 0)})
                 </p>

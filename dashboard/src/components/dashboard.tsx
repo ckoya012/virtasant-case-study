@@ -1,9 +1,14 @@
 "use client";
 
-import { Activity, AlertTriangle, CheckCircle2, Database, FlaskConical } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Database, FlaskConical, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { decode } from "@/lib/columnar";
 import { withAttribution } from "@/lib/cube";
 import type { Payload } from "@/lib/dataset";
@@ -11,8 +16,9 @@ import { comparison, type Filters, readFilters, VIEWS, type View, window } from 
 import { ago } from "@/lib/format";
 import type { Dataset } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
+import { cn } from "@/lib/utils";
+import { Badge } from "./blocks";
 import { FilterBar } from "./filter-bar";
-import { Badge } from "./ui";
 import { AttributionView } from "./views/attribution";
 import { BreakdownView } from "./views/breakdown";
 import { BudgetsView } from "./views/budgets";
@@ -122,104 +128,142 @@ export function Dashboard({ payload }: { payload: Payload }) {
     return `${pathname}?${next.toString()}`;
   };
 
-  return (
-    <div className="min-h-dvh bg-slate-50 lg:grid lg:grid-cols-[220px_1fr]">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2"
-      >
-        Skip to content
-      </a>
-      <aside className="border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:h-dvh lg:border-b-0 lg:border-r">
-        <div className="flex items-center gap-2 px-4 py-4">
-          <div className="grid size-8 place-items-center rounded-lg bg-sky-700 text-white">
-            <Activity className="size-4" aria-hidden />
-          </div>
-          <div>
-            <div className="text-sm font-semibold text-slate-900">Helias AI spend</div>
-            <div className="text-xs text-slate-500">All channels, in USD</div>
-          </div>
-        </div>
-        <nav
-          aria-label="Views"
-          className="flex gap-1 overflow-x-auto px-2 pb-2 lg:flex-col lg:overflow-visible"
-        >
-          {(Object.entries(VIEWS) as [View, string][]).map(([key, name]) => (
-            <Link
-              key={key}
-              href={viewHref(key)}
-              scroll={false}
-              aria-current={filters.view === key ? "page" : undefined}
-              className={`whitespace-nowrap rounded-md px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${filters.view === key ? "bg-sky-50 font-medium text-sky-800" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
-            >
+  const nav = (
+    <nav aria-label="Views" className="flex flex-col gap-0.5 px-2">
+      {(Object.entries(VIEWS) as [View, string][]).map(([key, name]) => {
+        const on = filters.view === key;
+        return (
+          <Button
+            key={key}
+            asChild
+            variant="ghost"
+            className={cn(
+              "relative h-9 justify-start px-3 font-normal text-muted-foreground",
+              on && "bg-secondary font-medium text-foreground",
+            )}
+          >
+            <Link href={viewHref(key)} scroll={false} aria-current={on ? "page" : undefined}>
+              {on && <span aria-hidden className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-brand" />}
               {name}
             </Link>
-          ))}
-        </nav>
-      </aside>
-
-      <div className="min-w-0">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3">
-          <h1 className="text-lg font-semibold text-slate-900">{VIEWS[filters.view]}</h1>
-          <div className="flex flex-wrap items-center gap-2">
-            {data.source === "sample" ? (
-              <Badge tone="warn">
-                <FlaskConical className="size-3" aria-hidden /> Sample data, not real spend
-              </Badge>
-            ) : (
-              <Badge tone="info">
-                <Database className="size-3" aria-hidden /> Live gold tables · data{" "}
-                {now ? ago(freshest, now) : "…"}
-              </Badge>
-            )}
-            {failing ? (
-              <Badge tone="bad">
-                <AlertTriangle className="size-3" aria-hidden /> {failing} quality check
-                {failing > 1 ? "s" : ""} failing
-              </Badge>
-            ) : (
-              <Badge tone={warning || stale ? "warn" : "good"}>
-                <CheckCircle2 className="size-3" aria-hidden /> Quality checks pass
-                {warning ? ` · ${warning} warning${warning > 1 ? "s" : ""}` : ""}
-                {stale ? ` · ${stale} stale` : ""}
-              </Badge>
-            )}
-            <nav aria-label="Data source" className="flex rounded-lg bg-slate-100 p-0.5 text-xs">
-              {(["live", "sample"] as const).map((s) => (
-                <Link
-                  key={s}
-                  href={sourceHref(s)}
-                  scroll={false}
-                  aria-current={data.source === s ? "true" : undefined}
-                  className={`rounded-md px-2.5 py-1 capitalize focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${data.source === s ? "bg-white font-medium text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-                >
-                  {s}
-                </Link>
-              ))}
-            </nav>
-          </div>
-        </header>
-        {data.error && (
-          <div
-            role="alert"
-            className="mx-6 mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
-          >
-            Live data couldn't be loaded ({data.error}). Nothing is shown rather than zeros.{" "}
-            <Link className="underline" href={sourceHref("sample")}>
-              Use sample data
-            </Link>
-            .
-          </div>
-        )}
-        <FilterBar {...props} pending={pending} />
-        <main
-          id="main"
-          className={`px-6 pb-12 pt-4 transition-opacity ${pending ? "opacity-60" : ""}`}
-          aria-busy={pending}
-        >
-          <Active {...props} />
-        </main>
+          </Button>
+        );
+      })}
+    </nav>
+  );
+  const brand = (
+    <div className="flex items-center gap-2.5">
+      <div className="grid size-8 place-items-center rounded-sm bg-brand text-white">
+        <Activity className="size-4" aria-hidden />
+      </div>
+      <div>
+        <div className="text-sm font-semibold">Helias AI spend</div>
+        <div className="text-xs text-muted-foreground">All channels, in USD</div>
       </div>
     </div>
+  );
+
+  return (
+    <TooltipProvider delayDuration={200}>
+      <div className="min-h-dvh lg:grid lg:grid-cols-[232px_1fr]">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-card focus:px-3 focus:py-2"
+        >
+          Skip to content
+        </a>
+        <aside className="hidden border-r bg-card lg:sticky lg:top-0 lg:block lg:h-dvh">
+          <div className="px-4 py-4">{brand}</div>
+          {nav}
+        </aside>
+
+        <div className="min-w-0">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-card px-6 py-3">
+            <div className="flex items-center gap-2">
+              <Sheet>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open views">
+                    <Menu aria-hidden />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-64 gap-2 p-0">
+                  <SheetHeader className="px-4 pt-4">
+                    <SheetTitle className="sr-only">Views</SheetTitle>
+                    {brand}
+                  </SheetHeader>
+                  {nav}
+                </SheetContent>
+              </Sheet>
+              <h1 className="text-lg font-semibold">{VIEWS[filters.view]}</h1>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {data.source === "sample" ? (
+                <Badge tone="warn">
+                  <FlaskConical className="size-3" aria-hidden /> Sample data, not real spend
+                </Badge>
+              ) : (
+                <Badge tone="info">
+                  <Database className="size-3" aria-hidden /> Live gold tables · data{" "}
+                  {now ? ago(freshest, now) : "…"}
+                </Badge>
+              )}
+              {failing ? (
+                <Badge tone="bad">
+                  <AlertTriangle className="size-3" aria-hidden /> {failing} quality check
+                  {failing > 1 ? "s" : ""} failing
+                </Badge>
+              ) : (
+                <Badge tone={warning || stale ? "warn" : "good"}>
+                  <CheckCircle2 className="size-3" aria-hidden /> Quality checks pass
+                  {warning ? ` · ${warning} warning${warning > 1 ? "s" : ""}` : ""}
+                  {stale ? ` · ${stale} stale` : ""}
+                </Badge>
+              )}
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                size="sm"
+                value={data.source}
+                onValueChange={(v) =>
+                  v && v !== data.source && router.push(sourceHref(v as "live" | "sample"), { scroll: false })
+                }
+                aria-label="Data source"
+              >
+                {(["live", "sample"] as const).map((s) => (
+                  <ToggleGroupItem
+                    key={s}
+                    value={s}
+                    className="px-2.5 text-xs capitalize data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                  >
+                    {s}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
+          </header>
+          {data.error && (
+            <Alert variant="destructive" className="mx-6 mt-4 w-auto">
+              <AlertTriangle aria-hidden />
+              <AlertTitle>Live data couldn't be loaded</AlertTitle>
+              <AlertDescription>
+                {data.error}. Nothing is shown rather than zeros.{" "}
+                <Link className="underline" href={sourceHref("sample")}>
+                  Use sample data
+                </Link>
+                .
+              </AlertDescription>
+            </Alert>
+          )}
+          <FilterBar {...props} pending={pending} />
+          <main
+            id="main"
+            className={cn("px-6 pb-12 pt-4 transition-opacity", pending && "opacity-60")}
+            aria-busy={pending}
+          >
+            <Active {...props} />
+          </main>
+        </div>
+      </div>
+    </TooltipProvider>
   );
 }

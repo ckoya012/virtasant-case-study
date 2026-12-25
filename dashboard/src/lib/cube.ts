@@ -82,3 +82,34 @@ export function values<T extends object>(
 
 export const change = (now: number | null, before: number | null): number | null =>
   now !== null && before ? now / before - 1 : null;
+
+export interface FacetOption {
+  value: string;
+  usd: number;
+  /** Selected now, but nothing in the slice has it (kept so it can be removed). */
+  empty: boolean;
+}
+
+/**
+ * The options for one filter, faceted: spend per value within the time window and every *other*
+ * active filter, biggest first. Choosing a department therefore narrows the team list to that
+ * department's teams. Selected values always stay listed.
+ */
+export function facet<T extends { d: string; usd: number }>(
+  rows: readonly T[],
+  win: [string, string],
+  dims: Filters["dims"],
+  dim: string,
+): FacetOption[] {
+  const totals = new Map<string, number>();
+  for (const r of slice(rows, win, dims, dim as Dimension)) {
+    const v = String((r as Rec)[dim] ?? "");
+    totals.set(v, (totals.get(v) ?? 0) + r.usd);
+  }
+  const out: FacetOption[] = [...totals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([value, usd]) => ({ value, usd, empty: false }));
+  for (const v of dims[dim as Dimension] ?? [])
+    if (!totals.has(v)) out.push({ value: v, usd: 0, empty: true });
+  return out;
+}

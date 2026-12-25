@@ -2,9 +2,9 @@
 
 import { change, group, slice, sum } from "@/lib/cube";
 import { num, pct } from "@/lib/format";
+import { Card, Empty, Kpi, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart } from "../echart";
-import { Card, Empty, Kpi, Td, Th } from "../ui";
 import { series, stackedOption, tokensOf } from "./common";
 
 const TOKEN_TYPE = {
@@ -127,9 +127,13 @@ export function UsageView({ data, filters, win, cmp }: ViewProps) {
           )}
         </Card>
         <Card title="Efficiency by app" subtitle="Verbose prompts or answers show up here" id="us-eff">
-          <div className="max-h-[300px] overflow-auto">
+          <div
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
+            tabIndex={0}
+            className="max-h-[300px] overflow-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <table className="w-full">
-              <thead className="sticky top-0 bg-white">
+              <thead className="sticky top-0 z-10 bg-card">
                 <tr>
                   <Th>App</Th>
                   <Th right>Requests</Th>

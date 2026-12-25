@@ -5,9 +5,9 @@ import { days } from "@/lib/filters";
 import { ago, channelLabel, monthLabel, num, pct, signedPct, usd } from "@/lib/format";
 import type { DqRow, ReconRow } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
+import { Badge, Card, DataTable, Empty, Kpi, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, STATUS } from "../echart";
-import { Badge, Card, Empty, Kpi, Td, Th } from "../ui";
 
 const ORDER: ReconRow["status"][] = ["mismatch", "billing_only", "usage_only", "match", "provisional"];
 const LABEL: Record<ReconRow["status"], string> = {
@@ -22,7 +22,7 @@ const COLOR: Record<ReconRow["status"], string> = {
   billing_only: STATUS.warn,
   usage_only: "#B07AA1",
   match: STATUS.good,
-  provisional: "#CBD5E1",
+  provisional: "#D6CFC6",
 };
 
 const DQ_RANK = { fail: 0, warn: 1, pass: 2 } as const;
@@ -142,7 +142,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
           subtitle="Latest refresh (gold.dq_results) · worst scope per check · hover a detail for all of it"
           id="tr-dq"
         >
-          <table className="w-full">
+          <DataTable>
             <thead>
               <tr>
                 <Th>Check</Th>
@@ -162,7 +162,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
                     </Badge>
                   </Td>
                   <td
-                    className="max-w-72 truncate border-b border-slate-100 py-1.5 pl-4 text-sm text-slate-700"
+                    className="max-w-72 truncate border-b border-border py-1.5 pl-4 text-sm text-foreground/80"
                     title={c.detail}
                   >
                     {c.detail || "—"}
@@ -170,7 +170,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           {data.dq.length === 0 && <Empty>No checks yet</Empty>}
         </Card>
         <Card
@@ -178,7 +178,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
           subtitle="Bronze freshness against each source's SLA, and collector heartbeats"
           id="tr-health"
         >
-          <table className="w-full">
+          <DataTable>
             <thead>
               <tr>
                 <Th>Source</Th>
@@ -203,7 +203,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </Card>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -212,9 +212,13 @@ export function TrustView({ data, filters, win }: ViewProps) {
           subtitle="Settled days where the two sources differ by more than 2%"
           id="tr-issues"
         >
-          <div className="max-h-80 overflow-auto">
+          <div
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
+            tabIndex={0}
+            className="max-h-80 overflow-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <table className="w-full">
-              <thead className="sticky top-0 bg-white">
+              <thead className="sticky top-0 z-10 bg-card">
                 <tr>
                   <Th>Day</Th>
                   <Th>Channel · model</Th>
@@ -245,11 +249,11 @@ export function TrustView({ data, filters, win }: ViewProps) {
           subtitle="Months freeze once settled (day 10 of the next month); later changes are logged"
           id="tr-close"
         >
-          <p className="mb-2 text-xs text-slate-600">
+          <p className="mb-2 text-xs text-muted-foreground">
             Closed months:{" "}
             {[...new Set(data.closes.map((c) => c.month))].sort().map(monthLabel).join(", ") || "none yet"}
           </p>
-          <table className="w-full">
+          <DataTable>
             <thead>
               <tr>
                 <Th>Month</Th>
@@ -269,14 +273,12 @@ export function TrustView({ data, filters, win }: ViewProps) {
                   <Td right>{usd(r.closedUsd)}</Td>
                   <Td right>{usd(r.currentUsd)}</Td>
                   <Td right>
-                    <span className={r.deltaUsd < 0 ? "text-emerald-700" : "text-rose-700"}>
-                      {usd(r.deltaUsd)}
-                    </span>
+                    <span className={r.deltaUsd < 0 ? "text-good" : "text-bad"}>{usd(r.deltaUsd)}</span>
                   </Td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           {data.restatements.length === 0 && <Empty>No closed month has changed</Empty>}
         </Card>
       </div>

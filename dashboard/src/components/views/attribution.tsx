@@ -1,23 +1,13 @@
 "use client";
 
 import { group, slice, sum } from "@/lib/cube";
-import { channelLabel, pct, usd } from "@/lib/format";
+import { ATTRIBUTION_LABEL, channelLabel, pct, usd } from "@/lib/format";
+import { Card, DataTable, Empty, Kpi, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart } from "../echart";
-import { Card, Empty, Kpi, Td, Th } from "../ui";
 import { series, stackedOption } from "./common";
 
-const METHOD: Record<string, string> = {
-  "api-key": "API key",
-  "resource-tag": "Resource tag",
-  "resource-name": "Resource name",
-  "request-label": "Request label",
-  "principal-tag": "Principal tag",
-  "resource-id": "App's own resource",
-  "app-project": "App project",
-  "team-scope": "Team only",
-  unattributed: "No owner",
-};
+const METHOD = ATTRIBUTION_LABEL;
 const COLORS: Record<string, string> = {
   "API key": "#4E79A7",
   "Resource tag": "#76B7B2",
@@ -27,7 +17,7 @@ const COLORS: Record<string, string> = {
   "App's own resource": "#B07AA1",
   "App project": "#FF9DA7",
   "Team only": "#F28E2B",
-  "No owner": "#C62828",
+  "No owner": "#C8102E",
 };
 
 export function AttributionView({ data, filters, win, set }: ViewProps) {
@@ -112,7 +102,7 @@ export function AttributionView({ data, filters, win, set }: ViewProps) {
       </Card>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="By method" id="at-method">
-          <table className="w-full">
+          <DataTable>
             <thead>
               <tr>
                 <Th>Method</Th>
@@ -129,14 +119,14 @@ export function AttributionView({ data, filters, win, set }: ViewProps) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </Card>
         <Card
           title="Spend waiting for an owner"
           subtitle="Team env and channel behind it, so someone can claim it"
           id="at-gaps"
         >
-          <table className="w-full">
+          <DataTable>
             <thead>
               <tr>
                 <Th>Team env</Th>
@@ -158,7 +148,7 @@ export function AttributionView({ data, filters, win, set }: ViewProps) {
                 );
               })}
             </tbody>
-          </table>
+          </DataTable>
           {gaps.length === 0 && <Empty>Every line is tied to an app</Empty>}
         </Card>
       </div>

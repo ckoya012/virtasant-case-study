@@ -2,9 +2,9 @@
 
 import { matches } from "@/lib/cube";
 import { monthLabel, pct, usd } from "@/lib/format";
+import { Card, DataTable, Empty, Kpi, Select, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, PALETTE, STATUS } from "../echart";
-import { Card, Empty, Kpi, Select, Td, Th } from "../ui";
 import { pickMonth } from "./common";
 
 export function BudgetsView({ data, filters, latest, set }: ViewProps) {
@@ -43,7 +43,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
         data: bars.map((b) => (b.budget ? pct(b.forecast / b.budget, 0) : "no budget")),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: "#475569", fontWeight: 500 },
+        axisLabel: { color: "#3D3935", fontWeight: 500 },
       },
     ],
     series: [
@@ -66,7 +66,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
         symbol: "rect",
         symbolSize: [3, 22],
         data: bars.map((b) => (b.budget ? b.budget : null)),
-        itemStyle: { color: "#0F172A" },
+        itemStyle: { color: "#222222" },
         z: 5,
       },
     ],
@@ -90,7 +90,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
       {
         name: "Total budget",
         type: "line",
-        color: "#0F172A",
+        color: "#222222",
         lineStyle: { type: "dashed" },
         data: months.map((m) => rows.filter((b) => b.month === m).reduce((s, b) => s + b.budget, 0)),
       },
@@ -180,7 +180,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
           id="bu-runway"
         >
           {runway.length ? (
-            <table className="w-full">
+            <DataTable>
               <thead>
                 <tr>
                   <Th>Team env</Th>
@@ -196,9 +196,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
                     <Td right>{usd(r.daily)}</Td>
                     <Td right>{usd(r.budget - r.spend)}</Td>
                     <Td right>
-                      <span
-                        className={r.days < r.daysInMonth - r.daysElapsed ? "font-medium text-rose-700" : ""}
-                      >
+                      <span className={r.days < r.daysInMonth - r.daysElapsed ? "font-medium text-bad" : ""}>
                         {Number.isFinite(r.days)
                           ? r.days <= 0
                             ? "exhausted"
@@ -209,7 +207,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           ) : (
             <Empty>Nothing to project</Empty>
           )}

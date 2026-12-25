@@ -1,12 +1,13 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { ArrowDown, Download } from "lucide-react";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { slice } from "@/lib/cube";
 import { monthLabel, num, perM, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension, type SpendRow } from "@/lib/types";
+import { Card, Empty, Select } from "../blocks";
 import type { ViewProps } from "../dashboard";
-import { Card, Empty, Select } from "../ui";
 import { dimLabel, GROUPS } from "./common";
 
 const MEASURES = {
@@ -110,27 +111,24 @@ export function ExploreView({ data, filters, win }: ViewProps) {
       title="Explore"
       subtitle={`${sorted.length} rows from ${spend.length} gold rows · total ${usd(grand)}`}
       actions={
-        <button
-          type="button"
-          onClick={exportCsv}
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
-        >
-          <Download className="size-3.5" aria-hidden /> Export CSV
-        </button>
+        <Button variant="outline" size="sm" onClick={exportCsv}>
+          <Download aria-hidden /> Export CSV
+        </Button>
       }
     >
       <div className="mb-3 flex flex-wrap items-center gap-3">
         {[0, 1, 2].map((i) => (
-          <Select<Dimension | "">
+          // Radix Select can't hold an empty value, so "no further level" is the "none" option.
+          <Select<Dimension | "none">
             key={i}
             label={i === 0 ? "Rows" : "then"}
-            value={rowsBy[i] ?? ""}
-            options={{ ...(i > 0 ? { "": "—" } : {}), ...dimOptions } as Record<Dimension | "", string>}
+            value={rowsBy[i] ?? "none"}
+            options={{ ...(i > 0 ? { none: "—" } : {}), ...dimOptions } as Record<Dimension | "none", string>}
             onChange={(v) => {
               const next = [...rowsBy];
-              if (v) next[i] = v;
-              else next.splice(i);
-              setRowsBy(next.filter(Boolean));
+              if (v === "none") next.splice(i);
+              else next[i] = v;
+              setRowsBy(next);
             }}
           />
         ))}
@@ -145,13 +143,17 @@ export function ExploreView({ data, filters, win }: ViewProps) {
         />
         <Select<Measure> label="Measure" value={measure} options={MEASURES} onChange={setMeasure} />
       </div>
-      <div className="max-h-[640px] overflow-auto">
+      <div
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
+        tabIndex={0}
+        className="max-h-[640px] overflow-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         <table className="w-full">
-          <thead className="sticky top-0 bg-white">
+          <thead className="sticky top-0 z-10 bg-card">
             <tr>
               <th
                 scope="col"
-                className="border-b border-slate-200 py-2 text-left text-xs font-medium text-slate-500"
+                className="border-b border-border py-2 text-left text-xs font-medium text-muted-foreground"
               >
                 {rowsBy.map((d) => DIMENSIONS[d]).join(" › ")}
               </th>
@@ -160,27 +162,28 @@ export function ExploreView({ data, filters, win }: ViewProps) {
                   key={c}
                   scope="col"
                   aria-sort={sortCol === c ? "descending" : "none"}
-                  className="border-b border-slate-200 py-2 pl-4 text-right text-xs font-medium text-slate-500"
+                  className="border-b border-border py-2 pl-4 text-right text-xs font-medium text-muted-foreground"
                 >
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="xs"
                     onClick={() => setSortCol(c)}
-                    className="hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                    className="-mr-2 h-6 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
                   >
                     {c === "__total" ? "Total" : colBy === "month" ? monthLabel(c) : c}
-                    {sortCol === c ? " ↓" : ""}
-                  </button>
+                    {sortCol === c && <ArrowDown className="size-3" aria-hidden />}
+                  </Button>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {sorted.map(([k, r]) => (
-              <tr key={k} className="hover:bg-slate-50">
-                <td className="relative border-b border-slate-100 py-1.5 pr-4 text-sm text-slate-900">
+              <tr key={k} className="hover:bg-muted/50">
+                <td className="relative border-b border-border py-1.5 pr-4 text-sm text-foreground">
                   <span
                     aria-hidden
-                    className="absolute inset-y-1 left-0 rounded bg-sky-100"
+                    className="absolute inset-y-1 left-0 rounded bg-chart-1/15"
                     style={{ width: `${Math.max(0, ((value(r.get("__total")) ?? 0) / max) * 100)}%` }}
                   />
                   <span className="relative">{k}</span>
@@ -188,7 +191,7 @@ export function ExploreView({ data, filters, win }: ViewProps) {
                 {all.map((c) => (
                   <td
                     key={c}
-                    className={`border-b border-slate-100 py-1.5 pl-4 text-right text-sm tabular-nums ${c === "__total" ? "font-medium text-slate-900" : "text-slate-600"}`}
+                    className={`border-b border-border py-1.5 pl-4 text-right text-sm tabular-nums ${c === "__total" ? "font-medium text-foreground" : "text-muted-foreground"}`}
                   >
                     {fmt(value(r.get(c)))}
                   </td>

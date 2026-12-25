@@ -5,9 +5,9 @@ import { group, slice, sum } from "@/lib/cube";
 import { monthStart } from "@/lib/filters";
 import { channelLabel, monthLabel, pct, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension } from "@/lib/types";
+import { Card, Empty, Select, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, PALETTE } from "../echart";
-import { Card, Empty, Select, Td, Th } from "../ui";
 import { dimLabel, GROUPS } from "./common";
 
 const COLS = { none: "—", month: "Month", channelType: "Channel type", env: "Env" } as const;
@@ -107,9 +107,13 @@ export function BreakdownView({ data, filters, win, set }: ViewProps) {
           </div>
         }
       >
-        <div className="max-h-[480px] overflow-auto">
+        <div
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
+          tabIndex={0}
+          className="max-h-[480px] overflow-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <table className="w-full">
-            <thead className="sticky top-0 bg-white">
+            <thead className="sticky top-0 z-10 bg-card">
               <tr>
                 <Th>{DIMENSIONS[rowDim]}</Th>
                 {cols.map((c) => (
@@ -122,11 +126,11 @@ export function BreakdownView({ data, filters, win, set }: ViewProps) {
             </thead>
             <tbody>
               {sorted.map(([k, tot]) => (
-                <tr key={k} className="hover:bg-slate-50">
-                  <td className="relative border-b border-slate-100 py-1.5 pr-4 text-sm font-medium text-slate-900">
+                <tr key={k} className="hover:bg-muted/50">
+                  <td className="relative border-b border-border py-1.5 pr-4 text-sm font-medium text-foreground">
                     <span
                       aria-hidden
-                      className="absolute inset-y-1 left-0 rounded bg-sky-100"
+                      className="absolute inset-y-1 left-0 rounded bg-chart-1/15"
                       style={{ width: `${(tot.usd / max) * 100}%` }}
                     />
                     <span className="relative">{k}</span>
@@ -173,7 +177,7 @@ export function BreakdownView({ data, filters, win, set }: ViewProps) {
           )}
         </Card>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted-foreground">
         Months are calendar months in UTC;{" "}
         {monthStart(win[0]) !== win[0] && "the first month in the range is partial."}
       </p>

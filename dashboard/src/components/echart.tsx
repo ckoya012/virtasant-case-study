@@ -58,45 +58,46 @@ export const VENDOR_COLOR: Record<string, string> = {
   amazon: "#FF9900",
   meta: "#7B61FF",
   mistral: "#F25C05",
-  other: "#94A3B8",
+  other: "#BAB0AC",
 };
 export const STATUS = {
-  good: "#2E7D32",
-  warn: "#B26A00",
-  bad: "#C62828",
-  neutral: "#64748B",
+  // Same values as the --good / --warn / --bad tokens in globals.css.
+  good: "#1E7B3C",
+  warn: "#A35A00",
+  bad: "#C8102E",
+  neutral: "#8C847B",
   info: "#4E79A7",
 } as const;
 
 echarts.registerTheme("helias", {
   color: PALETTE,
   backgroundColor: "transparent",
-  textStyle: { fontFamily: "var(--font-geist-sans), system-ui, sans-serif", color: "#334155" },
+  textStyle: { fontFamily: "var(--font-geist-sans), system-ui, sans-serif", color: "#3D3935" },
   grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
   categoryAxis: {
-    axisLine: { lineStyle: { color: "#CBD5E1" } },
+    axisLine: { lineStyle: { color: "#D6CFC6" } },
     axisTick: { show: false },
-    axisLabel: { color: "#64748B", fontSize: 11 },
+    axisLabel: { color: "#6B6560", fontSize: 11 },
     splitLine: { show: false },
   },
   valueAxis: {
     axisLine: { show: false },
-    axisLabel: { color: "#64748B", fontSize: 11 },
-    splitLine: { lineStyle: { color: "#EEF2F6" } },
+    axisLabel: { color: "#6B6560", fontSize: 11 },
+    splitLine: { lineStyle: { color: "#EFEBE6" } },
   },
   logAxis: {
     axisLine: { show: false },
-    axisLabel: { color: "#64748B", fontSize: 11 },
-    splitLine: { lineStyle: { color: "#EEF2F6" } },
+    axisLabel: { color: "#6B6560", fontSize: 11 },
+    splitLine: { lineStyle: { color: "#EFEBE6" } },
   },
-  legend: { textStyle: { color: "#475569", fontSize: 11 }, icon: "roundRect", itemWidth: 10, itemHeight: 10 },
+  legend: { textStyle: { color: "#3D3935", fontSize: 11 }, icon: "roundRect", itemWidth: 10, itemHeight: 10 },
   tooltip: {
     backgroundColor: "#FFFFFF",
-    borderColor: "#E2E8F0",
+    borderColor: "#E3DDD5",
     borderWidth: 1,
     padding: [8, 10],
-    textStyle: { color: "#0F172A", fontSize: 12 },
-    extraCssText: "border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.12);",
+    textStyle: { color: "#222222", fontSize: 12 },
+    extraCssText: "border-radius:4px;box-shadow:0 8px 24px rgba(34,34,34,.12);",
   },
 });
 

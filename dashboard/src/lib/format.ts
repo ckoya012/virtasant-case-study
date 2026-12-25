@@ -56,3 +56,16 @@ export const CHANNEL: Record<string, string> = {
   vertex: "GCP Vertex AI",
 };
 export const channelLabel = (c: string) => CHANNEL[c] ?? c;
+
+/** How a cost line was tied to an owner (the attribution rungs), in plain words. */
+export const ATTRIBUTION_LABEL: Record<string, string> = {
+  "api-key": "API key",
+  "resource-tag": "Resource tag",
+  "resource-name": "Resource name",
+  "request-label": "Request label",
+  "principal-tag": "Principal tag",
+  "resource-id": "App's own resource",
+  "app-project": "App project",
+  "team-scope": "Team only",
+  unattributed: "No owner",
+};

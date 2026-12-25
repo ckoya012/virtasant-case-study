@@ -4,9 +4,9 @@ import { change, group, slice, sum } from "@/lib/cube";
 import { channelLabel, pct, perM, signedPct, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
+import { Card, DataTable, Empty, Kpi, Select, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, PALETTE } from "../echart";
-import { Card, Empty, Kpi, Select, Td, Th } from "../ui";
 import { dimLabel, GROUPS, series, stackedOption, tokensOf } from "./common";
 
 const OWNED = (a: string) => a !== "unattributed" && a !== "team-scope";
@@ -243,7 +243,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
         subtitle={`${win[0]} → ${win[1]} vs ${cmp[0]} → ${cmp[1]}`}
         id="ov-movers"
       >
-        <table className="w-full">
+        <DataTable>
           <thead>
             <tr>
               <Th>{DIMENSIONS[by]}</Th>
@@ -260,15 +260,13 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
                 <Td right>{usd(m.a)}</Td>
                 <Td right>{usd(m.b)}</Td>
                 <Td right>
-                  <span className={m.b - m.a > 0 ? "text-rose-700" : "text-emerald-700"}>
-                    {usd(m.b - m.a)}
-                  </span>
+                  <span className={m.b - m.a > 0 ? "text-bad" : "text-good"}>{usd(m.b - m.a)}</span>
                 </Td>
                 <Td right>{m.a ? signedPct(m.b / m.a - 1) : "new"}</Td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
         {movers.length === 0 && <Empty>Nothing to compare</Empty>}
       </Card>
     </div>

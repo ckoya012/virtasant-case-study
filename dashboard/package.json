@@ -13,13 +13,18 @@
   },
   "dependencies": {
     "@aws-sdk/client-athena": "^3.1197.0",
+    "class-variance-authority": "^0.7.1",
+    "cmdk": "^1.1.1",
+    "cn": "^0.5.2",
     "echarts": "^6.1.0",
     "geist": "^1.10.0",
     "lucide-react": "^1.96.0",
     "next": "16.5.3",
+    "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
@@ -29,6 +34,7 @@
     "@types/react-dom": "^19.2.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "shadcn": "^4.24.1"
   }
 }
