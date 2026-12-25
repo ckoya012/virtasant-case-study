@@ -132,12 +132,18 @@ export function days([s, e]: [string, string]): string[] {
 }
 
 /** A date's bucket at a grain: the day, the Monday of its week, or its month. */
+const WEEK_OF = new Map<string, string>(); // a few hundred distinct days; called once per row
 export function bucket(d: string, grain: Grain): string {
   if (grain === "day") return d;
   if (grain === "month") return monthStart(d);
-  const ms = t(d);
-  const dow = (new Date(ms).getUTCDay() + 6) % 7;
-  return iso(ms - dow * DAY);
+  let w = WEEK_OF.get(d);
+  if (w === undefined) {
+    const ms = t(d);
+    const dow = (new Date(ms).getUTCDay() + 6) % 7;
+    w = iso(ms - dow * DAY);
+    WEEK_OF.set(d, w);
+  }
+  return w;
 }
 
 export function buckets(win: [string, string], grain: Grain): string[] {

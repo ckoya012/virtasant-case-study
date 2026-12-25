@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
+import { type MouseEvent, useState, useTransition } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -27,7 +27,7 @@ import { withAttribution } from "@/lib/cube";
 import type { Payload } from "@/lib/dataset";
 import { comparison, type Filters, readFilters, VIEWS, type View, window } from "@/lib/filters";
 import { ago } from "@/lib/format";
-import type { Dataset } from "@/lib/types";
+import type { Dataset, Source } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 import { Segmented } from "./blocks";
@@ -67,7 +67,19 @@ const VIEW_COMPONENT: Record<View, (p: ViewProps) => React.ReactNode> = {
   explore: ExploreView,
 };
 
+/** Decoded once per payload: the payload never changes while filters do, and decoding two years
+ * of rows took longer than the rest of a re-render. (The compiler's memo doesn't hold across the
+ * re-renders a URL change causes, so this is cached explicitly.) */
+const decoded = new WeakMap<Payload, Dataset>();
 function toDataset(p: Payload): Dataset {
+  const hit = decoded.get(p);
+  if (hit) return hit;
+  const d = decodeDataset(p);
+  decoded.set(p, d);
+  return d;
+}
+
+function decodeDataset(p: Payload): Dataset {
   const t = p.tables;
   return {
     source: p.source,
@@ -88,7 +100,7 @@ function toDataset(p: Payload): Dataset {
 
 export function Dashboard({ payload }: { payload: Payload }) {
   const now = useNow();
-  const raw = toDataset(payload); // the compiler caches this per payload
+  const raw = toDataset(payload);
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -112,7 +124,10 @@ export function Dashboard({ payload }: { payload: Payload }) {
       if (v === null || v === "") next.delete(k);
       else next.set(k, v);
     }
-    startTransition(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
+    // Filters only re-slice data already in the browser: change the URL in place (Next keeps
+    // useSearchParams in sync with the History API) rather than a server round trip that would
+    // re-send the whole dataset. Only a change of data source goes to the server.
+    globalThis.history.replaceState(null, "", `${pathname}?${next.toString()}`);
   };
   const set = (k: string, v: string | null) => setMany({ [k]: v });
   const props: ViewProps = { data, filters, win, cmp, latest, set, setMany };
@@ -128,11 +143,19 @@ export function Dashboard({ payload }: { payload: Payload }) {
       .filter(Boolean)
       .sort()
       .at(-1) ?? null;
-  const sourceHref = (s: "live" | "sample") => {
+  const sourceHref = (s: Source) => {
     const next = new URLSearchParams(params.toString());
-    if (s === "sample") next.set("source", "sample");
-    else next.delete("source");
+    if (s === "live") next.delete("source");
+    else next.set("source", s);
     return `${pathname}?${next.toString()}`;
+  };
+  const [menuOpen, setMenuOpen] = useState(false);
+  /** A view is another slice of the same data: push it into history without a server round trip. */
+  const go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; // new tab etc.
+    e.preventDefault();
+    globalThis.history.pushState(null, "", href);
+    setMenuOpen(false);
   };
   const viewHref = (v: View) => {
     const next = new URLSearchParams(params.toString());
@@ -155,6 +178,7 @@ export function Dashboard({ payload }: { payload: Payload }) {
                   <Link
                     href={viewHref(key)}
                     scroll={false}
+                    onClick={(e) => go(e, viewHref(key))}
                     aria-current={on ? "page" : undefined}
                     className={cn(
                       "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] text-foreground/85 outline-none transition-colors hover:bg-black/[0.04] focus-visible:ring-2 focus-visible:ring-ring",
@@ -187,7 +211,9 @@ export function Dashboard({ payload }: { payload: Payload }) {
   const dataStatus =
     data.source === "sample"
       ? { tone: "warn" as const, text: "Sample data, not real spend" }
-      : { tone: "good" as const, text: `Live · updated ${now ? ago(freshest, now) : "…"}` };
+      : data.source === "demo"
+        ? { tone: "warn" as const, text: "Demo lake: 24 months of mock data through the real pipeline" }
+        : { tone: "good" as const, text: `Live · updated ${now ? ago(freshest, now) : "…"}` };
   const checks = failing
     ? { tone: "bad" as const, text: `${failing} quality check${failing > 1 ? "s" : ""} failing` }
     : {
@@ -217,7 +243,7 @@ export function Dashboard({ payload }: { payload: Payload }) {
         <div className="min-w-0">
           <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-6 pb-4 pt-6">
             <div className="flex items-start gap-2">
-              <Sheet>
+              <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
                 <SheetTrigger asChild>
                   <Button
                     variant="ghost"
@@ -244,11 +270,13 @@ export function Dashboard({ payload }: { payload: Payload }) {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Status {...dataStatus} />
               <Status {...checks} />
-              <Segmented<"live" | "sample">
+              <Segmented<Source>
                 label="Data source"
                 value={data.source}
-                options={{ live: "Live", sample: "Sample" }}
-                onChange={(v) => v !== data.source && router.push(sourceHref(v), { scroll: false })}
+                options={{ live: "Live", demo: "Demo", sample: "Sample" }}
+                onChange={(v) =>
+                  v !== data.source && startTransition(() => router.push(sourceHref(v), { scroll: false }))
+                }
               />
             </div>
           </header>

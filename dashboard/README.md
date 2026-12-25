@@ -14,22 +14,10 @@ bun run dev                     # http://localhost:3000
 | Mode | How | Data |
 |---|---|---|
 | Live | AWS credentials that can run Athena in the `helias-billing` workgroup, e.g. `AWS_PROFILE=helias-deployer bun run dev` | the gold tables, cached on the server |
-| Sample | `?source=sample`, or the Live/Sample switch in the header | 24 calendar months of deterministic mock history in the gold shapes, badged "Sample data" (see below) |
+| Demo | `?source=demo` | the demo lake tier (`demo_gold`): two years of mock provider data run through the real pipeline (`infra/billing/collectors/.../demo.py`), badged "Demo lake" |
+| Sample | `?source=sample`, or the source switch in the header | a small deterministic dataset in the gold shapes, generated in the app (no AWS), badged "Sample data" |
 
 If the live load fails, the page says why and links to sample mode.
-
-The sample never touches the lake: mock spend in the real bronze/silver/gold tables would be reported by the quality checks, reconciliation and month close as fact. It follows a fashion retailer's year rather than a straight line, so trends, spikes and troughs can be explored (`src/lib/sample.ts`, `demand()`):
-
-| Spikes | Troughs and steps down |
-|---|---|
-| Black Friday / Cyber week every November (search, fit-advisor, care-bot) | the post-holiday budget freeze in February |
-| the January returns wave (returns-ai ×2.5, care-bot) | the August lull |
-| fashion weeks in February and September (trend-radar, sketch-gen) | design's quiet December |
-| campaign copy before Black Friday and the spring launch (copywriter) | store-assist paused for six weeks |
-| month and quarter-end close (invoice-ai); quarterly planning (demand-ai) | prompt caching rolled out in the gateway (cost per token falls) |
-| a runaway retry loop in the LLM gateway (nine days at ×4) | copywriter moving gpt-4o → gpt-4.1-mini; Gemini 2.5 Pro cut by 40% (price effects) |
-
-Apps launch at different points across the two years and ramp in over a month; budgets are set per year from each team's median month plus 20%, so ordinary months land under budget and the spikes break through. Use the *Last 12 months* or *Last 24 months* range with the monthly grain, or *Same period last year* as the comparison, to see it.
 
 Environment variables (all optional):
 
@@ -61,7 +49,9 @@ Every chart has a tooltip; clicking a bar, tile or cell filters by it.
 ## How it works
 
 - **One load, client-side slicing.** The server reads each gold table in full (they are small aggregates) through Athena, encodes them column-wise (`lib/columnar.ts`) and sends them with the page. Filtering, grouping and comparing then happen in the browser (`lib/cube.ts`), so every interaction is instant and needs no query.
-- **Server cache.** `lib/gold.ts` keeps the last load in memory and refreshes it in the background after `GOLD_CACHE_TTL_MS` (stale-while-revalidate); concurrent requests share one in-flight load. `/api/data` returns the same payload as JSON.
+- **Reading Athena.** Results are read as the CSV Athena writes to S3, in one download (paging `GetQueryResults` 1,000 rows at a time takes minutes on two years of gold); the column types come from the query metadata.
+- **No round trip for a filter.** Filters and views only re-slice data already in the browser, so they change the URL through the History API (which Next keeps in sync with `useSearchParams`); only a change of source loads data. The decoded dataset is cached per payload.
+- **Server cache.** `lib/gold.ts` keeps the last load of each lake source (live, demo) in memory and refreshes it in the background after `GOLD_CACHE_TTL_MS` (stale-while-revalidate); concurrent requests share one in-flight load. `/api/data` returns the same payload as JSON.
 - **State in the URL.** View, date range, grain, comparison period, attribution basis, grouping, month and every dimension filter are URL parameters (`lib/filters.ts`), so a view can be bookmarked or shared and the back button works.
 - **As of usage day vs current org.** Gold keeps each line's team, app and cost center as of the usage day and also the current ones. The toggle switches every view between them, so a reorg shows history either way without rebuilding anything.
 - **Billed is the number of record.** Spend is billed USD after discounts; list cost is shown as context (discount KPI, list-price basis on Channels & price).

@@ -96,7 +96,7 @@ export function FilterBar({
         <DimensionFilter
           key={dim}
           dim={dim}
-          options={facet(data.spend, win, filters.dims, dim)}
+          options={() => facet(data.spend, win, filters.dims, dim)}
           selected={filters.dims[dim] ?? []}
           label={(v) => label(dim, v)}
           hint={(v) => hint(dim, v)}
@@ -259,26 +259,23 @@ function DimensionFilter({
   onChange,
 }: {
   dim: Dimension;
-  options: FacetOption[];
+  /** Computed only while the list is open: faceting every dimension on every render is the
+   * single biggest cost on a long history. */
+  options: () => FacetOption[];
   selected: string[];
   label: (v: string) => string;
   hint: (v: string) => string | undefined;
   onChange: (next: string[]) => void;
 }) {
   const name = DIMENSIONS[dim];
-  const toggle = (v: string) =>
-    onChange(selected.includes(v) ? selected.filter((s) => s !== v) : [...selected, v]);
-  const total = options.reduce((s, o) => s + o.usd, 0);
   const trigger =
     selected.length === 0 ? null : selected.length === 1 ? label(selected[0] ?? "") : `${selected.length}`;
-  const available = options.filter((o) => !o.empty).length;
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
           size="sm"
-          disabled={available === 0 && !selected.length}
           className={cn(
             "h-8 max-w-60 rounded-lg border-input bg-card px-2.5 text-[13px] font-normal shadow-[0_0.5px_1px_rgb(0_0_0/0.06)]",
             selected.length &&
@@ -298,85 +295,117 @@ function DimensionFilter({
         align="start"
         className="w-80 overflow-hidden rounded-xl p-0 shadow-[0_0_0_0.5px_rgb(0_0_0/0.08),0_12px_32px_rgb(0_0_0/0.14)]"
       >
-        {/* Plain substring search: fuzzy matching surprises ("care" would match "search · storefront"). */}
-        <Command
-          filter={(value, search) => (value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}
-        >
-          <div className="flex items-baseline justify-between px-3 pt-2.5 text-xs">
-            <span className="font-medium">{name}</span>
-            <span className="text-muted-foreground tabular-nums">
-              {selected.length
-                ? `${selected.length} of ${options.length} selected`
-                : `${available} with spend`}
-            </span>
-          </div>
-          <CommandInput placeholder={`Search ${name.toLowerCase()}…`} className="text-xs" />
-          <CommandList className="max-h-72">
-            <CommandEmpty className="py-4 text-xs">No {name.toLowerCase()} matches</CommandEmpty>
-            <CommandGroup>
-              {options.map((o) => {
-                const on = selected.includes(o.value);
-                const h = hint(o.value);
-                const share = total ? o.usd / total : 0;
-                return (
-                  <CommandItem
-                    key={o.value}
-                    value={`${label(o.value)} ${o.value} ${h ?? ""}`}
-                    onSelect={() => toggle(o.value)}
-                    className="items-start gap-2 text-xs"
-                  >
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "mt-0.5 grid size-3.5 shrink-0 place-items-center rounded-[3px] border",
-                        on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card",
-                      )}
-                    >
-                      {on && <Check className="size-2.5" strokeWidth={3} />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{label(o.value)}</span>
-                      {h && <span className="block truncate text-[11px] text-muted-foreground">{h}</span>}
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-0.5 pt-0.5">
-                      <span className="text-muted-foreground tabular-nums">
-                        {o.empty ? "no spend" : usd(o.usd)}
-                      </span>
-                      <span aria-hidden className="h-0.5 w-12 rounded-full bg-muted">
-                        <span
-                          className="block h-full rounded-full bg-chart-1"
-                          style={{ width: `${share * 100}%` }}
-                        />
-                      </span>
-                    </span>
-                    <span className="sr-only">{on ? ", selected" : ""}</span>
-                  </CommandItem>
-                );
-              })}
-            </CommandGroup>
-          </CommandList>
-          <div className="flex gap-1 border-t p-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="flex-1 text-xs"
-              disabled={available === 0}
-              onClick={() => onChange(options.filter((o) => !o.empty).map((o) => o.value))}
-            >
-              Select all
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="flex-1 text-xs"
-              disabled={!selected.length}
-              onClick={() => onChange([])}
-            >
-              Clear
-            </Button>
-          </div>
-        </Command>
+        <FilterOptions
+          name={name}
+          options={options}
+          selected={selected}
+          label={label}
+          hint={hint}
+          onChange={onChange}
+        />
       </PopoverContent>
     </Popover>
+  );
+}
+
+function FilterOptions({
+  name,
+  options: compute,
+  selected,
+  label,
+  hint,
+  onChange,
+}: {
+  name: string;
+  options: () => FacetOption[];
+  selected: string[];
+  label: (v: string) => string;
+  hint: (v: string) => string | undefined;
+  onChange: (next: string[]) => void;
+}) {
+  const options = compute();
+  const toggle = (v: string) =>
+    onChange(selected.includes(v) ? selected.filter((s) => s !== v) : [...selected, v]);
+  const total = options.reduce((s, o) => s + o.usd, 0);
+  const available = options.filter((o) => !o.empty).length;
+  return (
+    <>
+      {/* Plain substring search: fuzzy matching surprises ("care" would match "search · storefront"). */}
+      <Command
+        filter={(value, search) => (value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}
+      >
+        <div className="flex items-baseline justify-between px-3 pt-2.5 text-xs">
+          <span className="font-medium">{name}</span>
+          <span className="text-muted-foreground tabular-nums">
+            {selected.length ? `${selected.length} of ${options.length} selected` : `${available} with spend`}
+          </span>
+        </div>
+        <CommandInput placeholder={`Search ${name.toLowerCase()}…`} className="text-xs" />
+        <CommandList className="max-h-72">
+          <CommandEmpty className="py-4 text-xs">No {name.toLowerCase()} matches</CommandEmpty>
+          <CommandGroup>
+            {options.map((o) => {
+              const on = selected.includes(o.value);
+              const h = hint(o.value);
+              const share = total ? o.usd / total : 0;
+              return (
+                <CommandItem
+                  key={o.value}
+                  value={`${label(o.value)} ${o.value} ${h ?? ""}`}
+                  onSelect={() => toggle(o.value)}
+                  className="items-start gap-2 text-xs"
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "mt-0.5 grid size-3.5 shrink-0 place-items-center rounded-[3px] border",
+                      on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card",
+                    )}
+                  >
+                    {on && <Check className="size-2.5" strokeWidth={3} />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{label(o.value)}</span>
+                    {h && <span className="block truncate text-[11px] text-muted-foreground">{h}</span>}
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-0.5 pt-0.5">
+                    <span className="text-muted-foreground tabular-nums">
+                      {o.empty ? "no spend" : usd(o.usd)}
+                    </span>
+                    <span aria-hidden className="h-0.5 w-12 rounded-full bg-muted">
+                      <span
+                        className="block h-full rounded-full bg-chart-1"
+                        style={{ width: `${share * 100}%` }}
+                      />
+                    </span>
+                  </span>
+                  <span className="sr-only">{on ? ", selected" : ""}</span>
+                </CommandItem>
+              );
+            })}
+          </CommandGroup>
+        </CommandList>
+        <div className="flex gap-1 border-t p-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="flex-1 text-xs"
+            disabled={available === 0}
+            onClick={() => onChange(options.filter((o) => !o.empty).map((o) => o.value))}
+          >
+            Select all
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="flex-1 text-xs"
+            disabled={!selected.length}
+            onClick={() => onChange([])}
+          >
+            Clear
+          </Button>
+        </div>
+      </Command>
+    </>
   );
 }

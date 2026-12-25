@@ -173,7 +173,10 @@ export interface RestatementRow {
   deltaUsd: number;
 }
 
-export type Source = "live" | "sample";
+/** live: the real gold tables; demo: the demo lake tier (mock history run through the real
+ * pipeline); sample: generated in the app, no AWS. */
+export type Source = "live" | "demo" | "sample";
+export type LakeSource = Exclude<Source, "sample">;
 
 export interface Dataset {
   source: Source;

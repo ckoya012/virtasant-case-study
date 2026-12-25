@@ -6,6 +6,7 @@ import type {
   Dataset,
   DqRow,
   HealthRow,
+  LakeSource,
   MonthlyRow,
   ReconRow,
   SpendRow,
@@ -18,7 +19,11 @@ import type {
  * process. Gold changes at most every 5 minutes; after the first load, requests are served
  * from memory while one background refresh runs (stale-while-revalidate).
  */
-const GOLD = `"s3tablescatalog/helias-billing".gold`;
+/** The gold namespace of each lake tier (infra: lake.py LAKE_TIER). */
+const GOLD: Record<LakeSource, string> = {
+  live: `"s3tablescatalog/helias-billing".gold`,
+  demo: `"s3tablescatalog/helias-billing".demo_gold`,
+};
 const TTL_MS = Number(process.env.GOLD_CACHE_TTL_MS ?? 120_000);
 
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
@@ -188,23 +193,24 @@ async function optional(sql: string): Promise<Row[]> {
   }
 }
 
-async function load(): Promise<Dataset> {
+async function load(source: LakeSource): Promise<Dataset> {
+  const g = GOLD[source];
   const [sp, us, un, mo, bu, re, dqr, he, cl, rs] = await Promise.all([
-    query(`SELECT * FROM ${GOLD}.spend_daily`),
-    query(`SELECT * FROM ${GOLD}.usage_daily`),
-    query(`SELECT * FROM ${GOLD}.model_unit_cost_daily`),
-    query(`SELECT * FROM ${GOLD}.spend_monthly`),
-    query(`SELECT * FROM ${GOLD}.budget_monthly`),
-    query(`SELECT * FROM ${GOLD}.reconciliation_daily`),
+    query(`SELECT * FROM ${g}.spend_daily`),
+    query(`SELECT * FROM ${g}.usage_daily`),
+    query(`SELECT * FROM ${g}.model_unit_cost_daily`),
+    query(`SELECT * FROM ${g}.spend_monthly`),
+    query(`SELECT * FROM ${g}.budget_monthly`),
+    query(`SELECT * FROM ${g}.reconciliation_daily`),
     query(
-      `SELECT * FROM ${GOLD}.dq_results WHERE run_id = (SELECT max_by(run_id, run_at) FROM ${GOLD}.dq_results)`,
+      `SELECT * FROM ${g}.dq_results WHERE run_id = (SELECT max_by(run_id, run_at) FROM ${g}.dq_results)`,
     ),
-    optional(`SELECT * FROM ${GOLD}.pipeline_health`),
-    optional(`SELECT * FROM ${GOLD}.month_close`),
-    optional(`SELECT * FROM ${GOLD}.restatements`),
+    optional(`SELECT * FROM ${g}.pipeline_health`),
+    optional(`SELECT * FROM ${g}.month_close`),
+    optional(`SELECT * FROM ${g}.restatements`),
   ]);
   return {
-    source: "live",
+    source,
     loadedAt: new Date().toISOString(),
     spend: sp.map(spend),
     usage: us.map(usage),
@@ -235,15 +241,19 @@ async function load(): Promise<Dataset> {
   };
 }
 
-// One cache per process: Next bundles each route separately, so module state would be
-// duplicated per route. globalThis is shared.
+// One cache per process and lake tier: Next bundles each route separately, so module state would
+// be duplicated per route. globalThis is shared.
 type Cache = { data: Dataset | null; at: number; inflight: Promise<Dataset> | null };
-const shared = globalThis as { __heliasGold?: Cache };
-shared.__heliasGold ??= { data: null, at: 0, inflight: null };
-const cache: Cache = shared.__heliasGold;
+const shared = globalThis as { __heliasGold?: Record<LakeSource, Cache> };
+shared.__heliasGold ??= {
+  live: { data: null, at: 0, inflight: null },
+  demo: { data: null, at: 0, inflight: null },
+};
+const caches = shared.__heliasGold;
 
-function refresh(): Promise<Dataset> {
-  cache.inflight ??= load()
+function refresh(source: LakeSource): Promise<Dataset> {
+  const cache = caches[source];
+  cache.inflight ??= load(source)
     .then((data) => {
       cache.data = data;
       cache.at = Date.now();
@@ -255,17 +265,18 @@ function refresh(): Promise<Dataset> {
   return cache.inflight;
 }
 
-/** The live dataset; an empty one carrying `error` if Athena fails on a cold start. */
-export async function liveDataset(): Promise<Dataset> {
+/** A lake tier's gold tables; an empty dataset carrying `error` if Athena fails on a cold start. */
+export async function lakeDataset(source: LakeSource): Promise<Dataset> {
+  const cache = caches[source];
   if (cache.data) {
-    if (Date.now() - cache.at > TTL_MS) refresh().catch(() => {});
+    if (Date.now() - cache.at > TTL_MS) refresh(source).catch(() => {});
     return cache.data;
   }
   try {
-    return await refresh();
+    return await refresh(source);
   } catch (err) {
     return {
-      source: "live",
+      source,
       loadedAt: new Date().toISOString(),
       spend: [],
       usage: [],

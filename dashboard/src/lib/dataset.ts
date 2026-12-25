@@ -1,7 +1,7 @@
 import "server-only";
 
 import { type Columnar, encode } from "./columnar";
-import { liveDataset } from "./gold";
+import { lakeDataset } from "./gold";
 import { sampleDataset } from "./sample";
 import type { Dataset, Source } from "./types";
 
@@ -17,7 +17,7 @@ async function dataset(source: Source): Promise<Dataset> {
     shared.__heliasSample ??= sampleDataset();
     return shared.__heliasSample;
   }
-  return liveDataset();
+  return lakeDataset(source);
 }
 
 /** The dataset in columnar form for the browser. */
@@ -25,4 +25,9 @@ export async function payload(source: Source): Promise<Payload> {
   const { source: src, loadedAt, error, ...tables } = await dataset(source);
   const encoded = Object.fromEntries(Object.entries(tables).map(([k, v]) => [k, encode(v as object[])]));
   return { source: src, loadedAt, ...(error ? { error } : {}), tables: encoded as Payload["tables"] };
+}
+
+/** ?source=demo | sample; anything else is the real lake. */
+export function readSource(v: string | string[] | null | undefined): Source {
+  return v === "demo" || v === "sample" ? v : "live";
 }
