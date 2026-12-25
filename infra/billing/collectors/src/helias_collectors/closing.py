@@ -78,16 +78,16 @@ def differences(closed: list[Row], current: list[Row], logged: list[Row]) -> lis
 def _table(name: str, schema: pa.Schema) -> Any:  # noqa: ANN401 - pyiceberg Table
     cat = lake.catalog()
     try:
-        return cat.load_table(("gold", name))
+        return cat.load_table((lake.GOLD, name))
     except NoSuchTableError:
-        return cat.create_table(("gold", name), schema=schema, properties=lake.TABLE_PROPERTIES)
+        return cat.create_table((lake.GOLD, name), schema=schema, properties=lake.TABLE_PROPERTIES)
 
 
 def _totals(athena: Callable[[str], list[list[str | None]]], months: list[date]) -> list[Row]:
     in_months = ", ".join(f"DATE '{m.isoformat()}'" for m in months)
     rows = athena(f"""
 SELECT usage_month, team_env, cost_center, channel, sum(cost_usd), sum(list_cost_usd), sum(line_count)
-FROM {CATALOG}.gold.spend_daily WHERE usage_month IN ({in_months}) GROUP BY 1, 2, 3, 4""")  # noqa: S608 - constants
+FROM {CATALOG}.{lake.GOLD}.spend_daily WHERE usage_month IN ({in_months}) GROUP BY 1, 2, 3, 4""")  # noqa: S608 - constants
     return [{"usage_month": date.fromisoformat(r[0] or ""), "team_env": r[1], "cost_center": r[2], "channel": r[3],
              "spend_usd": float(r[4] or 0), "list_spend_usd": float(r[5] or 0), "line_count": int(r[6] or 0)}
             for r in rows[1:]]  # fmt: skip
@@ -115,7 +115,7 @@ def run(athena: Callable[[str], list[list[str | None]]], months: list[date], tod
         if restated:
             log.append(pa.Table.from_pylist([r | {"detected_at": now} for r in restated], schema=RESTATE_SCHEMA))
     boto3.client("cloudwatch").put_metric_data(
-        Namespace="Helias/Billing",
+        Namespace=lake.METRICS_NAMESPACE,
         MetricData=[{"MetricName": "Restatements", "Value": len(restated), "Unit": "Count"}],
     )
     return len(restated)

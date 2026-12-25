@@ -24,14 +24,16 @@ from pyiceberg.exceptions import NoSuchTableError
 from helias_collectors import contracts, lake, state
 from helias_collectors.sources import HEARTBEATS, SOURCES
 
-NAMESPACE: Final = "Helias/Billing"
+NAMESPACE: Final = lake.METRICS_NAMESPACE
 SAS_EXPIRY: Final = os.environ.get("AZURE_SAS_EXPIRY", "")  # ISO date, from billing/components/azure_focus.py
 HEALTH_EVERY_S: Final = 3600
 
 
 def _heartbeat(name: str) -> datetime | None:
     try:
-        body = boto3.client("s3").get_object(Bucket=lake.LANDING_BUCKET, Key=f"_state/heartbeat/{name}.json")["Body"]
+        body = boto3.client("s3").get_object(
+            Bucket=lake.LANDING_BUCKET, Key=f"{lake.STATE_PREFIX}heartbeat/{name}.json"
+        )["Body"]
     except ClientError:
         return None
     return datetime.fromisoformat(json.loads(body.read())["at"])
@@ -108,10 +110,10 @@ def run() -> int:
     last = state.load("pipeline_health").get("at")
     if not last or (now - datetime.fromisoformat(last)).total_seconds() >= HEALTH_EVERY_S:
         try:
-            table = cat.load_table(("gold", "pipeline_health"))
+            table = cat.load_table((lake.GOLD, "pipeline_health"))
         except NoSuchTableError:
             table = cat.create_table(
-                ("gold", "pipeline_health"), schema=contracts.PIPELINE_HEALTH, properties=lake.TABLE_PROPERTIES
+                (lake.GOLD, "pipeline_health"), schema=contracts.PIPELINE_HEALTH, properties=lake.TABLE_PROPERTIES
             )
         table.overwrite(pa.Table.from_pylist(health, schema=contracts.PIPELINE_HEALTH))
         state.save("pipeline_health", {"at": now.isoformat()})

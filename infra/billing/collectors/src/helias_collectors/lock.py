@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Final
 import boto3
 from botocore.exceptions import ClientError
 
-from helias_collectors.lake import LANDING_BUCKET
+from helias_collectors.lake import LANDING_BUCKET, LOCK_PREFIX
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -34,7 +34,7 @@ class LockBusyError(Exception):
 
 
 def _key(name: str) -> str:
-    return f"_locks/{name}.json"
+    return f"{LOCK_PREFIX}{name}.json"
 
 
 def _acquire(name: str, token: str) -> bool:

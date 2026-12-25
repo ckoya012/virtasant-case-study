@@ -47,6 +47,7 @@ virtasant-case-study/
             ├── medallion.py + sql/silver/*.sql + sql/gold/*.sql   bronze -> silver -> gold, incremental by month
             ├── history.py, changes.py, contracts.py               dated dimensions, changed partitions, table contracts
             ├── quality.py, monitor.py                             data-quality checks (Great Expectations), freshness metrics
+            ├── demo.py                                             the demo lake tier: two years of mock provider data
             └── lake.py, lock.py, state.py, handler.py             Iceberg helpers, run lock, state, entry points
 ```
 
@@ -117,9 +118,15 @@ Bronze rules: polling sources re-read 7 whole UTC days, write only changed rows,
 - **Contracts and atomic writes.** Contracts (`contracts.py`) fix every silver and gold table's columns and types; drift fails the run. Every write is Athena `UNLOAD` → contract cast → one PyIceberg replace of the affected partitions.
 - **Quality and freshness.** Data-quality checks run on Great Expectations (`quality.py`) after every refresh that writes gold: 29 expectations in 10 checks, on Athena aggregates (conservation from staging to silver to gold, monthly = daily) and on the rebuilt months' silver and gold rows (unique line ids, USD on every line, valid values and name patterns, exact drivers, model mapping, attribution coverage, reconciliation). Each expectation appends a row to `gold.dq_results`; failures fail the refresh and are alarmed. Freshness and liveness metrics (`monitor.py`) are published every run and alarmed against each source's SLA.
 
-### 3.4. Dashboard (`dashboard/`)
+### 3.4. Demo lake tier (`demo.py`)
 
-A Next.js 16 / React 19 app, ten views over gold: overview, spend breakdown, usage, spend drivers, channels & price, budgets, waste, attribution, trust, explore. The server reads every gold table in full through Athena (they are small aggregates), keeps it in a stale-while-revalidate cache and sends it column-encoded with the page; all filtering and grouping then runs in the browser, and every piece of view state lives in the URL. An As-of/Current toggle switches between the org as it was on the usage day and as it is now (the dated attribution in gold), so a reorg needs no rebuild. `?source=sample` serves a deterministic sample dataset in the same shapes, always badged. It is not deployed; it runs locally with read access to the Athena workgroup.
+Two years of mock history run through the real pipeline, kept apart from real data. `LAKE_TIER=demo` (read once in `lake.py`) moves every namespace (`demo_bronze`, `demo_silver`, `demo_gold`), the landing prefix (`demo/`), state, locks, the dimension files (`_dims/demo/`) and the CloudWatch namespace (`Helias/BillingDemo`, which no alarm watches); unset, everything is as before, so the deployed Lambdas are unaffected.
+
+`python -m helias_collectors.demo` builds raw rows in each provider's own shape from the real bronze lines (the hourly dummy traffic) used as templates, so every column is what the provider sends and the silver SQL and attribution rules apply unchanged. Each template is repeated for every day since 2025-01-01, quantity and cost scaled together by the app's target spend, annual growth (launches ramp in), a fashion retailer's calendar (Black Friday, the January returns wave, fashion weeks, month and quarter close, the February freeze, the August lull) and one-off events (a runaway retry loop, a prompt-caching rollout, a model migration, a paused app, a vendor price cut, two days where billing and the usage API disagree). GCP lines, with no real rows yet, are built from the collector's schema; FX is the real Bank of Canada history. The demo dimension files carry budgets sized to the demo, raised from 2026-01-01 in a second dated version. It then runs the real refresh, Great Expectations checks, month close and monitor. `--restate 2025-10` redelivers one CUR billing period with a 3% credit and runs the incremental refresh, which rebuilds only that month and logs the change to the closed month in `demo_gold.restatements`. The demo is generated from a workstation; nothing schedules it.
+
+### 3.5. Dashboard (`dashboard/`)
+
+A Next.js 16 / React 19 app, ten views over gold: overview, spend breakdown, usage, spend drivers, channels & price, budgets, waste, attribution, trust, explore. The server reads every gold table in full through Athena (they are small aggregates), keeps it in a stale-while-revalidate cache and sends it column-encoded with the page; all filtering and grouping then runs in the browser, and every piece of view state lives in the URL. An As-of/Current toggle switches between the org as it was on the usage day and as it is now (the dated attribution in gold), so a reorg needs no rebuild. Three sources, all badged: live (`gold`), demo (`demo_gold`, the demo tier through the same Athena path) and sample (generated in the app, no AWS). Athena results are read as the result CSV from S3 in one download. Filters and views change the URL through the History API, without a server round trip, because they only re-slice data already in the browser. It is not deployed; it runs locally with read access to the Athena workgroup.
 
 ## 4. Data Stores
 
@@ -137,6 +144,8 @@ Provider originals exactly as received (gzipped API JSON, export Parquet), under
 | `silver` | `fx_daily`, `dim_team_env`, `dim_app`, `dim_scope`, `dim_key`, `dim_model` | a currency-day rate; dated reference rows (`valid_from`/`valid_to`) for team envs, apps and scopes; keys (own from/to); the model catalog |
 | `gold` | `spend_daily` | day × channel × team env × app × model × token type × attribution (the central fact; `grain_key`, as-of and `current_*` attribution, billed / list / discount USD) |
 | `gold` | `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily`, `dq_results`, `pipeline_health` | usage per day and app; billed and list $/1M per day, channel and model; team env × month budget vs actual (budget as of the month); usage vs billing API per day and model; one row per expectation per run; freshness per source and collector |
+
+The demo tier mirrors these as `demo_bronze`, `demo_silver` and `demo_gold` (see 3.4), with its originals under `landing/demo/`.
 
 Queried through the Glue federated catalog `s3tablescatalog` (IAM access control) in Athena workgroup `helias-billing`; results in `helias-athena-results-<account>` (30-day expiry). Athena can't create views over S3 Tables, so analysis starting points are saved queries (`helias gold/*`).
 

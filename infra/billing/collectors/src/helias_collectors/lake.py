@@ -31,7 +31,20 @@ if TYPE_CHECKING:
 
 REGION: Final = os.environ.get("AWS_REGION", "us-east-1")
 TABLE_BUCKET_ARN: Final = os.environ["TABLE_BUCKET_ARN"]
-NAMESPACE: Final = os.environ.get("NAMESPACE", "bronze")  # the bronze tier
+# The lake tier. Unset: the real lake (bronze / silver / gold). LAKE_TIER=demo: a separate set of
+# namespaces (demo_bronze / demo_silver / demo_gold) with its own landing prefix, state, locks,
+# dimension files and CloudWatch namespace, so mock history runs through the real pipeline
+# without touching real data, real checks or the alarms. See demo.py.
+TIER: Final = os.environ.get("LAKE_TIER", "")
+_P: Final = f"{TIER}_" if TIER else ""
+NAMESPACE: Final = os.environ.get("NAMESPACE", f"{_P}bronze")  # the bronze tier
+SILVER: Final = f"{_P}silver"
+GOLD: Final = f"{_P}gold"
+LANDING_PREFIX: Final = f"{TIER}/" if TIER else ""  # originals: <prefix><provider>/<dataset>/...
+STATE_PREFIX: Final = f"_state/{TIER}/" if TIER else "_state/"
+LOCK_PREFIX: Final = f"_locks/{TIER}/" if TIER else "_locks/"
+DIMS_PREFIX: Final = f"_dims/{TIER}/" if TIER else "_dims/"
+METRICS_NAMESPACE: Final = "Helias/BillingDemo" if TIER else "Helias/Billing"  # no alarms watch the demo
 LANDING_BUCKET: Final = os.environ["LANDING_BUCKET"]
 
 # Pinned rather than left to the PyIceberg default: zstd gives the smallest files for
@@ -189,14 +202,14 @@ def replace_period(name: str, data: pa.Table, period: str, source: str) -> int:
 def heartbeat(name: str) -> None:
     """Record that a collector run finished (the freshness monitor reads these)."""
     boto3.client("s3").put_object(
-        Bucket=LANDING_BUCKET, Key=f"_state/heartbeat/{name}.json",
+        Bucket=LANDING_BUCKET, Key=f"{STATE_PREFIX}heartbeat/{name}.json",
         Body=json.dumps({"at": now().isoformat()}).encode(), ContentType="application/json",
     )  # fmt: skip
 
 
 def land(provider: str, dataset: str, payload: object, at: datetime) -> str:
     """Keep the provider's original response, gzipped, under landing/<provider>/<dataset>/dt=..."""
-    key = f"{provider}/{dataset}/dt={at:%Y-%m-%d}/{at:%H%M%S}.json.gz"
+    key = f"{LANDING_PREFIX}{provider}/{dataset}/dt={at:%Y-%m-%d}/{at:%H%M%S}.json.gz"
     boto3.client("s3").put_object(
         Bucket=LANDING_BUCKET,
         Key=key,

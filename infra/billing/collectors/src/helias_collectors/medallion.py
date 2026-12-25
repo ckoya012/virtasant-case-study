@@ -50,8 +50,8 @@ WORKGROUP: Final = os.environ.get("ATHENA_WORKGROUP", "helias-billing")
 RESULTS_BUCKET: Final = os.environ.get("ATHENA_RESULTS_BUCKET", "")
 HISTORY_START: Final = date.fromisoformat(os.environ.get("HISTORY_START", "2026-01-01"))
 BRONZE: Final = lake.NAMESPACE
-SILVER: Final = "silver"
-GOLD: Final = "gold"
+SILVER: Final = lake.SILVER
+GOLD: Final = lake.GOLD
 CATALOG: Final = '"s3tablescatalog/helias-billing"'
 STATE: Final = "medallion"
 

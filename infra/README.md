@@ -179,6 +179,19 @@ Outside Pulumi (one-time, Pulumi can't do these):
 - Turn on the GCP Cloud Billing **Detailed usage cost** export for each billing account (Console → Billing → Billing export) to that account's `helias_billing` dataset (see `platforms.gcp.billing_export_projects`). Cloud Billing has no API for it.
 - Run an export now instead of waiting for the daily schedule: `az rest --method post --url "https://management.azure.com$(pulumi -C azure stack output cost_export_scope)/providers/Microsoft.CostManagement/exports/helias-focus-daily/run?api-version=2025-03-01"`.
 
+### Demo lake tier
+
+Two years of mock history through the real pipeline, for showing trends and every pipeline step (attribution, FX, the Great Expectations checks, month close, restatements) without touching real data. Everything lives in the `demo_*` namespaces, `landing/demo/`, `_state/demo/`, `_locks/demo/` and `_dims/demo/`; metrics go to `Helias/BillingDemo`, which no alarm watches. From `infra/billing/collectors`, with the same environment as the collectors (`TABLE_BUCKET_ARN`, `LANDING_BUCKET`, `ATHENA_RESULTS_BUCKET`, `ATHENA_WORKGROUP`) and an AWS profile:
+
+```sh
+export LAKE_TIER=demo HISTORY_START=2025-01-01
+.venv/bin/python -m helias_collectors.demo --reset            # drop the demo tier, generate, refresh (about 4 min)
+.venv/bin/python -m helias_collectors.demo --refresh-only     # re-run the pipeline over the existing demo bronze
+.venv/bin/python -m helias_collectors.demo --restate 2025-10  # a provider credit to a closed month: logged as a restatement
+```
+
+The generator reads real bronze only as templates (the shape of every provider line) and refuses to run without `LAKE_TIER=demo`. The rules it follows (the retail calendar, launches, events, model choice) are in `demo.py` and tested in `tests/test_demo.py`. The dashboard shows the result as its Demo source.
+
 ## Local configuration (not in git)
 
 The repository describes the fictional company; this deployment's real account identifiers live in files that `.gitignore` keeps out. Each has a committed example to copy:

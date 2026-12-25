@@ -12,13 +12,13 @@ from typing import Any
 import boto3
 from botocore.exceptions import ClientError
 
-from helias_collectors.lake import LANDING_BUCKET
+from helias_collectors.lake import LANDING_BUCKET, STATE_PREFIX
 
 type State = dict[str, Any]
 
 
 def _key(source: str) -> str:
-    return f"_state/{source}.json"
+    return f"{STATE_PREFIX}{source}.json"
 
 
 def load(source: str) -> State:

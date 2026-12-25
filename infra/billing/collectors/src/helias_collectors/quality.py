@@ -54,7 +54,7 @@ if TYPE_CHECKING:
     import pandas as pd
 
 CATALOG: Final = '"s3tablescatalog/helias-billing"'
-NAMESPACE: Final = "Helias/Billing"
+NAMESPACE: Final = lake.METRICS_NAMESPACE
 ATTRIBUTION_WARN: Final = 0.10
 TOLERANCE: Final = 1e-9  # relative, against max(1, |a|, |b|): float sums, not money rounding
 
@@ -211,7 +211,7 @@ def _frames(
 ) -> dict[str, pd.DataFrame]:
     import pandas as pd  # noqa: PLC0415 - comes with Great Expectations
 
-    s, g = f"{CATALOG}.silver", f"{CATALOG}.gold"
+    s, g = f"{CATALOG}.{lake.SILVER}", f"{CATALOG}.{lake.GOLD}"
     in_months = ", ".join(f"DATE '{m.isoformat()}'" for m in months)
     frames: dict[str, pd.DataFrame] = {}
 
@@ -296,13 +296,13 @@ FULL JOIN sm ON sm.m = coalesce(sc.m, gs.m, su.m, gu.m)"""  # noqa: S608
         return tbl.scan(row_filter=In(term="usage_month", literals=set(wanted)), selected_fields=fields).to_pandas()
 
     cost = scan(
-        "silver", "cost_line",
+        lake.SILVER, "cost_line",
         ("line_id", "usage_month", "provider", "attribution", "token_type", "currency", "team_env", "app_id",
          "cost_usd", "model_mapped"),
     )  # fmt: skip
     frames["cost_line"] = cost
     frames["usage_line"] = scan(
-        "silver", "usage_line", ("line_id", "provider", "attribution", "model_mapped", *TOKEN_COLUMNS)
+        lake.SILVER, "usage_line", ("line_id", "provider", "attribution", "model_mapped", *TOKEN_COLUMNS)
     )
     if not cost.empty:
         no_app = cost["cost_usd"].where(cost["attribution"].isin(["team-scope", "unattributed"]), 0.0)
@@ -316,7 +316,7 @@ FULL JOIN sm ON sm.m = coalesce(sc.m, gs.m, su.m, gu.m)"""  # noqa: S608
             }
         )
     monthly = scan(
-        "gold", "spend_monthly",
+        lake.GOLD, "spend_monthly",
         ("grain_key", "usage_month", "spend_usd", "prev_spend_usd", "volume_usd", "price_usd", "new_usd",
          "stopped_usd", "other_usd"),
     )  # fmt: skip
@@ -326,7 +326,7 @@ FULL JOIN sm ON sm.m = coalesce(sc.m, gs.m, su.m, gu.m)"""  # noqa: S608
         frames["spend_monthly"] = pd.DataFrame(
             {"scope": monthly["usage_month"].astype(str) + ":" + monthly["grain_key"].str[:8], "abs_residual": residual}
         )
-    recon = scan("gold", "reconciliation_daily", ("usage_date", "channel", "model", "status"))
+    recon = scan(lake.GOLD, "reconciliation_daily", ("usage_date", "channel", "model", "status"))
     if not recon.empty:
         settled = recon[recon["status"] != "provisional"]
         frames["reconciliation"] = pd.DataFrame(
@@ -369,9 +369,11 @@ def _record(results: list[Result]) -> None:
     ]
     cat = lake.catalog()
     try:
-        table = cat.load_table(("gold", "dq_results"))
+        table = cat.load_table((lake.GOLD, "dq_results"))
     except NoSuchTableError:
-        table = cat.create_table(("gold", "dq_results"), schema=contracts.DQ_RESULTS, properties=lake.TABLE_PROPERTIES)
+        table = cat.create_table(
+            (lake.GOLD, "dq_results"), schema=contracts.DQ_RESULTS, properties=lake.TABLE_PROPERTIES
+        )
     if rows:
         table.append(pa.Table.from_pylist(rows, schema=contracts.DQ_RESULTS))
     boto3.client("cloudwatch").put_metric_data(

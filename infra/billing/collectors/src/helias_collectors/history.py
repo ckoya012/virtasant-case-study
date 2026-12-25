@@ -32,9 +32,9 @@ from helias_collectors import lake
 if TYPE_CHECKING:
     from pyiceberg.table import Table
 
-DIMS_OBJECTS: Final = ("_dims/helias-dims.json", "_dims/key-lookup.json")
+DIMS_OBJECTS: Final = (f"{lake.DIMS_PREFIX}helias-dims.json", f"{lake.DIMS_PREFIX}key-lookup.json")
 BEGINNING: Final = date(1970, 1, 1)
-SILVER: Final = "silver"
+SILVER: Final = lake.SILVER
 SNAPSHOTS: Final = "registry_snapshots"
 
 type Row = dict[str, Any]
@@ -218,7 +218,7 @@ def refresh_dims(today: date) -> DimsChange:
     """Rebuild the silver dimensions from bronze snapshots; report the earliest affected day."""
     sync_snapshots()
     snaps = snapshots()
-    dims_versions = snaps.get("_dims/helias-dims.json", [])
+    dims_versions = snaps.get(DIMS_OBJECTS[0], [])
     if not dims_versions:
         return DimsChange(changed=False, affected_from=None)
     affected: list[date] = []
@@ -235,7 +235,7 @@ def refresh_dims(today: date) -> DimsChange:
             _write(name, new)
 
     # Keys: current only, dated by their own from/to. A new or changed key applies from its from date.
-    key_versions = snaps.get("_dims/key-lookup.json") or dims_versions
+    key_versions = snaps.get(DIMS_OBJECTS[1]) or dims_versions
     keys = key_versions[-1][1].get("keys", [])
     ids = [(k["provider"], k["key_id"]) for k in keys]
     if dupes := sorted({i for i in ids if ids.count(i) > 1}):
