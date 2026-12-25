@@ -18,6 +18,7 @@ SELECT
     ConsumedUnit AS usage_unit,
     CASE WHEN lower(x_SkuMeterName) LIKE '%token%' THEN CAST(ConsumedQuantity AS double) END AS tokens,
     CAST(BilledCost AS double) AS cost,
+    CAST(ListCost AS double) AS list_cost,
     upper(BillingCurrency) AS currency,
     'azure_costs' AS bronze_table,
     CAST(NULL AS varchar) AS bronze_row_key,

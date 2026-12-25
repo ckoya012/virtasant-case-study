@@ -17,6 +17,7 @@ SELECT
     'requests' AS usage_unit,
     CAST(NULL AS double) AS tokens,
     amount / 100e0 AS cost,
+    list_amount / 100e0 AS list_cost,
     upper(currency) AS currency,
     'anthropic_cost' AS bronze_table,
     _row_key AS bronze_row_key,

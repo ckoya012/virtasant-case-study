@@ -124,7 +124,7 @@ Upserts write only new rows and rows whose provider data (`raw`) changed, so re-
 |------|-------|------|-----------|
 | Landing | S3 `helias-billing-landing-<account>` | Provider originals, untouched (API JSON gzipped, export Parquet as delivered) | collectors, CUR |
 | Bronze | S3 Tables `bronze.*` | Typed 1:1 with each provider + lineage (`raw`, `_row_key`, `_ingested_at`, `_source`); provider units as sent (Claude cents) | collectors |
-| Silver | `silver.cost_line`, `silver.usage_line`, `silver.fx_daily`, `silver.dim_*` | Conformed lines across providers: attribution, canonical model and vendor, token type, normalized tokens (uncached vs cached input), cost in major units and USD, retired-key flag, bronze lineage | `refresh-medallion` |
+| Silver | `silver.cost_line`, `silver.usage_line`, `silver.fx_daily`, `silver.dim_*` | Conformed lines across providers: attribution, canonical model and vendor, token type, normalized tokens (uncached vs cached input), cost in major units and USD, list cost (before discounts, credits and free tiers: OpenAI `list_amount`, Claude `list_amount`, FOCUS `ListCost`, GCP cost before credits, CUR public on-demand cost), retired-key flag, bronze lineage | `refresh-medallion` |
 | Gold | `gold.spend_daily`, `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily`, `pipeline_health` | Business aggregates for the brief's questions | `refresh-medallion` |
 
 `refresh-medallion` (every 5 minutes) loads `landing/_dims/helias-dims.json` (written by `pulumi up` from the registry, `key-lookup.csv` and the stacks' outputs, including Bedrock application inference profile ARNs and Foundry resource names) into `silver.dim_*`, refusing duplicate join keys. It rebuilds a silver source when its bronze snapshot changed, everything when dims, FX, SQL or the date changed, and gold after any silver change. Every write is atomic: Athena `UNLOAD`s Parquet, then PyIceberg replaces the window (first day of last month on; `{"full": true}` for all) in one snapshot. A source whose SQL fails is reported and retried; the others proceed. SQL: `collectors/src/helias_collectors/sql/{silver,gold}/*.sql`; shared rules (attribution, model, vendor, token type) in `medallion.py`. Saved Athena queries `helias gold/*` are starting points.
@@ -133,7 +133,9 @@ Attribution (`attribution`), first match wins: `api-key` (OpenAI, Claude), `reso
 
 Bronze sync rules: OpenAI and Claude windows are re-read from UTC midnight 7 days back; rows the provider no longer returns inside the window are deleted (an empty read never deletes). GCP rows are keyed on content plus occurrence (identical export rows are separate charges). CUR and Azure replace their billing period per delivery; Azure also exports last month monthly (`helias-focus-lastmonth`) so month-end adjustments land. Bedrock includes Marketplace models (Claude on Bedrock bills under a Marketplace product code).
 
-Checks that must hold (run after changes): bronze total = silver total = gold total per source; one silver line per bronze line; `gold.reconciliation_daily` all `match` except today's `provisional`; `gold.pipeline_health.lines_missing_fx` = 0.
+Billed cost (`cost_usd`) is the number of record; `list_cost_usd` and `discount_usd` show what was given away (e.g. OpenAI's complimentary tokens bill $0 at a non-zero list price), and `list_usd_per_mtok` compares channels even when one is free.
+
+Checks that must hold (run after changes): bronze total = silver total = gold total per source, for billed and for list cost; one silver line per bronze line; `gold.reconciliation_daily` all `match` except today's `provisional`; `gold.pipeline_health.lines_missing_fx` = 0.
 
 Cost allocation tags `app-id`, `cost-center`, `env`, `team` (+ `accountTag/`, `iamPrincipal/app-id`) are activated (`billing/components/cur_export.py`); AWS applies them to CUR going forward only, which is why Bedrock is attributed by inference profile ARN.
 

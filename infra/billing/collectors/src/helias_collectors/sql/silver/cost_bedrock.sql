@@ -31,6 +31,8 @@ SELECT
         END
     END AS tokens,
     line_item_unblended_cost AS cost,
+    -- Public on-demand price; 0 for Marketplace lines (Claude on Bedrock), where billed is the list price.
+    coalesce(nullif(pricing_public_on_demand_cost, 0), line_item_unblended_cost) AS list_cost,
     upper(line_item_currency_code) AS currency,
     'aws_cur' AS bronze_table,
     CAST(NULL AS varchar) AS bronze_row_key,

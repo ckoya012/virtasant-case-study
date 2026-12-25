@@ -18,6 +18,7 @@ SELECT
     usage_unit,
     CASE WHEN lower(sku_description) LIKE '%token%' THEN usage_amount END AS tokens,
     coalesce(cost, 0) + coalesce(credits_amount, 0) AS cost,
+    coalesce(cost, 0) AS list_cost,  -- before credits (free tier, promotions)
     upper(currency) AS currency,
     'gcp_billing' AS bronze_table,
     _row_key AS bronze_row_key,

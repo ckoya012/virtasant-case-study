@@ -17,6 +17,7 @@ SELECT
     quantity_unit AS usage_unit,
     CASE WHEN quantity_unit = 'tokens' THEN quantity END AS tokens,
     amount AS cost,
+    list_amount AS list_cost,  -- before discounts and complimentary tokens (amount can be 0)
     upper(currency) AS currency,
     'openai_costs' AS bronze_table,
     _row_key AS bronze_row_key,

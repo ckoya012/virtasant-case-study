@@ -95,7 +95,7 @@ Each makes a team env a native billing boundary (AWS account under an OU, Azure 
 
 Bronze rules: polling sources re-read 7 whole UTC days, write only changed rows, and delete rows the provider no longer returns in that window (never on an empty read); GCP rows are keyed on content plus occurrence; CUR and Azure replace their billing period per delivery. One run per collector at a time (S3 conditional-write lock), since Iceberg accepts concurrent appends.
 
-**Conforming (silver)** and **aggregates (gold)**: `refresh-medallion` every 5 minutes, only when something changed (bronze snapshots, dims, FX, SQL or the date). Silver applies one set of rules in `medallion.py`: attribution (api-key → tag/label → the app's own resource id → app project → team scope → unattributed), canonical model and vendor (the same model through different channels gets one name), token type, normalized tokens (uncached vs cached input), cost in major units and USD at the day's rate, retired-key flag, lineage to bronze. Gold answers the brief's questions. Every write is Athena `UNLOAD` to Parquet then one PyIceberg replace of the window, so readers never see a partial table. Invariants checked after changes: bronze = silver = gold totals per source; one silver line per bronze line; reconciliation all `match` on settled days; no spend without an FX rate.
+**Conforming (silver)** and **aggregates (gold)**: `refresh-medallion` every 5 minutes, only when something changed (bronze snapshots, dims, FX, SQL or the date). Silver applies one set of rules in `medallion.py`: attribution (api-key → tag/label → the app's own resource id → app project → team scope → unattributed), canonical model and vendor (the same model through different channels gets one name), token type, normalized tokens (uncached vs cached input), cost in major units and USD at the day's rate, list cost before discounts and free tiers (from each provider's own list-price field), retired-key flag, lineage to bronze. Gold answers the brief's questions. Every write is Athena `UNLOAD` to Parquet then one PyIceberg replace of the window, so readers never see a partial table. Invariants checked after changes: bronze = silver = gold totals per source; one silver line per bronze line; reconciliation all `match` on settled days; no spend without an FX rate.
 
 ## 4. Data Stores
 
@@ -166,7 +166,6 @@ Testing: no automated suites. Pipeline changes are verified against live data wi
 - Pending first deliveries: GCP billing exports (Gemini / Vertex rows), Azure last-month export (first run early next month).
 - Pending quotas: GCP billing project links (7 team projects unbilled), Azure subscription limit (2 team envs deferred), AWS Lambda concurrency (10 → 1000).
 - Cost allocation tags apply to CUR going forward only: Bedrock is attributed by inference profile ARN meanwhile.
-- OpenAI's Costs API reports $0 for very small line items; a list-price estimate from usage tokens could fill that.
 - Silver older than the refresh window keeps the attribution it had when built; rebuild with `{"full": true}` after registry changes that should apply to history.
 - A presentation layer over gold (a dashboard was prototyped and removed, to be reassessed).
 - CI (lint, type checks, `pulumi preview`, SQL tests against fixtures) and alarms on `pipeline_health`.

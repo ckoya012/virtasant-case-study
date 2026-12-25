@@ -3,6 +3,7 @@
 WITH c AS (
     SELECT usage_date, provider, model, model_vendor,
            sum(cost_usd) AS cost_usd,
+           sum(list_cost_usd) AS list_cost_usd,
            sum(tokens) AS billed_tokens,
            sum(CASE WHEN token_type = 'input' THEN cost_usd END) AS input_cost_usd,
            sum(CASE WHEN token_type = 'input' THEN tokens END) AS input_tokens,
@@ -27,11 +28,14 @@ SELECT
     CASE WHEN c.provider IN ('bedrock', 'azure-openai', 'vertex') THEN 'cloud' ELSE 'direct' END AS channel_type,
     c.model, c.model_vendor,
     c.cost_usd,
+    c.list_cost_usd,
     c.billed_tokens,
     u.usage_tokens,
     coalesce(nullif(c.billed_tokens, 0), u.usage_tokens) AS tokens,
     u.requests,
     c.cost_usd / nullif(coalesce(nullif(c.billed_tokens, 0), u.usage_tokens), 0) * 1e6 AS usd_per_mtok,
+    -- Comparable across channels even when one gives the work away (free tiers, credits).
+    c.list_cost_usd / nullif(coalesce(nullif(c.billed_tokens, 0), u.usage_tokens), 0) * 1e6 AS list_usd_per_mtok,
     c.input_cost_usd / nullif(c.input_tokens, 0) * 1e6 AS input_usd_per_mtok,
     c.output_cost_usd / nullif(c.output_tokens, 0) * 1e6 AS output_usd_per_mtok,
     c.cost_usd / nullif(u.requests, 0) AS usd_per_request

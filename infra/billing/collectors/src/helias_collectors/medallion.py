@@ -68,7 +68,16 @@ SOURCES: Final = {
     "openai_usage": ("usage_openai", "usage_line"),
     "anthropic_usage": ("usage_anthropic", "usage_line"),
 }
-COST_CARRY: Final = ("charge_type", "token_type_raw", "usage_quantity", "usage_unit", "tokens", "cost", "currency")
+COST_CARRY: Final = (
+    "charge_type",
+    "token_type_raw",
+    "usage_quantity",
+    "usage_unit",
+    "tokens",
+    "cost",
+    "list_cost",
+    "currency",
+)
 USAGE_CARRY: Final = ("input_tokens", "cached_input_tokens", "cache_write_tokens", "output_tokens", "requests")
 # gold table -> its date column (the replaced window)
 GOLD_TABLES: Final = {
@@ -238,7 +247,9 @@ SELECT
     e.*,
     {TOKEN_TYPE_SQL.replace("§", "e.token_type_raw")} AS token_type,
     fx.units_per_usd,
-    e.cost / fx.units_per_usd AS cost_usd
+    e.cost / fx.units_per_usd AS cost_usd,
+    -- List price (before discounts, credits, free tiers): billed cost is the number of record.
+    e.list_cost / fx.units_per_usd AS list_cost_usd
 FROM ({_enrich(stg, COST_CARRY)}) AS e
 LEFT JOIN {fx} AS fx ON fx.currency = e.currency AND fx.rate_date = e.usage_date
 """  # noqa: S608 - constants only
