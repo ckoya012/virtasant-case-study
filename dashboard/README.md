@@ -14,9 +14,22 @@ bun run dev                     # http://localhost:3000
 | Mode | How | Data |
 |---|---|---|
 | Live | AWS credentials that can run Athena in the `helias-billing` workgroup, e.g. `AWS_PROFILE=helias-deployer bun run dev` | the gold tables, cached on the server |
-| Sample | `?source=sample`, or the Live/Sample switch in the header | a deterministic 210-day dataset in the gold shapes, badged "Sample data" |
+| Sample | `?source=sample`, or the Live/Sample switch in the header | 24 calendar months of deterministic mock history in the gold shapes, badged "Sample data" (see below) |
 
 If the live load fails, the page says why and links to sample mode.
+
+The sample never touches the lake: mock spend in the real bronze/silver/gold tables would be reported by the quality checks, reconciliation and month close as fact. It follows a fashion retailer's year rather than a straight line, so trends, spikes and troughs can be explored (`src/lib/sample.ts`, `demand()`):
+
+| Spikes | Troughs and steps down |
+|---|---|
+| Black Friday / Cyber week every November (search, fit-advisor, care-bot) | the post-holiday budget freeze in February |
+| the January returns wave (returns-ai ×2.5, care-bot) | the August lull |
+| fashion weeks in February and September (trend-radar, sketch-gen) | design's quiet December |
+| campaign copy before Black Friday and the spring launch (copywriter) | store-assist paused for six weeks |
+| month and quarter-end close (invoice-ai); quarterly planning (demand-ai) | prompt caching rolled out in the gateway (cost per token falls) |
+| a runaway retry loop in the LLM gateway (nine days at ×4) | copywriter moving gpt-4o → gpt-4.1-mini; Gemini 2.5 Pro cut by 40% (price effects) |
+
+Apps launch at different points across the two years and ramp in over a month; budgets are set per year from each team's median month plus 20%, so ordinary months land under budget and the spikes break through. Use the *Last 12 months* or *Last 24 months* range with the monthly grain, or *Same period last year* as the comparison, to see it.
 
 Environment variables (all optional):
 

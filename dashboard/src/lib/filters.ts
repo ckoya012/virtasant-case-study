@@ -27,6 +27,8 @@ export const RANGES = {
   lm: "Last month",
   qtd: "Quarter to date",
   ytd: "Year to date",
+  "12m": "Last 12 months",
+  "24m": "Last 24 months",
   all: "All time",
 } as const;
 export type Range = keyof typeof RANGES;
@@ -97,9 +99,20 @@ export function window(range: Range, latest: string, earliest: string): [string,
     }
     case "ytd":
       return [`${y}-01-01`, latest];
+    case "12m":
+      return [monthsBack(latest, 11), latest];
+    case "24m":
+      return [monthsBack(latest, 23), latest];
     case "all":
       return [earliest, latest];
   }
+}
+
+/** The first of the month `n` months before `d`'s month: whole calendar months in a range. */
+function monthsBack(d: string, n: number): string {
+  const x = new Date(`${monthStart(d)}T00:00:00Z`);
+  x.setUTCMonth(x.getUTCMonth() - n);
+  return iso(x.getTime());
 }
 
 /** The comparison window: the same length just before, or the same dates a year earlier. */

@@ -163,7 +163,12 @@ export function DriversView({ data, filters, latest, set }: ViewProps) {
           />
         }
       >
-        <p className="mb-3 text-sm font-medium text-foreground">{verdict(d)}</p>
+        <p className="mb-3 text-sm font-medium text-foreground">
+          {verdict(d)}
+          {partialNote(month, latest) && (
+            <span className="ml-1 font-normal text-muted-foreground">{partialNote(month, latest)}</span>
+          )}
+        </p>
         {these.length ? (
           <EChart option={waterfall} height={320} label="Spend bridge from previous month to this month" />
         ) : (
@@ -255,4 +260,15 @@ export function DriversView({ data, filters, latest, set }: ViewProps) {
       </Card>
     </div>
   );
+}
+
+/** The running month is compared with a whole one: say so, or a falling bar reads as a real drop. */
+function partialNote(month: string, latest: string): string | null {
+  if (latest.slice(0, 7) !== month.slice(0, 7)) return null;
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const day = Number(latest.slice(8, 10));
+  return day < daysInMonth
+    ? `Month to date: ${day} of ${daysInMonth} days, against all of last month.`
+    : null;
 }
