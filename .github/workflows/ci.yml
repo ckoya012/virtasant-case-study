@@ -1,4 +1,4 @@
-# Lint, type-check and test the infrastructure code on every push and pull request.
+# Lint, type-check and test the infrastructure code, and build the dashboard, on every push and pull request.
 # No cloud credentials: deploys stay manual (`pulumi up`), and the tests touch no AWS.
 name: ci
 
@@ -38,3 +38,23 @@ jobs:
         run: uv run --project .. ty check --python collectors/.venv collectors/src
       - name: Test the collectors
         run: billing/collectors/.venv/bin/python -m pytest billing/collectors/tests
+
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Lint
+        run: bun run lint
+      - name: Type-check
+        run: bun run typecheck
+      - name: Build
+        run: bun run build

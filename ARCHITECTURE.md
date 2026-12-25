@@ -12,7 +12,8 @@ virtasant-case-study/
 ├── Candidate_Brief.pdf             the case study brief (local only, not in git)
 ├── AWS, Azure and GCP account structure.png   target org structure (team env containers, tags)
 ├── openai-hierarchy-infographic.html          explainer of the OpenAI org/project/key hierarchy
-├── .github/workflows/ci.yml        lint, type checks and tests on every push
+├── .github/workflows/ci.yml        lint, type checks, tests and the dashboard build on every push
+├── dashboard/                      Next.js dashboard over gold (README.md there); runs locally
 └── infra/                          all infrastructure code
     ├── README.md                   how to deploy and operate; per-provider detail
     ├── pyproject.toml, uv.lock     dev tools (ruff, ty) and the shared ruff config
@@ -114,6 +115,10 @@ Bronze rules: polling sources re-read 7 whole UTC days, write only changed rows,
 - **Contracts and atomic writes.** Contracts (`contracts.py`) fix every silver and gold table's columns and types; drift fails the run. Every write is Athena `UNLOAD` → contract cast → one PyIceberg replace of the affected partitions.
 - **Quality and freshness.** Data-quality checks (`quality.py`) run after every refresh that writes gold: conservation from staging to silver to gold, unique line ids, FX coverage, model mapping, attribution coverage and reconciliation. They append to `gold.dq_results` and are alarmed. Freshness and liveness metrics (`monitor.py`) are published every run and alarmed against each source's SLA.
 
+### 3.4. Dashboard (`dashboard/`)
+
+A Next.js 16 / React 19 app, ten views over gold: overview, spend breakdown, usage, spend drivers, channels & price, budgets, waste, attribution, trust, explore. The server reads every gold table in full through Athena (they are small aggregates), keeps it in a stale-while-revalidate cache and sends it column-encoded with the page; all filtering and grouping then runs in the browser, and every piece of view state lives in the URL. An As-of/Current toggle switches between the org as it was on the usage day and as it is now (the dated attribution in gold), so a reorg needs no rebuild. `?source=sample` serves a deterministic sample dataset in the same shapes, always badged. It is not deployed; it runs locally with read access to the Athena workgroup.
+
 ## 4. Data Stores
 
 ### 4.1. Landing: S3 `helias-billing-landing-<account>`
@@ -176,6 +181,8 @@ Monitoring & logging: CloudWatch Logs per Lambda (30 days); one JSON summary lin
 Infrastructure: Python 3.14 and uv (`cd infra && uv sync`; each Pulumi project has its own venv via `pulumi install`); ruff (strict, generated SDKs excluded) and ty per project. Credentials: `~/.config/virtasant/vendor-keys.env`, AWS profile `helias-deployer`, `az` and `gcloud` logged in.
 
 
+Dashboard: Bun and Node ≥ 22.12; `bun run typecheck`, `bun run lint` (Biome), `bun run build`.
+
 Testing: pytest suites for the library (`infra/lib/tests`) and the collectors (`infra/billing/collectors/tests`: dated dimensions, change detection, contracts, SQL assembly). GitHub Actions (`.github/workflows/ci.yml`) runs ruff, ty and both suites on every push, with no cloud credentials. In production, the data-quality checks assert the invariants on every refresh.
 
 ## 9. Future Considerations / Roadmap
@@ -187,7 +194,7 @@ Testing: pytest suites for the library (`infra/lib/tests`) and the collectors (`
   - **Cloud-channel usage metrics** (Bedrock CloudWatch, Azure Monitor, Vertex Monitoring) would give request counts and reconciliation for the cloud channels too.
   - **A bronze replay tool.** Landing holds every original and bronze has snapshots; a tool to rebuild bronze from landing would make recovery one command.
 - Write-audit-publish with Iceberg branches, so a failed data-quality check blocks publishing instead of alarming after it.
-- Presentation layer over gold (a dashboard was prototyped and removed, to be reassessed).
+- Deploy the dashboard (container or Lambda with a read-only role on gold and the Athena workgroup, behind SSO).
 - Trim temporary broad GCP grants; rotate the Claude keys that were exposed in chat.
 
 ## 10. Project Identification
@@ -199,7 +206,7 @@ Repository: `virtasant-case-study` (private GitHub repository)
 
 Primary contact: Charita Koya
 
-Date of last update: 2026-12-24
+Date of last update: 2026-12-25
 
 ## 11. Glossary / Acronyms
 

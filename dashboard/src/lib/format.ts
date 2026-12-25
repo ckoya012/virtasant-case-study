@@ -1,0 +1,58 @@
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+
+/** $1.2k, $3.40, $0.0041: enough precision to show real but tiny spend. */
+export function usd(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  const a = Math.abs(v);
+  if (a < 5e-7) return "$0"; // below a micro-dollar: rounding noise, not spend
+  const sign = v < 0 ? "−" : "";
+  if (a >= 1000) return `${sign}$${compact.format(a)}`;
+  if (a >= 1) return `${sign}$${a.toFixed(2)}`;
+  if (a >= 0.01) return `${sign}$${a.toFixed(3)}`;
+  return `${sign}$${a.toPrecision(2)}`;
+}
+export const signedUsd = (v: number) => (v > 0 ? `+${usd(v)}` : usd(v));
+export function num(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  return Math.abs(v) >= 1000 ? compact.format(v) : v.toFixed(Number.isInteger(v) ? 0 : 1);
+}
+export function pct(v: number | null | undefined, digits = 1): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  const floor = 10 ** -digits; // smallest share the digits can show, in percent
+  if (v !== 0 && Math.abs(v * 100) < floor) return `${v < 0 ? ">-" : "<"}${floor}%`;
+  return `${(v * 100).toFixed(digits)}%`;
+}
+export function signedPct(v: number | null | undefined): string {
+  return v === null || v === undefined || !Number.isFinite(v)
+    ? "—"
+    : `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
+}
+/** $ per 1M tokens. */
+export function perM(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  return `$${v >= 10 ? v.toFixed(1) : v.toFixed(v >= 1 ? 2 : 3)}`;
+}
+export function ago(iso: string | null, now = Date.now()): string {
+  if (!iso) return "never";
+  const s = Math.max(0, (now - Date.parse(iso)) / 1000);
+  if (s < 90) return `${Math.round(s)}s ago`;
+  if (s < 5400) return `${Math.round(s / 60)}m ago`;
+  if (s < 172_800) return `${Math.round(s / 3600)}h ago`;
+  return `${Math.round(s / 86_400)}d ago`;
+}
+export const monthLabel = (m: string) =>
+  new Date(`${m.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+export const CHANNEL: Record<string, string> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  gemini: "Gemini (AI Studio)",
+  bedrock: "AWS Bedrock",
+  "azure-openai": "Azure OpenAI",
+  vertex: "GCP Vertex AI",
+};
+export const channelLabel = (c: string) => CHANNEL[c] ?? c;

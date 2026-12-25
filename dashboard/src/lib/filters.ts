@@ -1,0 +1,132 @@
+import { DIMENSIONS, type Dimension } from "./types";
+
+/**
+ * Every bit of dashboard state lives in the URL (shareable, bookmarkable, back button works)
+ * and is derived from it on each render; nothing mirrors it in component state.
+ *   ?view=drivers&range=90d&grain=week&compare=prev&attr=current&team=storefront,fpa
+ */
+export const VIEWS = {
+  overview: "Overview",
+  breakdown: "Spend breakdown",
+  usage: "Usage",
+  drivers: "Spend drivers",
+  channels: "Channels & price",
+  budgets: "Budgets",
+  waste: "Waste",
+  attribution: "Attribution",
+  trust: "Trust",
+  explore: "Explore",
+} as const;
+export type View = keyof typeof VIEWS;
+
+export const RANGES = {
+  "7d": "Last 7 days",
+  "30d": "Last 30 days",
+  "90d": "Last 90 days",
+  mtd: "Month to date",
+  lm: "Last month",
+  qtd: "Quarter to date",
+  ytd: "Year to date",
+  all: "All time",
+} as const;
+export type Range = keyof typeof RANGES;
+export const GRAINS = { day: "Daily", week: "Weekly", month: "Monthly" } as const;
+export type Grain = keyof typeof GRAINS;
+export const COMPARES = { prev: "Previous period", yoy: "Same period last year" } as const;
+export type Compare = keyof typeof COMPARES;
+export type Attr = "asof" | "current";
+
+export interface Filters {
+  view: View;
+  range: Range;
+  grain: Grain;
+  compare: Compare;
+  attr: Attr;
+  group: Dimension;
+  /** Month-based views (drivers, budgets): ISO first-of-month, or null for the latest. */
+  month: string | null;
+  dims: Partial<Record<Dimension, string[]>>;
+}
+
+const pick = <T extends object>(o: T, v: string | null, fallback: keyof T): keyof T =>
+  v !== null && v in o ? (v as keyof T) : fallback;
+
+export function readFilters(p: URLSearchParams): Filters {
+  const dims: Filters["dims"] = {};
+  for (const d of Object.keys(DIMENSIONS) as Dimension[]) {
+    const v = p.get(d);
+    if (v) dims[d] = v.split(",").filter(Boolean);
+  }
+  return {
+    view: pick(VIEWS, p.get("view"), "overview"),
+    range: pick(RANGES, p.get("range"), "30d"),
+    grain: pick(GRAINS, p.get("grain"), "day"),
+    compare: pick(COMPARES, p.get("compare"), "prev"),
+    attr: p.get("attr") === "current" ? "current" : "asof",
+    group: pick(DIMENSIONS, p.get("group"), "channel"),
+    month: /^\d{4}-\d{2}-01$/.test(p.get("month") ?? "") ? p.get("month") : null,
+    dims,
+  };
+}
+
+const DAY = 86_400_000;
+const t = (d: string) => Date.parse(`${d}T00:00:00Z`);
+const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+export const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
+
+/** [start, end] inclusive for a range, relative to the newest data (not the clock). */
+export function window(range: Range, latest: string, earliest: string): [string, string] {
+  const end = t(latest);
+  const y = latest.slice(0, 4);
+  switch (range) {
+    case "7d":
+      return [iso(end - 6 * DAY), latest];
+    case "30d":
+      return [iso(end - 29 * DAY), latest];
+    case "90d":
+      return [iso(end - 89 * DAY), latest];
+    case "mtd":
+      return [monthStart(latest), latest];
+    case "lm": {
+      const last = iso(t(monthStart(latest)) - DAY);
+      return [monthStart(last), last];
+    }
+    case "qtd": {
+      const q = Math.floor((Number(latest.slice(5, 7)) - 1) / 3) * 3 + 1;
+      return [`${y}-${String(q).padStart(2, "0")}-01`, latest];
+    }
+    case "ytd":
+      return [`${y}-01-01`, latest];
+    case "all":
+      return [earliest, latest];
+  }
+}
+
+/** The comparison window: the same length just before, or the same dates a year earlier. */
+export function comparison([s, e]: [string, string], compare: Compare): [string, string] {
+  if (compare === "yoy") {
+    const back = (d: string) => `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`;
+    return [back(s), back(e)];
+  }
+  const len = t(e) - t(s);
+  return [iso(t(s) - len - DAY), iso(t(s) - DAY)];
+}
+
+export function days([s, e]: [string, string]): string[] {
+  const out: string[] = [];
+  for (let x = t(s); x <= t(e); x += DAY) out.push(iso(x));
+  return out;
+}
+
+/** A date's bucket at a grain: the day, the Monday of its week, or its month. */
+export function bucket(d: string, grain: Grain): string {
+  if (grain === "day") return d;
+  if (grain === "month") return monthStart(d);
+  const ms = t(d);
+  const dow = (new Date(ms).getUTCDay() + 6) % 7;
+  return iso(ms - dow * DAY);
+}
+
+export function buckets(win: [string, string], grain: Grain): string[] {
+  return [...new Set(days(win).map((d) => bucket(d, grain)))];
+}

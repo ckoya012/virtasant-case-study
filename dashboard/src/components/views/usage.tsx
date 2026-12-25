@@ -1,0 +1,159 @@
+"use client";
+
+import { change, group, slice, sum } from "@/lib/cube";
+import { num, pct } from "@/lib/format";
+import type { ViewProps } from "../dashboard";
+import { EChart } from "../echart";
+import { Card, Empty, Kpi, Td, Th } from "../ui";
+import { series, stackedOption, tokensOf } from "./common";
+
+const TOKEN_TYPE = {
+  input: "Uncached input",
+  cached_input: "Cached input",
+  cache_write: "Cache write",
+  output: "Output",
+  other: "Other",
+} as const;
+
+export function UsageView({ data, filters, win, cmp }: ViewProps) {
+  const usage = slice(data.usage, win, filters.dims);
+  const usage0 = slice(data.usage, cmp, filters.dims);
+  const spend = slice(data.spend, win, filters.dims);
+  const spend0 = slice(data.spend, cmp, filters.dims);
+  const tokens = tokensOf(spend, usage);
+  const tokens0 = tokensOf(spend0, usage0);
+  const requests = sum(usage, (r) => r.requests);
+  const requests0 = sum(usage0, (r) => r.requests);
+  const cached = sum(usage, (r) => r.cached);
+  const input = sum(usage, (r) => r.input);
+
+  // Tokens by type: billed token lines (cloud channels, OpenAI) + usage API for Claude.
+  type T = { d: string; type: string; v: number };
+  const typed: T[] = [
+    ...spend
+      .filter((r) => r.channel !== "anthropic")
+      .map((r) => ({
+        d: r.d,
+        type: (TOKEN_TYPE as Record<string, string | undefined>)[r.tokenType] ?? r.tokenType,
+        v: r.tokens,
+      })),
+    ...usage
+      .filter((r) => r.channel === "anthropic")
+      .flatMap((r) => [
+        { d: r.d, type: TOKEN_TYPE.input, v: r.input },
+        { d: r.d, type: TOKEN_TYPE.cached_input, v: r.cached },
+        { d: r.d, type: TOKEN_TYPE.cache_write, v: r.cacheWrite },
+        { d: r.d, type: TOKEN_TYPE.output, v: r.output },
+      ]),
+  ];
+  const tokenSeries = series(
+    typed,
+    win,
+    filters.grain,
+    (r) => r.type,
+    (r) => r.v,
+    6,
+  );
+  const reqSeries = series(
+    usage,
+    win,
+    filters.grain,
+    (r) => r.appName,
+    (r) => r.requests,
+    8,
+  );
+  const apps = [
+    ...group(usage, (r) => r.appName, {
+      requests: (r) => r.requests,
+      input: (r) => r.input,
+      cached: (r) => r.cached,
+      output: (r) => r.output,
+      total: (r) => r.input + r.cached + r.cacheWrite + r.output,
+    }).entries(),
+  ].sort((a, b) => b[1].total - a[1].total);
+
+  return (
+    <div className="grid gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi
+          label="Tokens"
+          value={num(tokens)}
+          delta={change(tokens, tokens0)}
+          info="Billed tokens, or the usage API's count where the bill has none (Claude)"
+        />
+        <Kpi
+          label="Requests"
+          value={num(requests)}
+          delta={change(requests, requests0)}
+          hint="direct vendors (usage APIs)"
+        />
+        <Kpi
+          label="Tokens per request"
+          value={
+            requests ? num(sum(usage, (r) => r.input + r.cached + r.cacheWrite + r.output) / requests) : "—"
+          }
+        />
+        <Kpi
+          label="Cache hit rate"
+          value={pct(input + cached ? cached / (input + cached) : null)}
+          hint="cached ÷ all input tokens (usage APIs)"
+        />
+      </div>
+      <Card
+        title="Tokens by type"
+        subtitle="Uncached input, cached input, cache writes and output"
+        id="us-types"
+      >
+        {typed.length ? (
+          <EChart
+            option={stackedOption(tokenSeries, num, "line")}
+            height={300}
+            label="Tokens by type over time"
+          />
+        ) : (
+          <Empty>No token data</Empty>
+        )}
+      </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card
+          title="Requests by app"
+          subtitle="Usage APIs (OpenAI, Claude); cloud channels don't report requests yet"
+          id="us-req"
+        >
+          {usage.length ? (
+            <EChart option={stackedOption(reqSeries, num)} height={300} label="Requests by app over time" />
+          ) : (
+            <Empty>No request data</Empty>
+          )}
+        </Card>
+        <Card title="Efficiency by app" subtitle="Verbose prompts or answers show up here" id="us-eff">
+          <div className="max-h-[300px] overflow-auto">
+            <table className="w-full">
+              <thead className="sticky top-0 bg-white">
+                <tr>
+                  <Th>App</Th>
+                  <Th right>Requests</Th>
+                  <Th right>Tokens / request</Th>
+                  <Th right>Output ÷ input</Th>
+                  <Th right>Cache hit</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {apps.map(([a, v]) => (
+                  <tr key={a}>
+                    <Td strong>{a}</Td>
+                    <Td right>{num(v.requests)}</Td>
+                    <Td right>{v.requests ? num(v.total / v.requests) : "—"}</Td>
+                    <Td right>{v.input + v.cached ? (v.output / (v.input + v.cached)).toFixed(2) : "—"}</Td>
+                    <Td right>{pct(v.input + v.cached ? v.cached / (v.input + v.cached) : null, 0)}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {apps.length === 0 && <Empty>No usage-API data in this slice</Empty>}
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
