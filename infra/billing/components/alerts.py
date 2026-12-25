@@ -5,6 +5,7 @@
     Data quality           a failed check in gold.dq_results (DQFailures)
     Data freshness         per source: bronze unchanged for longer than its SLA (DataAgeHours)
     Collector liveness     per collector: no finished run within its interval (HeartbeatAgeMinutes)
+    Restatements           a closed month changed after it was reported (Restatements)
     Credential expiry      the Azure export SAS within 45 days of expiry (CredentialDaysLeft)
 
 Freshness and liveness treat missing data as breaching: if the monitor stops publishing,
@@ -92,6 +93,11 @@ def build(functions: dict[str, aws.lambda_.Function], dlq: aws.sqs.Queue) -> aws
             statistic="Minimum", period=900, evaluation_periods=1, threshold=minutes,
             comparison_operator="GreaterThanThreshold", treat_missing_data="breaching",
         )  # fmt: skip
+    alarm(
+        "restatements", "A closed month changed after it was reported (see gold.restatements)",
+        namespace=NAMESPACE, metric_name="Restatements", statistic="Maximum", period=300, evaluation_periods=1,
+        threshold=0, comparison_operator="GreaterThanThreshold", treat_missing_data="notBreaching",
+    )  # fmt: skip
     alarm(
         "azure-sas-expiry", "The Azure export SAS expires within 45 days: move SAS_START/SAS_EXPIRY and pulumi up",
         namespace=NAMESPACE, metric_name="CredentialDaysLeft", dimensions={"Credential": "azure-export-sas"},

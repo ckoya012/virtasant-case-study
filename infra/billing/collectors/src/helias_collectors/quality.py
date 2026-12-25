@@ -9,6 +9,8 @@
     fx_coverage              no silver line without a USD rate                          fail
     unmapped_models          models the catalog (registry/models.yaml) doesn't know     warn
     attribution_coverage     share of spend with no app (team-scope or unattributed)    warn > 10%
+    drivers_exact            spend_monthly: volume + price + new + stopped + other = change  fail
+    monthly_daily_conservation  spend_monthly totals = spend_daily totals                 fail
     reconciliation           settled days where the usage API and billing API disagree  warn
 
 Results append to gold.dq_results (one run_id per refresh) and go to CloudWatch as
@@ -158,7 +160,36 @@ FROM {s}.usage_line WHERE usage_month IN ({in_months}) GROUP BY 1"""  # noqa: S6
             )
         )
 
-    # 4. Reconciliation on settled days.
+    # 4. Month over month: the decomposition is exact, and monthly totals equal the daily ones.
+    q = f"""
+WITH sm AS (SELECT usage_month m, sum(spend_usd) s, max(abs(spend_usd - prev_spend_usd
+            - (volume_usd + price_usd + new_usd + stopped_usd + other_usd))) err
+            FROM {g}.spend_monthly WHERE usage_month IN ({in_months}) GROUP BY 1),
+     sd AS (SELECT usage_month m, sum(cost_usd) s FROM {g}.spend_daily WHERE usage_month IN ({in_months}) GROUP BY 1)
+SELECT coalesce(sm.m, sd.m), sm.s, sd.s, sm.err FROM sm FULL JOIN sd ON sd.m = sm.m"""  # noqa: S608
+    for m, monthly, daily, err in athena(q)[1:]:
+        results.append(
+            (
+                "drivers_exact",
+                str(m),
+                "pass" if _num(err) <= 1e-9 else "fail",
+                _num(err),
+                0,
+                "volume + price + new + stopped + other = change, on every row",
+            )
+        )
+        results.append(
+            (
+                "monthly_daily_conservation",
+                str(m),
+                "pass" if _close(_num(monthly), _num(daily)) else "fail",
+                _num(monthly),
+                _num(daily),
+                f"monthly {monthly} vs daily {daily}",
+            )
+        )
+
+    # 5. Reconciliation on settled days.
     q = f"""SELECT usage_month, count_if(status = 'mismatch'), count_if(status IN ('billing_only', 'usage_only'))
 FROM {g}.reconciliation_daily WHERE usage_month IN ({in_months}) GROUP BY 1"""  # noqa: S608
     for m, mismatch, one_sided in athena(q)[1:]:

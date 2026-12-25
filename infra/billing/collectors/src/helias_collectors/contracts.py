@@ -77,6 +77,13 @@ GOLD: Final = {
         ("grain_key", S), ("usage_month", D), *_ORG, ("budget_usd", F), ("spend_usd", F), ("list_spend_usd", F),
         ("days_in_month", N), ("days_elapsed", N), ("forecast_usd", F), ("spend_pct_of_budget", F),
     ),
+    "spend_monthly": _schema(
+        ("grain_key", S), ("usage_month", D), ("channel", S), ("channel_type", S), *_ORG,
+        ("app_id", S), ("app_short_name", S), *_MODEL, ("status", S),
+        ("spend_usd", F), ("list_spend_usd", F), ("tokens", F),
+        ("prev_spend_usd", F), ("prev_list_spend_usd", F), ("prev_tokens", F),
+        ("volume_usd", F), ("price_usd", F), ("new_usd", F), ("stopped_usd", F), ("other_usd", F),
+    ),
     "reconciliation_daily": _schema(
         ("grain_key", S), ("usage_date", D), ("usage_month", D), ("channel", S), ("team_env", S), ("model", S),
         ("metric", S), ("usage_api_value", F), ("billing_value", F), ("delta", F), ("delta_pct", F),

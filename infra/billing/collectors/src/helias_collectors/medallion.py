@@ -38,7 +38,7 @@ from pyarrow import fs
 from pyiceberg.exceptions import NoSuchTableError
 from pyiceberg.expressions import AlwaysTrue, And, BooleanExpression, EqualTo, In
 
-from helias_collectors import changes, contracts, history, lake, quality, state
+from helias_collectors import changes, closing, contracts, history, lake, quality, state
 from helias_collectors.sources import SILVER_SOURCES, Source
 
 if TYPE_CHECKING:
@@ -424,6 +424,8 @@ def refresh(*, full: bool = False, rebuild: Json | None = None) -> int:
         gold_months.add(today.replace(day=1))  # forecasts and "current" attribution move with the date
     if everything:
         gold_months = set(all_months)
+    # spend_monthly compares each month with the one before: a changed month changes the next one too.
+    gold_months |= {_next_month(m) for m in gold_months if _next_month(m) in all_months}
     gold_failed = False
     if gold_months:
         ordered = sorted(gold_months)
@@ -439,6 +441,7 @@ def refresh(*, full: bool = False, rebuild: Json | None = None) -> int:
             failures += quality.run(
                 ordered, present=present, athena=athena, fill=_fill, sql=_sql, silver_sql=silver_sql
             )
+            closing.run(athena, ordered, today)  # freeze settled months, log restatements of closed ones
 
     state.save(STATE, {
         # A failed gold table must rebuild next run: forget the code digest so everything does.

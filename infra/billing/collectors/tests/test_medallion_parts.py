@@ -4,7 +4,7 @@ from datetime import date
 
 import pyarrow as pa
 import pytest
-from helias_collectors import changes, contracts, medallion
+from helias_collectors import changes, closing, contracts, medallion
 from helias_collectors.sources import BY_TABLE, SILVER_SOURCES
 
 
@@ -41,3 +41,23 @@ def test_every_silver_source_has_its_sql_and_a_known_target() -> None:
         sql = medallion.silver_sql(stem, [date(2026, 12, 1)])
         assert "__" not in sql.replace("__BRONZE__", ""), f"{stem}: unfilled placeholder"
     assert BY_TABLE["aws_cur"].partition == ("identity", "billing_period")
+
+
+def test_restatements_only_for_closed_months_and_once_per_value() -> None:
+    aug, sep = date(2026, 8, 1), date(2026, 9, 1)
+    closed = [
+        {"usage_month": aug, "team_env": "a--prod", "cost_center": "cc-1", "channel": "openai", "spend_usd": 100.0}
+    ]
+    current = [
+        {"usage_month": aug, "team_env": "a--prod", "cost_center": "cc-1", "channel": "openai", "spend_usd": 103.0},
+        {"usage_month": sep, "team_env": "a--prod", "cost_center": "cc-1", "channel": "openai", "spend_usd": 50.0},
+    ]
+    diffs = closing.differences(closed, current, [])
+    assert [(d["usage_month"], d["delta_usd"]) for d in diffs] == [(aug, 3.0)]  # September isn't closed
+    logged = [
+        {"usage_month": aug, "team_env": "a--prod", "cost_center": "cc-1", "channel": "openai", "current_usd": 103.0}
+    ]
+    assert closing.differences(closed, current, logged) == []  # same value isn't logged twice
+    small = [current[0] | {"spend_usd": 100.004}]
+    assert closing.differences(closed, small, []) == []  # within tolerance
+    assert closing.closes_on(date(2026, 12, 1)) == date(2027, 1, 10)
