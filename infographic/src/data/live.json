@@ -1,0 +1,443 @@
+{
+ "checkedAt": "2026-12-25",
+ "departments": [
+  {
+   "slug": "design",
+   "name": "Design & Product",
+   "subs": [
+    {
+     "slug": "trend-design",
+     "name": "Trend & Design",
+     "teams": [
+      {
+       "slug": "trend-studio",
+       "name": "Trend Studio",
+       "costCenter": "cc-3100",
+       "apps": [
+        {
+         "id": "app3101",
+         "short": "trend-radar",
+         "channels": [
+          "gemini",
+          "openai",
+          "vertex"
+         ],
+         "names": {
+          "openai": {
+           "container": "project trend-studio--prod",
+           "app": "service account app3101--trend-radar--prod",
+           "key": "app3101--trend-radar--prod--01"
+          },
+          "gemini": {
+           "container": "folder trend-studio",
+           "app": "project hl--app3101--trend-radar--prod",
+           "key": "app3101--trend-radar--prod--01"
+          },
+          "vertex": {
+           "container": "project hl--trend-studio--prod",
+           "app": "service account app3101--trend-radar--prod",
+           "key": "app3101--trend-radar--prod--01"
+          }
+         }
+        },
+        {
+         "id": "app3102",
+         "short": "sketch-gen",
+         "channels": [
+          "azure-openai",
+          "openai"
+         ],
+         "names": {
+          "openai": {
+           "container": "project trend-studio--prod",
+           "app": "service account app3102--sketch-gen--prod",
+           "key": "app3102--sketch-gen--prod--01"
+          },
+          "azure-openai": {
+           "container": "subscription trend-studio--prod",
+           "app": "Foundry hl--app3102--sketch-gen--prod",
+           "key": "key1 / key2"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "supply-chain",
+   "name": "Supply Chain & Logistics",
+   "subs": [
+    {
+     "slug": "merchandise-planning",
+     "name": "Merchandise Planning",
+     "teams": [
+      {
+       "slug": "demand-planning",
+       "name": "Demand Planning",
+       "costCenter": "cc-4100",
+       "apps": [
+        {
+         "id": "app4101",
+         "short": "demand-ai",
+         "channels": [
+          "bedrock",
+          "gemini",
+          "vertex"
+         ],
+         "names": {
+          "bedrock": {
+           "container": "account demand-planning--prod",
+           "app": "profiles app4101_demand-ai_prod_nova-lite, app4101_demand-ai_prod_nova-micro",
+           "key": "IAM user app4101--demand-ai--prod--01"
+          },
+          "gemini": {
+           "container": "folder demand-planning",
+           "app": "project hl--app4101--demand-ai--prod",
+           "key": "app4101--demand-ai--prod--01"
+          },
+          "vertex": {
+           "container": "project hl--demand-planning--prod",
+           "app": "service account app4101--demand-ai--prod",
+           "key": "app4101--demand-ai--prod--01"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "logistics",
+     "name": "Logistics",
+     "teams": [
+      {
+       "slug": "fulfillment",
+       "name": "Fulfillment",
+       "costCenter": "cc-4200",
+       "apps": [
+        {
+         "id": "app4201",
+         "short": "returns-ai",
+         "channels": [
+          "anthropic",
+          "bedrock"
+         ],
+         "names": {
+          "anthropic": {
+           "container": "workspace fulfillment--prod",
+           "app": "service account app4201--returns-ai--prod",
+           "key": "app4201--returns-ai--prod--01"
+          },
+          "bedrock": {
+           "container": "account fulfillment--prod",
+           "app": "profiles app4201_returns-ai_prod_claude-haiku, app4201_returns-ai_prod_nova-micro",
+           "key": "IAM user app4201--returns-ai--prod--01"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "corporate",
+   "name": "Corporate",
+   "subs": [
+    {
+     "slug": "finance",
+     "name": "Finance",
+     "teams": [
+      {
+       "slug": "fpa",
+       "name": "FP&A",
+       "costCenter": "cc-7100",
+       "apps": [
+        {
+         "id": "app7101",
+         "short": "invoice-ai",
+         "channels": [
+          "anthropic",
+          "openai"
+         ],
+         "names": {
+          "openai": {
+           "container": "project fpa--prod",
+           "app": "service account app7101--invoice-ai--prod",
+           "key": "app7101--invoice-ai--prod--01"
+          },
+          "anthropic": {
+           "container": "workspace fpa--prod",
+           "app": "service account app7101--invoice-ai--prod",
+           "key": "app7101--invoice-ai--prod--01"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "stores",
+   "name": "Stores",
+   "subs": [
+    {
+     "slug": "store-operations",
+     "name": "Store Operations",
+     "teams": [
+      {
+       "slug": "store-ops",
+       "name": "Store Ops",
+       "costCenter": "cc-5100",
+       "apps": [
+        {
+         "id": "app5101",
+         "short": "store-assist",
+         "channels": [
+          "openai"
+         ],
+         "names": {
+          "openai": {
+           "container": "project store-ops--prod",
+           "app": "service account app5101--store-assist--prod",
+           "key": "app5101--store-assist--prod--01"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "marketing",
+   "name": "Marketing & Brand",
+   "subs": [
+    {
+     "slug": "brand-content",
+     "name": "Brand Content",
+     "teams": [
+      {
+       "slug": "content-studio",
+       "name": "Content Studio",
+       "costCenter": "cc-6100",
+       "apps": [
+        {
+         "id": "app6101",
+         "short": "copywriter",
+         "channels": [
+          "anthropic",
+          "gemini",
+          "openai"
+         ],
+         "names": {
+          "openai": {
+           "container": "project content-studio--prod",
+           "app": "service account app6101--copywriter--prod",
+           "key": "app6101--copywriter--prod--02"
+          },
+          "anthropic": {
+           "container": "workspace content-studio--prod",
+           "app": "service account app6101--copywriter--prod",
+           "key": "app6101--copywriter--prod--02"
+          },
+          "gemini": {
+           "container": "folder content-studio",
+           "app": "project hl--app6101--copywriter--prod",
+           "key": "app6101--copywriter--prod--02"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "ecommerce",
+   "name": "Digital & E-commerce",
+   "subs": [
+    {
+     "slug": "customer-service",
+     "name": "Customer Service",
+     "teams": [
+      {
+       "slug": "customer-care",
+       "name": "Customer Care",
+       "costCenter": "cc-2200",
+       "apps": [
+        {
+         "id": "app2201",
+         "short": "care-bot",
+         "channels": [
+          "anthropic",
+          "bedrock",
+          "openai"
+         ],
+         "names": {
+          "openai": {
+           "container": "project customer-care--prod",
+           "app": "service account app2201--care-bot--prod",
+           "key": "app2201--care-bot--prod--01"
+          },
+          "anthropic": {
+           "container": "workspace customer-care--prod",
+           "app": "service account app2201--care-bot--prod",
+           "key": "app2201--care-bot--prod--01"
+          },
+          "bedrock": {
+           "container": "account customer-care--prod",
+           "app": "profiles app2201_care-bot_prod_claude-haiku, app2201_care-bot_prod_nova-micro",
+           "key": "IAM user app2201--care-bot--prod--01"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "online-store",
+     "name": "Online Store",
+     "teams": [
+      {
+       "slug": "storefront",
+       "name": "Storefront",
+       "costCenter": "cc-2100",
+       "apps": [
+        {
+         "id": "app2101",
+         "short": "search",
+         "channels": [
+          "gemini",
+          "openai"
+         ],
+         "names": {
+          "openai": {
+           "container": "project storefront--prod",
+           "app": "service account app2101--search--prod",
+           "key": "app2101--search--prod--01"
+          },
+          "gemini": {
+           "container": "folder storefront",
+           "app": "project hl--app2101--search--prod",
+           "key": "app2101--search--prod--01"
+          }
+         }
+        },
+        {
+         "id": "app2102",
+         "short": "fit-advisor",
+         "channels": [
+          "anthropic",
+          "bedrock"
+         ],
+         "names": {
+          "anthropic": {
+           "container": "workspace storefront--prod",
+           "app": "service account app2102--fit-advisor--prod",
+           "key": "app2102--fit-advisor--prod--01"
+          },
+          "bedrock": {
+           "container": "account storefront--prod",
+           "app": "profiles app2102_fit-advisor_prod_claude-haiku, app2102_fit-advisor_prod_nova-lite",
+           "key": "IAM user app2102--fit-advisor--prod--01"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "technology",
+   "name": "Technology",
+   "subs": [
+    {
+     "slug": "platform-engineering",
+     "name": "Platform Engineering",
+     "teams": [
+      {
+       "slug": "ai-platform",
+       "name": "AI Platform",
+       "costCenter": "cc-1300",
+       "apps": [
+        {
+         "id": "app1301",
+         "short": "llm-gateway",
+         "channels": [
+          "anthropic",
+          "azure-openai",
+          "bedrock",
+          "gemini",
+          "openai",
+          "vertex"
+         ],
+         "names": {
+          "openai": {
+           "container": "project ai-platform--prod",
+           "app": "service account app1301--llm-gateway--prod",
+           "key": "app1301--llm-gateway--prod--01"
+          },
+          "anthropic": {
+           "container": "workspace ai-platform--prod",
+           "app": "service account app1301--llm-gateway--prod",
+           "key": "app1301--llm-gateway--prod--01"
+          },
+          "bedrock": {
+           "container": "account ai-platform--prod",
+           "app": "profiles app1301_llm-gateway_prod_claude-haiku, app1301_llm-gateway_prod_nova-lite, app1301_llm-gateway_prod_nova-micro",
+           "key": "IAM user app1301--llm-gateway--prod--01"
+          },
+          "azure-openai": {
+           "container": "subscription ai-platform--prod",
+           "app": "Foundry hl--app1301--llm-gateway--prod",
+           "key": "key1 / key2"
+          },
+          "gemini": {
+           "container": "folder ai-platform",
+           "app": "project hl--app1301--llm-gateway--prod",
+           "key": "app1301--llm-gateway--prod--01"
+          },
+          "vertex": {
+           "container": "project hl--ai-platform--prod",
+           "app": "service account app1301--llm-gateway--prod",
+           "key": "app1301--llm-gateway--prod--01"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "deferred": {
+  "azure-openai": [
+   "storefront--prod (search)",
+   "store-ops--prod (store-assist)"
+  ]
+ },
+ "gcpTeamProjects": [
+  "hl--ai-platform--prod",
+  "hl--content-studio--prod",
+  "hl--customer-care--prod",
+  "hl--demand-planning--prod",
+  "hl--fpa--prod",
+  "hl--fulfillment--prod",
+  "hl--store-ops--prod",
+  "hl--storefront--prod",
+  "hl--trend-studio--prod"
+ ]
+}
