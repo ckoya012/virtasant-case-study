@@ -10,9 +10,10 @@ Query jobs run in GCP_JOB_PROJECT (billing-reader's own project); both datasets
 are in the US multi-region, so one job can read either.
 
 Export rows are immutable: Google adds rows (including corrections) and stamps
-each with export_time. Every run reads, per table, the rows exported since the
+each with export_time. Every run reads, per table, the rows exported at or after the
 table's watermark, lands them and appends them to Iceberg. The row key is a hash
-of the row, so re-reading an overlap never duplicates.
+of the row plus its occurrence among identical rows, so re-reading an overlap never
+duplicates, and identical rows that are separate charges stay separate.
 
 Credentials: Workload Identity Federation. The Lambda's AWS role is exchanged
 at Google STS for a token impersonating billing-reader (see gcp/components/
@@ -160,15 +161,23 @@ def collect() -> int:
     for table in [t for d in DATASETS for t in _tables(d)]:
         account = table.rsplit(".", 1)[1].removeprefix(TABLE_PREFIX)
         source = f"gcp_billing_{account}"
-        watermark = state.load(source).get("export_time", EPOCH)
+        previous = state.load(source)
+        watermark = previous.get("export_time", EPOCH)
+        # Inclusive (>=): rows sharing the watermark's export_time but written in a later batch
+        # are still read. Re-read rows are harmless: their row key (content + occurrence) makes
+        # them unchanged upserts.
         sql = (
             f"SELECT TO_JSON_STRING(t) AS j FROM `{table}` AS t "  # noqa: S608 - table names come from the API
-            "WHERE t.export_time > TIMESTAMP(@wm) ORDER BY t.export_time"
+            "WHERE t.export_time >= TIMESTAMP(@wm) ORDER BY t.export_time"
         )
         rows = _query(
             sql, [{"name": "wm", "parameterType": {"type": "STRING"}, "parameterValue": {"value": watermark}}]
         )
         if not rows:
+            continue
+        # Nothing newer, and no new rows at the watermark: everything here was loaded last time.
+        at_watermark = sum(r["export_time"] == watermark for r in rows)
+        if len(rows) == at_watermark and at_watermark == previous.get("at_watermark"):
             continue
         now = lake.now()
         landed = lake.land("gcp", f"billing/{account}", rows, now)
@@ -180,5 +189,8 @@ def collect() -> int:
             out.append(_row(r, now, landed, seen[body]))
         written += lake.upsert("gcp_billing", SCHEMA, out)
         newest = max(rows, key=lambda r: r["export_time"])["export_time"]
-        state.save(source, {"export_time": newest, "at": now.isoformat(), "rows": len(rows)})
+        state.save(source, {
+            "export_time": newest, "at_watermark": sum(r["export_time"] == newest for r in rows),
+            "at": now.isoformat(), "rows": len(rows),
+        })  # fmt: skip
     return written
