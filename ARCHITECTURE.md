@@ -45,7 +45,7 @@ virtasant-case-study/
             ├── aws_cur.py, azure_focus.py                         event loaders + hourly sweeps -> bronze
             ├── medallion.py + sql/silver/*.sql + sql/gold/*.sql   bronze -> silver -> gold, incremental by month
             ├── history.py, changes.py, contracts.py               dated dimensions, changed partitions, table contracts
-            ├── quality.py, monitor.py                             data-quality checks, freshness metrics
+            ├── quality.py, monitor.py                             data-quality checks (Great Expectations), freshness metrics
             └── lake.py, lock.py, state.py, handler.py             Iceberg helpers, run lock, state, entry points
 ```
 
@@ -114,7 +114,7 @@ Bronze rules: polling sources re-read 7 whole UTC days, write only changed rows,
   - billed and list cost in major units and USD at the day's rate, with FX lineage;
   - `invoice_month`, a stable `line_id`, the retired-key flag and lineage to bronze.
 - **Contracts and atomic writes.** Contracts (`contracts.py`) fix every silver and gold table's columns and types; drift fails the run. Every write is Athena `UNLOAD` → contract cast → one PyIceberg replace of the affected partitions.
-- **Quality and freshness.** Data-quality checks (`quality.py`) run after every refresh that writes gold: conservation from staging to silver to gold, unique line ids, FX coverage, model mapping, attribution coverage and reconciliation. They append to `gold.dq_results` and are alarmed. Freshness and liveness metrics (`monitor.py`) are published every run and alarmed against each source's SLA.
+- **Quality and freshness.** Data-quality checks run on Great Expectations (`quality.py`) after every refresh that writes gold: 29 expectations in 10 checks, on Athena aggregates (conservation from staging to silver to gold, monthly = daily) and on the rebuilt months' silver and gold rows (unique line ids, USD on every line, valid values and name patterns, exact drivers, model mapping, attribution coverage, reconciliation). Each expectation appends a row to `gold.dq_results`; failures fail the refresh and are alarmed. Freshness and liveness metrics (`monitor.py`) are published every run and alarmed against each source's SLA.
 
 ### 3.4. Dashboard (`dashboard/`)
 
@@ -135,7 +135,7 @@ Provider originals exactly as received (gzipped API JSON, export Parquet), under
 | `silver` | `usage_line` | one usage-API line: uncached / cached / cache-write input, output tokens, requests, same attribution |
 | `silver` | `fx_daily`, `dim_team_env`, `dim_app`, `dim_scope`, `dim_key`, `dim_model` | a currency-day rate; dated reference rows (`valid_from`/`valid_to`) for team envs, apps and scopes; keys (own from/to); the model catalog |
 | `gold` | `spend_daily` | day × channel × team env × app × model × token type × attribution (the central fact; `grain_key`, as-of and `current_*` attribution, billed / list / discount USD) |
-| `gold` | `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily`, `dq_results`, `pipeline_health` | usage per day and app; billed and list $/1M per day, channel and model; team env × month budget vs actual (budget as of the month); usage vs billing API per day and model; one row per check per run; freshness per source and collector |
+| `gold` | `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily`, `dq_results`, `pipeline_health` | usage per day and app; billed and list $/1M per day, channel and model; team env × month budget vs actual (budget as of the month); usage vs billing API per day and model; one row per expectation per run; freshness per source and collector |
 
 Queried through the Glue federated catalog `s3tablescatalog` (IAM access control) in Athena workgroup `helias-billing`; results in `helias-athena-results-<account>` (30-day expiry). Athena can't create views over S3 Tables, so analysis starting points are saved queries (`helias gold/*`).
 
@@ -184,7 +184,7 @@ Infrastructure: Python 3.14 and uv (`cd infra && uv sync`; each Pulumi project h
 
 Dashboard: Bun and Node ≥ 22.12; `bun run typecheck`, `bun run lint` (Biome), `bun run build`.
 
-Testing: pytest suites for the library (`infra/lib/tests`) and the collectors (`infra/billing/collectors/tests`: dated dimensions, change detection, contracts, SQL assembly). GitHub Actions (`.github/workflows/ci.yml`) runs ruff, ty and both suites on every push, with no cloud credentials. In production, the data-quality checks assert the invariants on every refresh.
+Testing: pytest suites for the library (`infra/lib/tests`) and the collectors (`infra/billing/collectors/tests`: dated dimensions, change detection, contracts, SQL assembly, the Great Expectations suites). GitHub Actions (`.github/workflows/ci.yml`) runs ruff, ty and both suites on every push, with no cloud credentials. In production, the data-quality checks assert the invariants on every refresh.
 
 ## 9. Future Considerations / Roadmap
 
@@ -196,6 +196,7 @@ Testing: pytest suites for the library (`infra/lib/tests`) and the collectors (`
   - **A bronze replay tool.** Landing holds every original and bronze has snapshots; a tool to rebuild bronze from landing would make recovery one command.
 - Write-audit-publish with Iceberg branches, so a failed data-quality check blocks publishing instead of alarming after it.
 - Deploy the dashboard (container or Lambda with a read-only role on gold and the Athena workgroup, behind SSO).
+- Delete two empty GCP folder trees left from an earlier registry (`commerce/checkout/payments`, `engineering/product-engineering/search`); nothing is in them.
 - Trim temporary broad GCP grants; rotate the Claude keys that were exposed in chat.
 
 ## 10. Project Identification

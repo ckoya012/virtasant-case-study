@@ -683,15 +683,16 @@ export function sampleDataset(): Dataset {
     "drivers_exact",
     "monthly_daily_conservation",
     "unmapped_models",
+    "valid_values",
   ];
   const dq: DqRow[] = [
     ...checks.map((check) => ({
       check,
-      scope: "all",
+      scope: "cost_line",
       status: "pass" as const,
       observed: 0,
-      expected: 0,
-      detail: "",
+      expected: 1000,
+      detail: "Great Expectations: 0 of 1000 unexpected",
       runAt: now,
     })),
     {
