@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Helias: AI provider hierarchies, billing attribution and naming</title>
+<style>
+  :root{--ink:#17181a;--mute:#5f6368;--line:#c4c7c5;--org:#0d8a6a;--sub:#5b8f80;--proj:#2f62c9;--res:#a35a17;--iam:#7b36e8;--bill:#c83a32;--bg:#f8f8f5}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+  .wrap{max-width:1200px;margin:0 auto;padding:44px 28px 64px}
+  h1{font-size:31px;line-height:1.15;margin:0 0 8px;text-wrap:balance}
+  h2{font-size:20px;margin:52px 0 16px;border-bottom:2px solid var(--ink);padding-bottom:6px}
+  h3{margin:0 0 8px;font-size:16px}
+  .sub{color:var(--mute);margin:0;max-width:78ch}
+  .meta{font-size:12px;color:var(--mute);margin-top:8px}
+  code,.pill{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:3px 6px;border-radius:4px;background:#ecece7;white-space:nowrap}
+
+  /* tree */
+  .tree{display:flex;flex-direction:column;align-items:center;margin-top:34px}
+  .node{border:2px solid;border-radius:10px;padding:12px 16px;background:#fff;text-align:center;position:relative}
+  .node b{display:block;font-size:15px}
+  .node small{display:block;color:var(--mute);font-size:12px;line-height:1.4;margin-top:2px}
+  .lvl{font:700 10.5px/1 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;margin-bottom:5px}
+  .org{border-color:var(--org);width:min(640px,100%)} .org .lvl{color:var(--org)}
+  .subo{border-color:var(--sub);border-style:dashed;width:220px} .subo .lvl{color:var(--sub)}
+  .proj{border-color:var(--proj);width:250px} .proj .lvl{color:var(--proj)}
+  .dflt{border-style:dashed}
+  .res{border-color:var(--res);border-width:1.5px;padding:7px 8px;font-size:12px;line-height:1.35}
+  .res .lvl{color:var(--res);font-size:9.5px;margin-bottom:3px}
+  .v{width:2px;height:24px;background:var(--line)}
+  .tags{position:absolute;top:-11px;right:-8px;display:flex;gap:4px}
+  .tag{font:700 9.5px/1 system-ui;padding:4px 7px;border-radius:20px;color:#fff;white-space:nowrap;letter-spacing:.02em}
+  .t-iam{background:var(--iam)} .t-bill{background:var(--bill)}
+  .row{display:flex;gap:20px;justify-content:center;position:relative;padding-top:24px;width:100%}
+  .row::before{content:"";position:absolute;top:0;left:var(--l);right:var(--r);height:2px;background:var(--line)}
+  .col{display:flex;flex-direction:column;align-items:center;position:relative}
+  .col::before{content:"";position:absolute;top:-24px;width:2px;height:24px;background:var(--line)}
+  .res-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:250px}
+  .res-grid .wide{grid-column:span 2}
+  .side{position:absolute;left:calc(100% + 14px);top:50%;transform:translateY(-50%);width:230px;text-align:left}
+  .legend{display:flex;gap:16px 22px;flex-wrap:wrap;justify-content:center;margin-top:30px;font-size:13px;color:var(--mute)}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .sw{width:13px;height:13px;border-radius:3px;display:inline-block}
+
+  table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:#efefe9;font-size:13px}
+  td:first-child{font-weight:600;white-space:nowrap}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  ul{margin:6px 0 0;padding-left:18px} li{margin:3px 0}
+  .note{font-size:13px;color:var(--mute);margin-top:12px}
+
+  .formula{background:#fff;border:1px solid var(--line);border-left:4px solid var(--iam);padding:14px 18px;margin-top:16px;font-size:14px}
+  .formula b{color:var(--iam)}
+
+  .stack{display:flex;flex-direction:column;gap:0;margin-top:4px}
+  .stack .lim{display:grid;grid-template-columns:150px 1fr 1fr;gap:0;background:#fff;border:1px solid var(--line);border-top:none}
+  .stack .lim:first-child{border-top:1px solid var(--line)}
+  .stack .lim>div{padding:10px 12px;border-left:1px solid var(--line)}
+  .stack .lim>div:first-child{border-left:none;font-weight:700}
+  .stack .hd>div{background:#efefe9;font-size:13px;font-weight:700}
+
+  .flow{display:flex;flex-wrap:wrap}
+  .flow .step{flex:1;min-width:175px;background:#fff;border:1px solid var(--line);padding:12px 14px}
+  .flow .step+.step{border-left:none}
+  .flow .step b{display:block;color:var(--bill);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+  .rec{display:inline-block;font:700 10px/1 system-ui;background:var(--org);color:#fff;padding:4px 7px;border-radius:20px;vertical-align:2px;margin-left:4px}
+  .sources{font-size:12.5px;color:var(--mute);columns:2;column-gap:28px}
+  .sources a{color:var(--proj)}
+  @media (max-width:980px){.grid3,.grid2{grid-template-columns:1fr}.side{position:static;transform:none;width:100%;margin-top:10px}.row{flex-direction:column;align-items:center}.row::before{display:none}.col::before{display:none}.sources{columns:1}}
+
+  .concept{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin-top:8px}
+  .concept>div{background:#fff;border:1px solid var(--line);padding:12px;position:relative}
+  .concept>div+div{border-left:none}
+  .concept .k{font:700 10.5px/1 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+  .concept .oa{margin-top:8px;font-size:12px;color:var(--mute)}
+  .virt{background:repeating-linear-gradient(135deg,#fff,#fff 6px,#f4f1fb 6px,#f4f1fb 12px)!important}
+  .team{border-color:#8a5cf6;width:min(560px,100%);border-style:dashed;background:repeating-linear-gradient(135deg,#fff,#fff 6px,#f4f1fb 6px,#f4f1fb 12px)}
+  .team .lvl{color:#7b36e8}
+  .app{border-color:#7b36e8;border-style:dashed;width:250px;background:#faf8ff} .app .lvl{color:#7b36e8}
+  .name{font:700 12.5px/1.3 ui-monospace,Menlo,monospace;color:var(--proj);word-break:break-all;display:block;margin-top:3px}
+  .chain{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;margin-top:6px}
+  .chain .t{flex:1;min-width:190px;background:#fff;border:1px solid var(--line);padding:12px 14px}
+  .chain .t+.t{border-left:none}
+  .chain .t .k{font:700 12px/1.2 ui-monospace,monospace;color:var(--ink)}
+  .chain .t .j{font:600 11px/1 ui-monospace,monospace;color:var(--iam);margin-top:8px}
+  .chain .t small{display:block;color:var(--mute);font-size:12px;margin-top:4px}
+  pre{background:#1f2124;color:#e8e8e3;padding:16px 18px;border-radius:8px;font:12.5px/1.55 ui-monospace,Menlo,monospace;overflow:auto;margin:0}
+  pre .c{color:#8f9a92} pre .p{color:#8fb3ff} pre .s{color:#e0b56b} pre .o{color:#6fd3b0}
+
+  /* tabs */
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:30px 0 0;border-bottom:2px solid var(--ink);position:sticky;top:0;background:var(--bg);z-index:5;padding-top:10px}
+  .tabs button{font:600 14px/1 system-ui;border:1px solid var(--line);border-bottom:none;background:#efefe9;color:var(--ink);padding:11px 14px;border-radius:8px 8px 0 0;cursor:pointer;display:flex;gap:8px;align-items:center}
+  .tabs button .dot{width:10px;height:10px;border-radius:50%}
+  .tabs button[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .tabs button:focus-visible{outline:3px solid var(--proj);outline-offset:2px}
+  .panel{display:none;padding-top:6px}
+  .panel.on{display:block}
+  .panel>h2:first-child{margin-top:28px}
+  .kicker{font:700 11px/1 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:26px 0 6px}
+
+  /* ladder: provider hierarchy */
+  .ladder{display:flex;flex-direction:column;gap:0;margin-top:10px}
+  .lv{display:grid;grid-template-columns:200px 1fr 300px;align-items:stretch;position:relative}
+  .lv+.lv{margin-top:18px}
+  .lv+.lv::before{content:"";position:absolute;left:calc(200px + 28px);top:-18px;width:2px;height:18px;background:var(--line)}
+  .lv .lab{padding:12px 14px 12px 0;font-size:12px;color:var(--mute)}
+  .lv .lab b{display:block;font:700 11px/1.2 ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+  .lv .box{background:#fff;border:2px solid var(--c,var(--proj));border-radius:10px;padding:11px 14px;position:relative}
+  .lv .box b{font-size:15px}
+  .lv .box small{display:block;color:var(--mute);font-size:12.5px;margin-top:3px;line-height:1.45}
+  .lv .box .tags{top:-10px;right:10px}
+  .lv .ex{padding:10px 0 10px 16px;font-size:12px;color:var(--mute)}
+  .lv .ex code{display:inline-block;margin:2px 0}
+  .lv.ind1 .box{margin-left:28px} .lv.ind2 .box{margin-left:56px} .lv.ind3 .box{margin-left:84px} .lv.ind4 .box{margin-left:112px}
+  .lv.virtual .box{border-style:dashed;background:repeating-linear-gradient(135deg,#fff,#fff 6px,#f4f1fb 6px,#f4f1fb 12px)}
+  .lv.opt .box{border-style:dashed}
+  .t-tag{background:#0d8a6a}
+  .t-unit{background:#17181a}
+  .callout{background:#fff;border:1px solid var(--line);border-left:4px solid var(--c,var(--proj));padding:12px 16px;margin-top:16px;font-size:14px}
+  .callout b{color:var(--c,var(--proj))}
+
+  .cmp td{font-size:13px} .cmp td:first-child{background:#f6f6f1}
+
+  .yes{color:#0d7a5c;font-weight:700} .no{color:#c83a32;font-weight:700} .part{color:#a35a17;font-weight:700}
+  .tbl-wrap{overflow-x:auto}
+
+  .matrix td,.matrix th{font-size:12.5px}
+  .matrix td code{white-space:normal;word-break:break-all}
+  @media (max-width:980px){.concept{grid-template-columns:1fr}.concept>div+div{border-left:1px solid var(--line);border-top:none}.lv{grid-template-columns:1fr}.lv .lab,.lv .ex{padding:6px 0}.lv+.lv::before{display:none}.lv[class*=ind] .box{margin-left:0}}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>Helias: AI provider hierarchies, billing attribution and naming</h1>
+<p class="sub">For each of the six channels in the brief: how the provider's resource hierarchy works, where access policy and spend controls attach, and what carries <b>Team (cost center)</b>, <b>Product / Application</b> and <b>Environment</b> into the billing data. Then a comparison, and one naming convention and org structure that works across all six.</p>
+<p class="meta">Checked against each provider's current documentation on 2026-12-23 (developers.openai.com, help.openai.com, platform.claude.com, aistudio.google.com / ai.google.dev, cloud.google.com, learn.microsoft.com, docs.aws.amazon.com). Each tab uses that provider's own terms. Preview features are marked.</p>
+
+<div class="legend" style="justify-content:flex-start;margin-top:18px">
+  <span><i class="sw" style="background:var(--iam)"></i>IAM: access policy attaches</span>
+  <span><i class="sw" style="background:var(--bill)"></i>Spend control: cap or alert</span>
+  <span><i class="sw" style="background:#0d8a6a"></i>TAGS: key/values reach billing data</span>
+  <span><i class="sw" style="background:#17181a"></i>UNIT: Helias attribution unit</span>
+  <span><i class="sw" style="background:repeating-linear-gradient(135deg,#fff,#fff 3px,#d9ccf7 3px,#d9ccf7 6px);border:1px dashed #7b36e8"></i>Helias concept only: not a provider object</span>
+</div>
+
+<div class="tabs" role="tablist" aria-label="Provider">
+  <button role="tab" aria-selected="true"  aria-controls="p-openai"  id="t-openai"><i class="dot" style="background:#10a37f"></i>OpenAI (API + ChatGPT)</button>
+  <button role="tab" aria-selected="false" aria-controls="p-gemini"  id="t-gemini"><i class="dot" style="background:#4285f4"></i>Google AI Studio (Gemini API)</button>
+  <button role="tab" aria-selected="false" aria-controls="p-azure"   id="t-azure"><i class="dot" style="background:#0078d4"></i>Azure OpenAI (Microsoft Foundry)</button>
+  <button role="tab" aria-selected="false" aria-controls="p-claude"  id="t-claude"><i class="dot" style="background:#d97757"></i>Anthropic (Claude)</button>
+  <button role="tab" aria-selected="false" aria-controls="p-vertex"  id="t-vertex"><i class="dot" style="background:#34a853"></i>Google Cloud Vertex AI</button>
+  <button role="tab" aria-selected="false" aria-controls="p-bedrock" id="t-bedrock"><i class="dot" style="background:#ff9900"></i>AWS Bedrock</button>
+</div>
+<section class="panel on" role="tabpanel" id="p-openai" aria-labelledby="t-openai">
+<!-- ================= CONCEPTS ================= -->
+<h2>OpenAI API Platform: Helias concepts → OpenAI objects</h2>
+<div class="concept">
+  <div><div class="k" style="color:var(--org)">Company</div><b>Helias</b><div class="oa">→ <b>OpenAI Organization</b>. One org, one bill, one usage tier.</div></div>
+  <div class="virt"><div class="k" style="color:var(--iam)">Team</div><b>Cost center <code>cc1234</code></b><div class="oa">→ <b>No OpenAI object.</b> Encoded in the project name plus your app registry. Access via a Group.</div></div>
+  <div class="virt"><div class="k" style="color:var(--iam)">Product / Application</div><b>App ID <code>search-api</code></b><div class="oa">→ <b>No OpenAI object.</b> Represented as one project per environment.</div></div>
+  <div><div class="k" style="color:var(--proj)">App × Environment</div><b><code>cc1234--search-api--prod</code></b><div class="oa">→ <b>OpenAI Project</b>. The attribution, access, budget and isolation unit.</div></div>
+  <div><div class="k" style="color:var(--res)">Workload</div><b><code>search-api--query</code></b><div class="oa">→ <b>Service account + API key</b>. Optional detail within an app.</div></div>
+</div>
+<p class="note">OpenAI has <b>no tags, labels, folders or metadata</b> on projects or keys. A project has a name, region and ID; a key has a name, scopes, expiry and a spend cap. Team and app are your concepts. They live in the project name (for people) and in your mapping table keyed on <code>project_id</code> (for the data). Hatched boxes below are these virtual layers.</p>
+
+<!-- ================= TREE ================= -->
+<h2>The Helias hierarchy</h2>
+<div class="tree">
+  <div class="node org">
+    <div class="tags"><span class="tag t-iam">IAM · org roles &amp; groups</span><span class="tag t-bill">BILLING · org hard limit</span></div>
+    <div class="lvl">OpenAI Organization</div>
+    <b>Helias</b>
+    <small>Payment and invoices · usage tier · SSO / SCIM groups · Admin API keys (FinOps reader, provisioner) · audit logs · retention default · IP allowlist · hosted-tool policy</small>
+  </div>
+  <div class="v"></div>
+
+  <div class="row" style="--l:25%;--r:25%">
+    <!-- TEAM 1 -->
+    <div class="col">
+      <div class="node team" style="width:540px">
+        <div class="lvl">Team · cost center (virtual)</div>
+        <b>Search Team: <code>cc1234</code></b>
+        <small>Groups <code>oai-cc1234--dev</code>, <code>oai-cc1234--prod</code> · finance owner gets spend alerts</small>
+      </div>
+      <div class="v"></div>
+      <div class="row" style="--l:25%;--r:25%;width:540px">
+        <div class="col">
+          <div class="node app" style="width:260px"><div class="lvl">Application (virtual)</div><b>App: <code>search-api</code></b></div>
+          <div class="v"></div>
+          <div class="node proj" style="width:260px">
+            <div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-bill">$ CAP</span></div>
+            <div class="lvl">Project · prod</div><span class="name">cc1234--search-api--prod</span>
+            <small>Service accounts: <code>search-api--query</code>, <code>search-api--rerank</code></small>
+          </div>
+          <div class="v"></div>
+          <div class="node proj" style="width:260px">
+            <div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-bill">$ CAP</span></div>
+            <div class="lvl">Project · dev</div><span class="name">cc1234--search-api--dev</span>
+            <small>Cheaper models only · tight RPM/TPM</small>
+          </div>
+        </div>
+        <div class="col">
+          <div class="node app" style="width:260px"><div class="lvl">Application (virtual)</div><b>App: <code>search-indexer</code></b></div>
+          <div class="v"></div>
+          <div class="node proj" style="width:260px">
+            <div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-bill">$ CAP</span></div>
+            <div class="lvl">Project · prod</div><span class="name">cc1234--search-indexer--prod</span>
+            <small>Service account: <code>search-indexer--embed-batch</code></small>
+          </div>
+          <div class="v"></div>
+          <div class="node proj" style="width:260px">
+            <div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-bill">$ CAP</span></div>
+            <div class="lvl">Project · dev</div><span class="name">cc1234--search-indexer--dev</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- TEAM 2 -->
+    <div class="col">
+      <div class="node team" style="width:280px">
+        <div class="lvl">Team · cost center (virtual)</div>
+        <b>Support Team: <code>cc5678</code></b>
+        <small>Groups <code>oai-cc5678--dev</code>, <code>oai-cc5678--prod</code></small>
+      </div>
+      <div class="v"></div>
+      <div class="node app" style="width:260px"><div class="lvl">Application (virtual)</div><b>App: <code>support-bot</code></b></div>
+      <div class="v"></div>
+      <div class="node proj" style="width:260px">
+        <div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-bill">$ CAP</span></div>
+        <div class="lvl">Project · prod · EU region</div><span class="name">cc5678--support-bot--prod</span>
+        <small>Service account: <code>support-bot--chat</code> · calls <code>eu.api.openai.com</code></small>
+      </div>
+      <div class="v"></div>
+      <div class="node proj" style="width:260px">
+        <div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-bill">$ CAP</span></div>
+        <div class="lvl">Project · dev · EU region</div><span class="name">cc5678--support-bot--dev</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="height:28px"></div>
+  <div class="grid2" style="width:min(820px,100%)">
+    <div class="node proj dflt" style="width:auto">
+      <div class="lvl">Default project (built in)</div><span class="name">Default project</span>
+      <small>Can't be deleted. Lock it down: low hard cap and a model deny-list, so no spend lands without a team or app.</small>
+    </div>
+    <div class="node proj" style="width:auto">
+      <div class="lvl">Shared / unowned</div><span class="name">cc0000--sandbox--dev</span>
+      <small>Experiments only. Tight cap. Charged to a central cost center or reallocated.</small>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><i class="sw" style="background:var(--org)"></i>Real OpenAI org</span>
+    <span><i class="sw" style="background:repeating-linear-gradient(135deg,#fff,#fff 3px,#d9ccf7 3px,#d9ccf7 6px);border:1px dashed #7b36e8"></i>Helias concept: not an OpenAI object</span>
+    <span><i class="sw" style="background:var(--proj)"></i>Real OpenAI project = attribution unit</span>
+    <span><i class="sw" style="background:var(--iam)"></i>Access policy attaches</span>
+    <span><i class="sw" style="background:var(--bill)"></i>Spend control attaches</span>
+  </div>
+</div>
+<p class="note" style="text-align:center">In the OpenAI dashboard this is just a <b>flat list of projects</b> under Helias. The Team → App grouping comes from the naming convention and the mapping table.</p>
+
+<!-- ================= NAMING ================= -->
+<h2>Naming convention</h2>
+<table>
+  <tr><th>Object</th><th>Pattern</th><th>Example</th><th>Notes</th></tr>
+  <tr><td>Organization</td><td><code>{company}</code></td><td><code>Helias</code></td><td>One org. Add sub-orgs only for legal entities or separate invoices.</td></tr>
+  <tr><td>Project</td><td><code>{cost_center}--{app_id}--{env}</code></td><td><code>cc1234--search-api--prod</code></td><td>Shared Helias slug (see the final section). Shared Helias slug. <code>--</code> separates the parts, so app IDs can contain single hyphens.</td></tr>
+  <tr><td>Service account</td><td><code>{cost_center}--{app_id}--{env}--{workload}</code></td><td><code>cc1234--search-api--prod--query</code></td><td>One per deployed workload, job or pipeline. Only these call models in prod.</td></tr>
+  <tr><td>API key</td><td><code>{cost_center}--{app_id}--{env}--{workload}--{yyyymm}</code></td><td><code>cc1234--search-api--prod--query--202612</code></td><td>The date shows rotation at a glance. A new key gets a new <code>api_key_id</code>, which goes in the mapping.</td></tr>
+  <tr><td>Group (SCIM)</td><td><code>oai-{cost_center}--{env}</code></td><td><code>oai-cc1234--prod</code></td><td>Synced from your IdP. Given project roles on that team's projects.</td></tr>
+  <tr><td>Custom role</td><td><code>{purpose}</code></td><td><code>Model-Invoker</code>, <code>Prod-Viewer</code></td><td>Least privilege. Bind at project level, not org level.</td></tr>
+  <tr><td>Fine-tuned model suffix</td><td><code>{app_id}--{purpose}</code></td><td><code>ft:…:helias:support-bot--tone:…</code></td><td>Train inside the app's own project so training cost stays with that app.</td></tr>
+</table>
+<p class="note">Names are for people. <b>Attribution uses IDs</b> (<code>proj_…</code>, <code>key_…</code>), because names can be edited. The provisioning pipeline (Terraform / Admin API) reads <code>cost_center</code> and <code>app_id</code> from the Helias app registry, creates the project with this name, and writes the mapping row at the same time.</p>
+
+<h2>Where IAM policies attach</h2>
+<div class="grid3">
+  <div class="card" style="border-top:4px solid var(--org)">
+    <h3>Organization level</h3>
+    <ul>
+      <li><b>Owner</b>: manage users, projects, invites, Admin API keys, rate limits, billing and spend limits. Sees every project.</li>
+      <li><b>Reader</b>: can be added to projects and use them. Can't create projects or manage users.</li>
+      <li><b>Custom org roles</b> apply in <i>every</i> project.</li>
+      <li><b>Groups</b> synced via SCIM. Bind roles to groups, not to individuals.</li>
+      <li>Org-only settings: Admin API keys, audit logs, IP allowlist, mTLS, OIDC, Enterprise Key Management.</li>
+    </ul>
+  </div>
+  <div class="card" style="border-top:4px solid var(--proj)">
+    <h3>Project level</h3>
+    <ul>
+      <li><b>Owner</b>: manage members, service accounts, keys, rate limits and spend limits, and view project spend.</li>
+      <li><b>Member</b>: run inference, use resources, create project keys.</li>
+      <li><b>Viewer</b>: read-only, cannot call models.</li>
+      <li><b>Custom project roles</b>, e.g. <i>Model Tester</i> = List models + Model capabilities Request.</li>
+      <li>Non-owners only see the projects they belong to.</li>
+    </ul>
+  </div>
+  <div class="card" style="border-top:4px solid var(--res)">
+    <h3>Credential level</h3>
+    <ul>
+      <li><b>User-owned project key</b>: acts with its owner's access. Use it for development only.</li>
+      <li><b>Service-account key</b>: use for apps, CI and scheduled jobs.</li>
+      <li>Key scopes: <b>All</b>, <b>Restricted</b> (per resource None/Read/Write/Request) or <b>Read only</b>.</li>
+      <li><b>Admin API key</b>: org management endpoints only. It can't call models.</li>
+      <li>Expiry policies at org and project level.</li>
+    </ul>
+  </div>
+</div>
+<div class="formula">
+  <b>Effective access</b> = union of the user's or service account's roles (org roles + project roles, direct + via groups)<br>
+  <b>A request with a key</b> needs the permission granted <b>both</b> to the key's scopes <b>and</b> to one of its owner's project roles. A key scope narrows access; it never adds any.<br>
+  Role and group changes can take up to <b>15 minutes</b> to propagate.
+</div>
+
+<!-- ================= BILLING ================= -->
+<h2>How billing works</h2>
+<div class="flow">
+  <div class="step"><b>① Request</b>Made with a project key or service-account credential</div>
+  <div class="step"><b>② Checks</b>Key, project and org hard spend limits, then rate limits, then the org's approved usage limit</div>
+  <div class="step"><b>③ Attribute</b>Cost recorded against project, API key, user, model family and line item</div>
+  <div class="step"><b>④ Roll up</b>Every project rolls up to the Organization, and sub-orgs roll up under consolidated billing</div>
+  <div class="step"><b>⑤ Pay</b>Prepaid credits (auto-recharge) or invoice. ChatGPT billing is separate.</div>
+</div>
+
+<h3 style="margin-top:24px">Spend controls: three levels, all monthly</h3>
+<div class="stack">
+  <div class="lim hd"><div>Scope</div><div>Spend alert (notifies only)</div><div>Hard spend limit (blocks with 429)</div></div>
+  <div class="lim"><div style="color:var(--org)">Organization</div><div>Email at a threshold you set</div><div>All projects blocked. Code <code>organization_spend_limit_exceeded</code></div></div>
+  <div class="lim"><div style="color:var(--proj)">Project</div><div>Email at a threshold you set (Admin API / Terraform)</div><div>Only this project blocked. Code <code>project_spend_limit_exceeded</code></div></div>
+  <div class="lim"><div style="color:var(--res)">API key</div><div>None</div><div>Only this key blocked. Code <code>api_key_spend_limit_exceeded</code></div></div>
+</div>
+<p class="note">Limits reset each calendar month. Enforcement lags slightly, so spend can go a little over the cap. Separately, OpenAI sets an <b>approved usage limit</b> by tier (Free $100 · Build $500 · Launch $5k · Grow $200k per month). Exceeding it returns <code>organization_usage_limit_exceeded</code>. If you rotate a key, set its cap again on the new key.</p>
+
+<h3 style="margin-top:24px">Showing cost per team or product</h3>
+<div class="grid2">
+  <div class="card">
+    <h3>Costs API: <code>GET /v1/organization/costs</code></h3>
+    <ul>
+      <li><code>group_by</code>: <code>project_id</code>, <code>api_key_id</code>, <code>user_id</code>, <code>line_item</code>, <code>model_family</code>, <code>api_source</code>, <code>completion_window</code></li>
+      <li>Filter by <code>project_ids</code>, <code>api_key_ids</code>, <code>line_items</code>. Daily buckets.</li>
+      <li>Needs an Admin API key. Pipe the results into your FinOps tool or data warehouse.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>Usage dashboard CSV export</h3>
+    <ul>
+      <li>Analytics → Usage → <b>Export CSV</b> → Cost data, grouped by line item, for all projects or selected ones.</li>
+      <li>Enterprise: from invoices issued 2026-04-01, invoices no longer itemize API cost. Use this export to reconcile instead.</li>
+      <li>Project owners can see their own project's spend. The org-wide view needs Usage (organization) permission.</li>
+    </ul>
+  </div>
+</div>
+
+
+<h2>ChatGPT Business / Enterprise (separate billing system)</h2>
+<div class="ladder">
+  <div class="lv"><div class="lab"><b>Workspace</b>billing and admin unit</div>
+    <div class="box" style="--c:#10a37f"><div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-bill">BILLING</span></div><b>ChatGPT Enterprise workspace: Helias</b><small>Seats, plus a credit pool or token-based USD billing (depending on the agreement). Managed in the Global Admin Console. Billing is <b>separate from the API Platform</b>: API credits and invoices don't mix with ChatGPT.</small></div>
+    <div class="ex">One workspace for Helias</div></div>
+  <div class="lv ind1"><div class="lab"><b>Groups</b>synced via SCIM</div>
+    <div class="box" style="--c:var(--iam)"><div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-bill">LIMITS</span><span class="tag t-unit">UNIT</span></div><b>Groups → roles, permissions and usage limits</b><small>Admin Console → Usage limits: a default per-member limit, with group or individual overrides (credit-based plans).</small></div>
+    <div class="ex"><code>chatgpt-cc1234</code>: group per cost center</div></div>
+  <div class="lv ind2"><div class="lab"><b>Member</b>seat holder</div>
+    <div class="box" style="--c:var(--res)"><b>User</b><small>Usage is per user. Attribute it as user → cost center from the HR system or group membership. There's no app or env dimension, because ChatGPT is people using a product, not applications.</small></div>
+    <div class="ex">Attribution: user email → HR cost center</div></div>
+</div>
+<div class="callout" style="--c:#10a37f"><b>For Helias:</b> treat ChatGPT as a <b>seat-plus-usage</b> cost, attributed to cost center through users and groups. Set <code>app-id = chatgpt-enterprise</code> and <code>env = prod</code> as fixed values so it still fits the same reporting model. Codex usage through ChatGPT is billed in the same workspace.</div>
+</section>
+
+<!-- ============ GEMINI API ============ -->
+<section class="panel" role="tabpanel" id="p-gemini" aria-labelledby="t-gemini">
+<h2>Google AI Studio / Gemini API: hierarchy</h2>
+<p class="sub">The Gemini API (<code>generativelanguage.googleapis.com</code>) has no tenancy model of its own. <b>Every Gemini API key belongs to a Google Cloud project</b>, and billing goes through that project's <b>Cloud Billing account</b>. AI Studio shows imported Google Cloud projects. So the hierarchy is the standard Google Cloud resource hierarchy, without Vertex AI.</p>
+<div class="ladder">
+  <div class="lv"><div class="lab"><b>Organization</b>Google Cloud</div>
+    <div class="box" style="--c:var(--org)"><div class="tags"><span class="tag t-iam">IAM</span></div><b>Organization: helias.com</b><small>IAM policies set here are inherited by everything below.</small></div>
+    <div class="ex"><code>helias.com</code></div></div>
+  <div class="lv ind1"><div class="lab"><b>Cloud Billing account</b>pays for projects</div>
+    <div class="box" style="--c:var(--bill)"><div class="tags"><span class="tag t-bill">BILLING · tier cap</span></div><b>Billing account: Helias-AI</b><small>Prepay credits or Postpay. The <b>usage tier sets a monthly spend cap</b> across all linked projects with the Gemini API enabled (Tier 1 $250 · Tier 2 $2,000 · Tier 3 $20k–$100k+, raisable on request). Budgets and alerts. <b>Billing export to BigQuery</b>.</small></div>
+    <div class="ex"><code>billing-helias-ai</code></div></div>
+  <div class="lv ind1 opt"><div class="lab"><b>Folder</b>optional, nestable</div>
+    <div class="box" style="--c:var(--org)"><div class="tags"><span class="tag t-iam">IAM</span></div><b>Folder per cost center (and optionally env)</b><small>Groups projects for inherited IAM. Folders don't appear in billing data, so they're not used for attribution.</small></div>
+    <div class="ex"><code>cc1234</code> → <code>prod</code> / <code>nonprod</code></div></div>
+  <div class="lv ind2"><div class="lab"><b>Project</b>attribution unit</div>
+    <div class="box"><div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-bill">SPEND CAP</span><span class="tag t-tag">LABELS</span><span class="tag t-unit">UNIT</span></div><b>Google Cloud project per app × env</b><small><b>Project labels</b> appear in the billing export. AI Studio offers a <b>project spend cap</b> (experimental: about 10 minutes of lag, so overages are possible). Rate limits apply per project.</small></div>
+    <div class="ex">ID <code>cc1234--search-api--prod</code><br>labels <code>cost-center=cc1234</code> <code>app-id=search-api</code> <code>env=prod</code></div></div>
+  <div class="lv ind3"><div class="lab"><b>API key</b>credential</div>
+    <div class="box" style="--c:var(--res)"><div class="tags"><span class="tag t-iam">IAM</span></div><b>Auth key bound to a service account</b><small>From 2026-05-28, new AI Studio keys are <b>authorization keys</b> bound to a service account. Unrestricted standard keys are rejected. Keys don't add a cost dimension: billing data stops at the project.</small></div>
+    <div class="ex">SA <code>search-api--query@cc1234--search-api--prod</code></div></div>
+</div>
+<div class="callout" style="--c:#4285f4"><b>Attribution:</b> project ID and project labels in the Cloud Billing export (BigQuery), with service = Gemini API, SKU = model × token type. <b>There are no request-level labels</b> on the Gemini API. Those exist only on Vertex AI, so anything finer than the project needs separate projects or your own logging. Token counts come from the response's <code>usageMetadata</code> or Cloud Monitoring, not from billing.</div>
+</section>
+
+<!-- ============ AZURE ============ -->
+<section class="panel" role="tabpanel" id="p-azure" aria-labelledby="t-azure">
+<h2>Azure OpenAI in Microsoft Foundry: hierarchy</h2>
+<p class="sub">Azure OpenAI models now run on a <b>Foundry resource</b> (Azure AI Services). Standalone Azure OpenAI resources are the older form and migrate to it. Everything sits in the Azure Resource Manager hierarchy, and <b>Azure tags</b> carry cost attribution into Cost Management.</p>
+<div class="ladder">
+  <div class="lv"><div class="lab"><b>Billing account</b>EA / MCA</div>
+    <div class="box" style="--c:var(--bill)"><div class="tags"><span class="tag t-bill">BILLING</span></div><b>Billing account → billing profile → invoice section</b><small>Microsoft Customer Agreement (MCA): invoice sections let you split the invoice itself by team. Cost Management exports (FOCUS / actual / amortized) go to Storage.</small></div>
+    <div class="ex">invoice section <code>cc1234</code></div></div>
+  <div class="lv"><div class="lab"><b>Management group</b>nestable</div>
+    <div class="box" style="--c:var(--org)"><div class="tags"><span class="tag t-iam">RBAC · Policy</span></div><b>Tenant root → Helias → prod / nonprod</b><small>RBAC and Azure Policy are inherited. Use Policy to <b>require tags</b> and to restrict which models can be deployed.</small></div>
+    <div class="ex"><code>mg-helias-prod</code>, <code>mg-helias-nonprod</code></div></div>
+  <div class="lv ind1"><div class="lab"><b>Subscription</b>billing + quota boundary</div>
+    <div class="box" style="--c:var(--org)"><div class="tags"><span class="tag t-iam">RBAC</span><span class="tag t-bill">BUDGET</span><span class="tag t-tag">TAGS</span></div><b>Subscription per cost center × env</b><small>Model quota (TPM) is <b>per subscription, region and model</b>. Cost Management budgets alert only and can't block.</small></div>
+    <div class="ex"><code>sub-cc1234--prod</code></div></div>
+  <div class="lv ind2"><div class="lab"><b>Resource group</b></div>
+    <div class="box" style="--c:var(--org)"><div class="tags"><span class="tag t-iam">RBAC</span><span class="tag t-tag">TAGS</span></div><b>Resource group per app × env</b><small>Turn on <b>tag inheritance</b> in Cost Management so subscription and resource-group tags apply to usage records.</small></div>
+    <div class="ex"><code>rg-cc1234--search-api--prod</code></div></div>
+  <div class="lv ind3"><div class="lab"><b>Foundry resource</b>Microsoft.CognitiveServices</div>
+    <div class="box"><div class="tags"><span class="tag t-iam">RBAC</span><span class="tag t-tag">TAGS</span><span class="tag t-unit">UNIT</span></div><b>Foundry resource (formerly Azure OpenAI resource)</b><small>The <b>ResourceId</b> on every cost row. Meters = model × input/output tokens. Tags here are the dependable attribution carrier. Roles: Foundry Account Owner / Owner / User (renamed from "Azure AI …").</small></div>
+    <div class="ex"><code>aif-cc1234--search-api--prod</code><br>tags <code>cost-center</code> <code>app-id</code> <code>env</code></div></div>
+  <div class="lv ind4"><div class="lab"><b>Foundry project</b>child of resource</div>
+    <div class="box"><div class="tags"><span class="tag t-iam">RBAC</span><span class="tag t-bill">COST CONTROL</span><span class="tag t-tag">AUTO TAG</span></div><b>Project per workload / team using a shared resource</b><small>Foundry <b>automatically adds a project tag</b> to usage (preview; models sold by Azure, including Azure OpenAI; <b>not Claude or Marketplace models</b>). <b>Cost controls</b> (preview) can alert or <b>block with 429</b> by USD or tokens. AI-gateway token limits per project × deployment.</small></div>
+    <div class="ex"><code>search-api--query</code></div></div>
+  <div class="lv ind4 opt"><div class="lab"><b>Model deployment</b></div>
+    <div class="box" style="--c:var(--res)"><b>Deployment (Standard / Global / Data Zone / Provisioned)</b><small>Deployment name is free text. Deployment-level cost appears in the Foundry portal views. The deployment type affects price and data location.</small></div>
+    <div class="ex"><code>gpt-5-search-api</code></div></div>
+</div>
+<div class="callout" style="--c:#0078d4"><b>Attribution:</b> Cost Management export rows carry <b>SubscriptionId, ResourceGroup, ResourceId, Meter and Tags</b>. Put <code>cost-center</code>, <code>app-id</code> and <code>env</code> tags on the Foundry resource and use inheritance as a backup. Cost lands 8–24 hours after usage. A Foundry project breakdown adds up to less than the total, because untagged charges are excluded.</div>
+</section>
+
+<!-- ============ ANTHROPIC ============ -->
+<section class="panel" role="tabpanel" id="p-claude" aria-labelledby="t-claude">
+<h2>Anthropic Claude Platform (Claude Console): hierarchy</h2>
+<p class="sub">Very close to OpenAI: a flat <b>Organization → Workspaces</b> model with no tags. The workspace is the attribution, access and limits boundary.</p>
+<div class="ladder">
+  <div class="lv"><div class="lab"><b>Organization</b>Claude Console</div>
+    <div class="box" style="--c:var(--org)"><div class="tags"><span class="tag t-iam">IAM · org roles</span><span class="tag t-bill">BILLING</span></div><b>Organization: Helias</b><small>Single bill · org spend and rate limits · org roles <b>user / developer / billing / admin</b> · SSO, groups (Enterprise) · <b>Admin API key</b> · Workload Identity Federation · IP allowlist.</small></div>
+    <div class="ex"><code>Helias</code></div></div>
+  <div class="lv ind1"><div class="lab"><b>Workspace</b>attribution unit</div>
+    <div class="box"><div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-bill">SPEND + RATE LIMIT</span><span class="tag t-unit">UNIT</span></div><b>Workspace per app × env</b><small>Up to <b>1,000</b> per org by default. Workspace roles: <b>User, Limited Developer, Developer, Admin, Billing</b>. <b>Monthly spend limit</b> plus email notifications, and RPM / ITPM / OTPM limits (can only be lower than the org's). Every request returns <code>anthropic-workspace-id</code>. No tags or labels.</small></div>
+    <div class="ex"><code>cc1234--search-api--prod</code> → <code>wrkspc_…</code></div></div>
+  <div class="lv ind2"><div class="lab"><b>Service account / API key</b></div>
+    <div class="box" style="--c:var(--res)"><div class="tags"><span class="tag t-iam">IAM</span></div><b>Service-account key or personal key</b><small>Each key is linked to an identity, which appears as the <code>actor</code> in reports. Workspace keys are legacy. Workload Identity Federation tokens have <code>api_key_id = null</code>, so attribute those by actor.</small></div>
+    <div class="ex">SA <code>search-api--query</code></div></div>
+  <div class="lv opt"><div class="lab"><b>Special workspaces</b></div>
+    <div class="box" style="--c:#999"><b>Default workspace · Claude Code workspace</b><small>The default workspace can't be archived or renamed, and its <code>workspace_id</code> is <code>null</code> in the legacy report. The Claude Code workspace is the only one with per-user spend limits. Lock down the default workspace.</small></div>
+    <div class="ex">not used for apps</div></div>
+</div>
+<div class="callout" style="--c:#d97757"><b>Attribution:</b> <b>Usage and Cost Analytics API</b> (beta; the older Usage and Cost API is legacy). <code>/v1/organizations/analytics/usage</code> and <code>/cost</code>, with <code>group_by[]</code> up to 5 of: <code>workspace_id</code>, <code>api_key_id</code>, <code>actor</code>, <code>model</code>, <code>product</code>, <code>service_tier</code>, <code>inference_geo</code>, <code>cost_type</code>, <code>token_type</code>… Buckets of 1m, 1h or 1d. Usually refreshed within 4 hours, up to 24. Map <code>workspace_id</code> → app × env.<br><b>Claude Enterprise</b> (claude.ai seats) is a separate org type with per-member spend limits and claude.ai project tags, so treat it like ChatGPT Enterprise. <b>Claude via Bedrock or Vertex</b> is billed by that cloud, not Anthropic.</div>
+</section>
+
+<!-- ============ VERTEX ============ -->
+<section class="panel" role="tabpanel" id="p-vertex" aria-labelledby="t-vertex">
+<h2>Google Cloud Vertex AI: hierarchy</h2>
+<p class="sub">The same Google Cloud resource hierarchy as the Gemini API tab (Organization → Folders → Projects, paid by a Cloud Billing account). Vertex AI adds <b>request labels</b> that reach the billing export, so it's the only channel here with per-call attribution in the bill itself.</p>
+<div class="ladder">
+  <div class="lv"><div class="lab"><b>Organization</b></div>
+    <div class="box" style="--c:var(--org)"><div class="tags"><span class="tag t-iam">IAM · Org Policy</span></div><b>Organization: helias.com</b><small>Organization Policy can restrict which models are allowed (e.g. Model Garden constraints) and require labels by convention or through CI checks.</small></div>
+    <div class="ex"><code>helias.com</code></div></div>
+  <div class="lv ind1"><div class="lab"><b>Cloud Billing account</b></div>
+    <div class="box" style="--c:var(--bill)"><div class="tags"><span class="tag t-bill">BUDGETS</span></div><b>Billing account: Helias-AI</b><small>Budgets alert only. A Pub/Sub action can trigger automation, such as cutting off billing. <b>Detailed billing export to BigQuery</b> includes project, project labels, resource labels and SKU.</small></div>
+    <div class="ex"><code>billing-helias-ai</code></div></div>
+  <div class="lv ind1"><div class="lab"><b>Folder</b>nestable</div>
+    <div class="box" style="--c:var(--org)"><div class="tags"><span class="tag t-iam">IAM</span></div><b>Folder per cost center → env</b><small>Inherited IAM. In the billing export, folders appear only in the <code>project.ancestors</code> lineage.</small></div>
+    <div class="ex"><code>cc1234</code> / <code>prod</code></div></div>
+  <div class="lv ind2"><div class="lab"><b>Project</b>attribution unit</div>
+    <div class="box"><div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-bill">QUOTA</span><span class="tag t-tag">LABELS</span><span class="tag t-unit">UNIT</span></div><b>Project per app × env</b><small>Project labels go to the billing export. Quotas and Provisioned Throughput are per project and region. Use one service account per workload.</small></div>
+    <div class="ex">ID <code>cc1234--search-api--prod</code><br>labels <code>cost-center</code> <code>app-id</code> <code>env</code></div></div>
+  <div class="lv ind3"><div class="lab"><b>Request labels</b>per call</div>
+    <div class="box" style="--c:#0d8a6a"><div class="tags"><span class="tag t-tag">LABELS → BILLING</span></div><b><code>labels</code> on generateContent / streamGenerateContent / predictLongRunning</b><small>Google models take labels in the request body; partner models (Anthropic, Mistral) take them in the <code>X-Vertex-AI-Labels</code> header. <b>Labels reach Cloud Billing only for PayGo</b> and are silently ignored on Provisioned Throughput. Keep values low-cardinality: no user IDs or timestamps.</small></div>
+    <div class="ex"><code>workload=query</code> <code>feature=autocomplete</code></div></div>
+</div>
+<div class="callout" style="--c:#34a853"><b>Attribution:</b> BigQuery billing export rows: <code>project.id</code>, <code>project.labels</code>, <code>labels</code> (request labels), <code>service</code> = Vertex AI, <code>sku</code> = model × modality × token type, and <code>usage.amount</code> (units). Claude and other partner models on Vertex appear here too, billed by Google. Billing export updates through the day, and late adjustments are possible.</div>
+</section>
+
+<!-- ============ BEDROCK ============ -->
+<section class="panel" role="tabpanel" id="p-bedrock" aria-labelledby="t-bedrock">
+<h2>Amazon Bedrock: hierarchy</h2>
+<p class="sub">AWS Organizations provides structure and consolidated billing. Inside an account, a <b>Bedrock Project</b> is the recommended workload boundary: it works with every foundation model and with InvokeModel, Converse, Messages, Responses and Chat Completions. Application inference profiles are kept only for features that take a model ARN instead of a project.</p>
+<div class="ladder">
+  <div class="lv"><div class="lab"><b>Organization</b>management account</div>
+    <div class="box" style="--c:var(--org)"><div class="tags"><span class="tag t-iam">SCP</span><span class="tag t-bill">CONSOLIDATED BILLING</span></div><b>AWS Organization: Helias</b><small>The management (payer) account pays for all member accounts. <b>Cost allocation tags must be activated here</b>. They're not retroactive and take up to 24 hours to appear. <b>CUR 2.0 / Data Exports</b>. Tag policies enforce tag keys and values.</small></div>
+    <div class="ex"><code>helias-management</code></div></div>
+  <div class="lv ind1"><div class="lab"><b>Organizational unit</b>nestable</div>
+    <div class="box" style="--c:var(--org)"><div class="tags"><span class="tag t-iam">SCP</span></div><b>OU per env (Prod / NonProd), optionally per business unit</b><small>Service control policies (SCPs) can restrict which Bedrock models are allowed by OU.</small></div>
+    <div class="ex"><code>ou-prod</code>, <code>ou-nonprod</code></div></div>
+  <div class="lv ind2"><div class="lab"><b>Member account</b></div>
+    <div class="box" style="--c:var(--org)"><div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-bill">BUDGET</span><span class="tag t-tag">ACCOUNT TAGS</span></div><b>Account per cost center × env</b><small>Bedrock quotas are per account and region. AWS Budgets alert, and budget actions can apply a deny policy.</small></div>
+    <div class="ex"><code>helias-cc1234--prod</code></div></div>
+  <div class="lv ind3"><div class="lab"><b>Bedrock Project</b>recommended unit</div>
+    <div class="box"><div class="tags"><span class="tag t-iam">IAM on ARN</span><span class="tag t-tag">TAGS → CUR</span><span class="tag t-unit">UNIT</span></div><b>Bedrock Project per app × env (per Region)</b><small>Covers <b>every model</b>, so there's one per app × env, not one per model. Pass <code>projectIdentifier</code> (runtime) or the project header (Responses / Chat Completions / Messages). IAM policies on the project ARN control who can run inference. Project tags go to Cost Explorer and CUR 2.0, and the project appears in invocation logs and CloudWatch. <b>Each account has a default project in each Region</b>; requests without a project ID land there, so alert on its spend. Names: up to 127 characters, any non-blank text, so <code>--</code> is fine.</small></div>
+    <div class="ex">project <code>cc1234--search-api--prod</code><br>tags <code>cost-center</code> <code>app-id</code> <code>env</code> <code>product</code></div></div>
+  <div class="lv ind3 opt"><div class="lab"><b>App inference profile</b>only where needed</div>
+    <div class="box" style="--c:#999"><div class="tags"><span class="tag t-tag">TAGS → CUR</span></div><b>Application inference profile (one per app × model)</b><small>Only for features that take a model ARN instead of a project: <b>Knowledge Bases, model evaluation, Prompt management, Flows</b>. A request uses a project <i>or</i> a profile, not both. Name pattern <code>([0-9a-zA-Z][ _-]?)+</code> rejects <code>--</code>, so these use <code>_</code>.</small></div>
+    <div class="ex">profile <code>cc1234_search-api_prod_claude</code></div></div>
+  <div class="lv ind3"><div class="lab"><b>IAM principal</b>caller identity</div>
+    <div class="box" style="--c:var(--iam)"><div class="tags"><span class="tag t-iam">IAM</span><span class="tag t-tag">PRINCIPAL TAGS</span></div><b>IAM role per workload, with tags</b><small><b>IAM principal attribution:</b> Bedrock records the caller's identity on every call. Principal and session tags flow into Cost Explorer / CUR 2.0. No code changes needed.</small></div>
+    <div class="ex">role <code>cc1234--search-api--prod--query</code></div></div>
+  <div class="lv ind4 opt"><div class="lab"><b>Request metadata</b>per call</div>
+    <div class="box" style="--c:#999"><b><code>requestMetadata</code> / <code>X-Amzn-Bedrock-Request-Metadata</code></b><small>runtime only. Goes to <b>model invocation logs only, not to CUR</b>. You compute cost from tokens yourself. Logging has to be enabled in each Region.</small></div>
+    <div class="ex"><code>{"feature":"autocomplete"}</code></div></div>
+</div>
+<div class="callout" style="--c:#ff9900"><b>Attribution:</b> CUR 2.0 rows: <code>line_item_usage_account_id</code>, <code>line_item_resource_id</code> (profile or project ARN), <code>resource_tags</code>, <code>line_item_usage_type</code> (Region × model × token type) and the IAM principal. The finest grain is <b>usage type per day</b>, never per request. A <b>Bedrock Gateway</b> adds per-user or per-team spend and rate limits and request logs. Third-party models (Claude, etc.) are billed on the AWS invoice, sometimes as Marketplace line items.</div>
+</section>
+
+<!-- ================= COMPARISON ================= -->
+<h2 style="margin-top:64px">Comparison: billing conventions across the six channels</h2>
+<p class="sub" style="margin-bottom:14px">Each column uses the provider's own term. The bottom rows show how each one maps to Helias's three required dimensions.</p>
+<div class="tbl-wrap">
+<table class="cmp">
+  <tr><th style="min-width:150px"></th><th>OpenAI API</th><th>Gemini API (AI Studio)</th><th>Azure OpenAI (Foundry)</th><th>Anthropic API</th><th>Vertex AI</th><th>Amazon Bedrock</th></tr>
+  <tr><td>Top-level container</td><td>Organization</td><td>Google Cloud Organization</td><td>Entra tenant → Management groups</td><td>Organization</td><td>Google Cloud Organization</td><td>AWS Organization</td></tr>
+  <tr><td>Who pays</td><td>Organization (prepaid credits or invoice)</td><td>Cloud Billing account (Prepay or Postpay)</td><td>Billing account → billing profile → invoice section</td><td>Organization</td><td>Cloud Billing account</td><td>Management (payer) account</td></tr>
+  <tr><td>Grouping layers</td><td><span class="no">None</span> (flat)</td><td>Folders (nestable)</td><td>Management groups → Subscriptions → Resource groups</td><td><span class="no">None</span> (flat)</td><td>Folders (nestable)</td><td>OUs (nestable) → Accounts</td></tr>
+  <tr><td>Attribution unit (recommended)</td><td><b>Project</b></td><td><b>Project</b></td><td><b>Foundry resource</b> (+ Foundry project)</td><td><b>Workspace</b></td><td><b>Project</b> (+ request labels)</td><td><b>Bedrock Project</b> (+ IAM principal; inference profile only for model-ARN features)</td></tr>
+  <tr><td>Default limit on units</td><td>2,000 projects</td><td>Google Cloud project quota</td><td>Per-subscription resource limits</td><td>1,000 workspaces</td><td>Google Cloud project quota</td><td>Account and resource quotas</td></tr>
+  <tr><td>Key/value tags in billing</td><td><span class="no">No</span></td><td><span class="yes">Yes</span>: project labels</td><td><span class="yes">Yes</span>: Azure tags (+ inheritance)</td><td><span class="no">No</span></td><td><span class="yes">Yes</span>: project labels</td><td><span class="yes">Yes</span>: cost allocation tags (activate first)</td></tr>
+  <tr><td>Per-request labels in billing</td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="part">Partial</span>: auto project tag (preview)</td><td><span class="no">No</span></td><td><span class="yes">Yes</span>: request <code>labels</code> (PayGo only)</td><td><span class="part">Logs only</span>: <code>requestMetadata</code></td></tr>
+  <tr><td>Where IAM attaches</td><td>Org roles · project roles · key scopes · groups</td><td>Org / folder / project IAM · service account</td><td>Azure RBAC at MG / sub / RG / resource / Foundry project</td><td>Org roles · workspace roles · groups</td><td>Org / folder / project IAM · service account</td><td>SCPs (OU) · IAM in each account · principal tags</td></tr>
+  <tr><td>Workload identity</td><td>Project service account (+ WIF)</td><td>Service account (auth key)</td><td>Managed identity / Entra app</td><td>Service account (+ WIF)</td><td>Service account</td><td>IAM role</td></tr>
+  <tr><td>Hard spend cap</td><td><span class="yes">Yes</span>: org, project, API key</td><td><span class="yes">Yes</span>: billing-account tier cap; project cap (experimental)</td><td><span class="part">Preview</span>: Foundry cost controls (429)</td><td><span class="yes">Yes</span>: org and workspace monthly limit</td><td><span class="no">No</span> (budgets alert; automation can cut billing)</td><td><span class="part">Partial</span>: Budget actions (deny policy), Gateway limits</td></tr>
+  <tr><td>Alerts / budgets</td><td>Org and project spend alerts</td><td>Cloud Billing budgets</td><td>Cost Management budgets</td><td>Workspace email notifications</td><td>Cloud Billing budgets</td><td>AWS Budgets</td></tr>
+  <tr><td>Cost data source</td><td>Costs API <code>/v1/organization/costs</code></td><td>Billing export → BigQuery</td><td>Cost Management exports (FOCUS / actual / amortized)</td><td>Usage and Cost Analytics API <code>/analytics/cost</code></td><td>Billing export → BigQuery</td><td>CUR 2.0 / Data Exports (FOCUS available)</td></tr>
+  <tr><td>Usage (token) source</td><td>Usage API (by model, key, project)</td><td>Response <code>usageMetadata</code>, Cloud Monitoring</td><td>Azure Monitor metrics, meter quantity</td><td>Analytics <code>/analytics/usage</code></td><td>SKU <code>usage.amount</code>, Cloud Monitoring</td><td>CUR usage quantity, invocation logs</td></tr>
+  <tr><td>Finest billing grain</td><td>Day × project × key × line item</td><td>Hour × project × SKU</td><td>Day × resource × meter × tags</td><td>Minute × workspace × key × actor × model</td><td>Hour × project × SKU × labels</td><td>Hour/day × account × resource × usage type × tags</td></tr>
+  <tr><td>Freshness</td><td>Daily buckets</td><td>Hours (through the day)</td><td>8–24 h</td><td>~4 h (up to 24 h)</td><td>Hours (through the day)</td><td>Up to ~24 h; tags not retroactive</td></tr>
+  <tr><td>Data residency unit</td><td>Project (fixed at creation)</td><td>Request (endpoint)</td><td>Deployment type / Region</td><td>Request (<code>inference_geo</code>)</td><td>Region endpoint</td><td>Region / cross-Region profile</td></tr>
+  <tr style="background:#f4f1fb"><td>→ <b>cost-center</b> comes from</td><td>project_id → mapping</td><td>project label</td><td>resource / subscription tag</td><td>workspace_id → mapping</td><td>project label</td><td>resource tag / principal tag / account tag</td></tr>
+  <tr style="background:#f4f1fb"><td>→ <b>app-id</b> comes from</td><td>project_id → mapping</td><td>project label</td><td>resource tag</td><td>workspace_id → mapping</td><td>project label</td><td>profile or project tag</td></tr>
+  <tr style="background:#f4f1fb"><td>→ <b>env</b> comes from</td><td>project_id → mapping</td><td>project label</td><td>resource tag / subscription</td><td>workspace_id → mapping</td><td>project label</td><td>resource tag / account</td></tr>
+  <tr style="background:#f4f1fb"><td>→ <b>workload</b> comes from</td><td>api_key_id → mapping</td><td><span class="no">n/a</span> (separate project or logs)</td><td>Foundry project tag</td><td>api_key_id / actor → mapping</td><td>request label</td><td>IAM principal (role) tag</td></tr>
+</table>
+</div>
+<p class="note"><b>The main split:</b> the three cloud channels (Azure, Vertex, Bedrock, plus Gemini API through Google Cloud) carry <b>tags or labels</b>, so attribution travels with the cost row. The two direct API vendors (OpenAI, Anthropic) carry only <b>container IDs</b>, so attribution relies on a Helias-owned mapping from <code>project_id</code> or <code>workspace_id</code>. The same model can appear in several columns (GPT: OpenAI and Azure; Claude: Anthropic, Bedrock and Vertex; Gemini: AI Studio and Vertex). The <code>app-id</code> is what ties those together.</p>
+
+<!-- ================= FINAL ================= -->
+<h2 style="margin-top:64px">Suggested Helias standard: naming, tags and org structure</h2>
+
+<h3>1. One set of attribution keys, used everywhere</h3>
+<table>
+  <tr><th>Key</th><th>Required</th><th>Allowed values</th><th>Example</th><th>Source of truth</th></tr>
+  <tr><td><code>cost-center</code></td><td>Yes</td><td><code>cc</code> + 4 digits</td><td><code>cc1234</code></td><td>Finance cost-center list (gives team, BU, finance owner)</td></tr>
+  <tr><td><code>app-id</code></td><td>Yes</td><td>The app's <b>short, permanent app code</b>: <code>[a-z][a-z0-9]*(-[a-z0-9]+)*</code>, at most <b>16 characters</b>, single hyphens only (never <code>--</code>), never renamed. 16 characters keeps <code>cc####--{app}--staging</code> within Google Cloud's 30-character project ID.</td><td><code>search-api</code></td><td>App registry, validated on merge. The readable name ("Search API") is a separate <code>app_name</code> field and can change freely.</td></tr>
+  <tr><td><code>env</code></td><td>Yes</td><td><code>prod | staging | dev | sandbox</code></td><td><code>prod</code></td><td>Fixed list</td></tr>
+  <tr><td><code>product</code></td><td>Yes</td><td>Same format as app-id</td><td><code>search</code></td><td>App registry (app → product)</td></tr>
+  <tr><td><code>workload</code></td><td>Optional</td><td><code>[a-z][a-z0-9]*(-[a-z0-9]+)*</code>, no <code>--</code></td><td><code>query</code></td><td>App registry (app → workloads)</td></tr>
+  <tr><td><code>managed-by</code></td><td>Optional</td><td><code>terraform</code></td><td><code>terraform</code></td><td>Provisioning pipeline</td></tr>
+</table>
+<p class="note"><b>Why lowercase, hyphenated and at most 63 characters:</b> it's the strictest common format. Google Cloud labels and project IDs allow only lowercase, AWS tag keys are case-sensitive, and Azure tag names aren't. Google Cloud project IDs and API key IDs don't allow underscores, which is why the separator is a double hyphen rather than <code>__</code>. One format means the same string works as a label, a tag and a name on every provider. Keep <code>team</code> <b>out</b> of the tags: it's derived from <code>cost-center</code> in the warehouse, so a re-org doesn't require retagging resources.</p>
+
+
+<h3 style="margin-top:24px">1b. The app registry entry, which is the source for every name and tag</h3>
+<div class="grid2">
+<pre><span class="c"># registry/apps/search-api.yaml  (validated in CI)</span>
+<span class="p">app_id</span>:      <span class="s">search-api</span>      <span class="c"># short permanent code, ≤16 chars, no "--"</span>
+<span class="p">app_name</span>:    <span class="s">Search API</span>      <span class="c"># readable, can change</span>
+<span class="p">product</span>:     <span class="s">search</span>
+<span class="p">cost_center</span>: <span class="s">cc1234</span>          <span class="c"># → team via finance list</span>
+<span class="p">owner</span>:       <span class="s">jane@helias.com</span>
+<span class="p">envs</span>:        [<span class="s">dev</span>, <span class="s">prod</span>]
+<span class="p">workloads</span>:   [<span class="s">query</span>, <span class="s">rerank</span>]
+<span class="p">providers</span>:   [<span class="s">openai</span>, <span class="s">bedrock</span>, <span class="s">vertex</span>]
+<span class="p">monthly_budget_usd</span>: { <span class="p">dev</span>: <span class="o">500</span>, <span class="p">prod</span>: <span class="o">20000</span> }</pre>
+<div class="card">
+  <h3>Names are for people; tags and mappings are for billing</h3>
+  <ul>
+    <li>The billing pipeline <b>never parses names</b>. Attribution comes from tags and labels (Azure, Google Cloud, AWS) or from the ID mapping (OpenAI, Anthropic).</li>
+    <li>A mis-named resource is cosmetic. A missing tag or mapping is a billing error, and reconciliation flags it daily.</li>
+    <li>CI rejects an <code>app_id</code> that's longer than 16 characters, contains <code>--</code>, or is already taken.</li>
+    <li>Terraform builds every name and tag from these fields, so nobody types them by hand.</li>
+  </ul>
+</div>
+</div>
+<h3 style="margin-top:24px">2. One name pattern: <code>{cost-center}--{app-id}--{env}</code></h3>
+<p class="sub" style="margin-bottom:10px">The parts are joined with a <b>double hyphen</b> <code>--</code>, so app IDs can keep single hyphens (<code>search-api</code>) and names still split cleanly on <code>--</code>. Each provider's attribution unit gets this name, with the provider's own resource prefix (<code>rg-</code>, <code>aif-</code>, <code>sub-</code>) where Helias uses one. <code>--</code> works for every container on every provider, including Bedrock Projects. The only exception is Bedrock <i>application inference profiles</i>, which reject <code>--</code> and use <code>_</code> (<code>cc1234_search-api_prod_claude</code>). Helias needs them only for Knowledge Bases, evaluation, Prompt management and Flows.</p>
+<div class="tbl-wrap">
+<table class="matrix">
+  <tr><th>Provider</th><th>Isolation / IAM levels</th><th>Attribution unit (name)</th><th>Tags / labels</th><th>Workload identity</th></tr>
+  <tr><td>OpenAI API</td><td>Org <code>Helias</code></td><td>Project <code>cc1234--search-api--prod</code></td><td>none → mapping on <code>project_id</code></td><td>Service account <code>cc1234--search-api--prod--query</code></td></tr>
+  <tr><td>ChatGPT Enterprise</td><td>Workspace <code>Helias</code></td><td>Group <code>chatgpt-cc1234</code></td><td>none → user → cost center (HR)</td><td>n/a (people)</td></tr>
+  <tr><td>Anthropic API</td><td>Org <code>Helias</code></td><td>Workspace <code>cc1234--search-api--prod</code></td><td>none → mapping on <code>workspace_id</code></td><td>Service account <code>cc1234--search-api--prod--query</code></td></tr>
+  <tr><td>Gemini API</td><td>Org <code>helias.com</code> → Folder <code>cc1234</code> → <code>prod</code></td><td>Project <code>cc1234--search-api--prod</code></td><td>labels <code>cost-center</code> <code>app-id</code> <code>env</code> <code>product</code></td><td>SA <code>cc1234--search-api--query@…</code> + auth key</td></tr>
+  <tr><td>Vertex AI</td><td>Same project as above, or a separate one</td><td>Project <code>cc1234--search-api--prod</code></td><td>project labels + request label <code>workload=query</code></td><td>SA <code>cc1234--search-api--query@…</code></td></tr>
+  <tr><td>Azure OpenAI</td><td>MG <code>mg-helias-prod</code> → Sub <code>sub-cc1234--prod</code> → RG <code>rg-cc1234--search-api--prod</code></td><td>Foundry resource <code>aif-cc1234--search-api--prod</code></td><td>tags <code>cost-center</code> <code>app-id</code> <code>env</code> <code>product</code> (+ inheritance on)</td><td>Foundry project / managed identity <code>id-cc1234--search-api--prod--query</code></td></tr>
+  <tr><td>Amazon Bedrock</td><td>Org → OU <code>prod</code> → Account <code>helias-cc1234--prod</code></td><td>Bedrock Project <code>cc1234--search-api--prod</code><br><small>(inference profile <code>cc1234_search-api_prod_{model}</code> only for model-ARN features)</small></td><td>tags <code>cost-center</code> <code>app-id</code> <code>env</code> <code>product</code> (activated as cost allocation tags)</td><td>IAM role <code>cc1234--search-api--prod--query</code> (principal tags)</td></tr>
+</table>
+</div>
+
+
+<h3 style="margin-top:24px">2b. API key and credential names</h3>
+<p class="sub" style="margin-bottom:10px">Pattern: <code>{cost-center}--{app-id}--{env}--{workload}--{yyyymm}</code>, at most 63 characters (the Google limit). Where a platform can't name keys, the name goes on the identity that owns the key. Key names are for people; attribution still uses the container and key IDs.</p>
+<div class="tbl-wrap"><table class="matrix">
+  <tr><th>Platform</th><th>What gets the name</th><th>Constraint (checked)</th><th>Example</th></tr>
+  <tr><td>OpenAI API</td><td>Key <code>name</code> + service account <code>name</code></td><td>Free text</td><td>key <code>cc1234--search-api--prod--query--202612</code><br>SA <code>cc1234--search-api--prod--query</code></td></tr>
+  <tr><td>Anthropic API</td><td>Key <code>name</code> + service account</td><td>Free text</td><td>key <code>cc1234--search-api--prod--query--202612</code></td></tr>
+  <tr><td>Gemini API / Vertex AI</td><td>API key <code>keyId</code> + <code>displayName</code>; service account ID</td><td><code>keyId</code>: <code>[a-z]([a-z0-9-]{0,61}[a-z0-9])?</code>, no <code>_</code>. Service account ID: 6–30 characters, lowercase letters, digits and hyphens.</td><td>key <code>cc1234--search-api--prod--query--202612</code><br>SA <code>cc1234--search-api--query</code> (env is already in the project ID)</td></tr>
+  <tr><td>Amazon Bedrock</td><td>Long-term key: the <b>IAM user</b> it's issued to (keys have no name). Prod: an IAM role + short-term keys.</td><td>IAM names: <code>[\w+=,.@-]</code>, up to 64 characters, case-insensitive</td><td>role <code>cc1234--search-api--prod--query</code></td></tr>
+  <tr><td>Azure OpenAI / Foundry</td><td><b>Managed identity</b> (resource keys are only <code>key1</code> / <code>key2</code>, so use Entra ID)</td><td>Alphanumerics, hyphens, underscores</td><td><code>id-cc1234--search-api--prod--query</code></td></tr>
+</table></div>
+<h3 style="margin-top:24px">3. Org structure: the same shape on every provider</h3>
+<div class="grid3">
+  <div class="card" style="border-top:4px solid var(--org)">
+    <h3>Level 1: Company and payer</h3>
+    <ul>
+      <li>One payer per provider: OpenAI org, Anthropic org, Cloud Billing account, Azure billing account, AWS management account</li>
+      <li>SSO + SCIM groups from one IdP, named <code>{provider}-{cost-center}--{env}</code></li>
+      <li>One Admin or billing-read credential per provider, held by the cost pipeline</li>
+    </ul>
+  </div>
+  <div class="card" style="border-top:4px solid var(--iam)">
+    <h3>Level 2: Team × env (cloud only)</h3>
+    <ul>
+      <li>Google Cloud: folder <code>cc1234</code> → <code>prod</code></li>
+      <li>Azure: subscription <code>sub-cc1234--prod</code></li>
+      <li>AWS: account <code>helias-cc1234--prod</code> under OU <code>prod</code></li>
+      <li>OpenAI and Anthropic have no such level. It's covered by the name and mapping.</li>
+    </ul>
+  </div>
+  <div class="card" style="border-top:4px solid var(--proj)">
+    <h3>Level 3: App × env, the attribution unit</h3>
+    <ul>
+      <li>Always named <code>cc1234--search-api--prod</code></li>
+      <li>Always has a spend cap or budget (where available) and alerts at 50/80/100%</li>
+      <li>Workloads inside: one identity each (service account, IAM role or managed identity)</li>
+    </ul>
+  </div>
+</div>
+
+<h3 style="margin-top:24px">4. How every provider reaches Team + Product + App + Env</h3>
+<div class="chain">
+  <div class="t"><div class="k">fact_ai_cost</div><small>Normalized row: provider × channel × day × billing unit ID × model × usage type, with cost_usd and quantity.</small><div class="j">billing_unit_id →</div></div>
+  <div class="t"><div class="k">map_billing_unit</div><small>One row per provider unit (<code>proj_…</code>, <code>wrkspc_…</code>, GCP project, Azure ResourceId, Bedrock profile ARN). Filled from tags or labels when present, otherwise from provisioning.</small><div class="j">app_id, env →</div></div>
+  <div class="t"><div class="k">dim_app</div><small>From the app registry. app → product → cost_center, kept with valid_from / valid_to history.</small><div class="j">cost_center →</div></div>
+  <div class="t"><div class="k">dim_cost_center</div><small>From finance. Team, business unit, finance owner.</small></div>
+</div>
+<div class="grid2" style="margin-top:16px">
+  <div class="card">
+    <h3>Provisioning keeps tags and mappings consistent</h3>
+    <ul>
+      <li>A team adds <code>search-api.yaml</code> to the app registry (cost center, product, envs, providers, budget)</li>
+      <li>Terraform creates the container on each provider using the same name and tags, and writes <code>map_billing_unit</code></li>
+      <li>Policies block anything untagged: GCP Org Policy and CI checks, Azure Policy "require tag", AWS tag policies and SCPs</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>Reconciliation catches what slips through</h3>
+    <ul>
+      <li>Daily: any billing unit not in <code>map_billing_unit</code> or missing a tag goes to "unattributed" and triggers an alert</li>
+      <li>Monthly: the sum of fact rows per provider must match that provider's invoice</li>
+      <li>Shared or platform apps (gateways, RAG services) are reallocated using Helias's own request logs</li>
+    </ul>
+  </div>
+</div>
+<div class="callout" style="--c:var(--iam)"><b>One-line rule:</b> every dollar on every provider must land in a container named <code>{cost-center}--{app-id}--{env}</code>. That container carries <code>cost-center</code>, <code>app-id</code>, <code>env</code> and <code>product</code> as tags where the provider supports them, and as a mapping row keyed on its ID where it doesn't.</div>
+
+<h2>Sources</h2>
+<div class="sources">
+  <b>OpenAI</b><br>
+  <a href="https://developers.openai.com/api/docs/guides/rbac">RBAC</a> · <a href="https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform">Managing projects</a> · <a href="https://developers.openai.com/api/docs/guides/spend-limits">Spend limits</a> · <a href="https://developers.openai.com/api/docs/guides/api-keys">API keys & service accounts</a> · <a href="https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs">Costs API</a> · <a href="https://help.openai.com/en/articles/20001520-token-based-billing-for-chatgpt-enterprise">ChatGPT Enterprise billing</a> · <a href="https://help.openai.com/en/articles/11487671-flexible-pricing-for-the-enterprise-edu-and-business-plans">Flexible pricing</a><br><br>
+  <b>Anthropic</b><br>
+  <a href="https://platform.claude.com/docs/en/manage-claude/workspaces">Workspaces</a> · <a href="https://platform.claude.com/docs/en/manage-claude/admin-api">Admin API</a> · <a href="https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api">Usage & Cost Analytics API</a> · <a href="https://platform.claude.com/docs/en/manage-claude/usage-cost-api">Usage & Cost API (legacy)</a><br><br>
+  <b>Google</b><br>
+  <a href="https://ai.google.dev/gemini-api/docs/billing">Gemini API billing & spend caps</a> · <a href="https://ai.google.dev/gemini-api/docs/api-key">Gemini API keys & projects</a> · <a href="https://cloud.google.com/vertex-ai/generative-ai/docs/multimodal/add-labels-to-api-calls">Vertex AI request labels</a><br><br>
+  <b>Microsoft</b><br>
+  <a href="https://learn.microsoft.com/en-us/azure/foundry/concepts/manage-costs">Foundry cost & FinOps overview</a> · <a href="https://learn.microsoft.com/en-us/azure/foundry/how-to/analyze-costs-cost-management">Analyze costs / project tag</a> · <a href="https://learn.microsoft.com/en-us/azure/foundry/concepts/cost-controls">Cost controls (preview)</a> · <a href="https://learn.microsoft.com/en-us/azure/ai-foundry/concepts/architecture">Foundry architecture</a><br><br>
+  <b>AWS</b><br>
+  <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/cost-management.html">Track usage and costs</a> · <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/cost-mgmt-iam-principal-tracking.html">IAM principal attribution</a> · <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-create.html">Application inference profiles</a> · <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/projects.html">Projects</a> · <a href="https://docs.aws.amazon.com/bedrock/latest/APIReference/API_CreateProject.html">CreateProject</a> · <a href="https://docs.aws.amazon.com/bedrock/latest/APIReference/API_CreateInferenceProfile.html">CreateInferenceProfile</a> · <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/cost-mgmt-workspaces.html">Workspaces</a> · <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/cost-mgmt-request-metadata.html">Request metadata</a>
+</div>
+
+<script>
+  const tabs=[...document.querySelectorAll('[role=tab]')];
+  function show(t){tabs.forEach(b=>{const on=b===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;document.getElementById(b.getAttribute('aria-controls')).classList.toggle('on',on)});history.replaceState(null,'','#'+t.id.slice(2))}
+  tabs.forEach((b,i)=>{b.addEventListener('click',()=>show(b));b.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d){const n=tabs[(i+d+tabs.length)%tabs.length];n.focus();show(n)}})});
+  const h=location.hash.slice(1);show(document.getElementById('t-'+h)||tabs[0]);
+</script>
+</div></body></html>

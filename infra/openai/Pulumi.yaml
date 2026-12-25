@@ -1,0 +1,13 @@
+name: helias-openai
+description: OpenAI projects for the Virtasant case study and the Helias apps
+runtime:
+  name: python
+  options:
+    toolchain: uv
+packages:
+  openai:
+    source: terraform-provider
+    version: 1.5.1
+    parameters:
+      - openai/openai
+      - 2.5.0

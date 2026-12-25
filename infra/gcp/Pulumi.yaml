@@ -1,0 +1,7 @@
+name: helias-storage-gcp
+description: Cloud Storage bucket for Helias AI cost data, plus the Helias folders and projects
+runtime:
+  name: python
+  options:
+    toolchain: uv
+# gcp:project (the admin project) is set per stack in Pulumi.prod.yaml (not in git).

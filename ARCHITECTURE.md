@@ -1,0 +1,197 @@
+# Architecture Overview
+
+Helias is a fictional fashion retailer (Zara/H&M-like) used for the Virtasant case study: **make AI spend and usage visible across every provider**. This repo builds Helias's AI estate on six channels (AWS Bedrock, Azure OpenAI/Foundry, GCP Vertex AI, Google AI Studio, OpenAI, Anthropic Claude), drives a small hourly dummy workload through it so real bills exist, and lands every provider's usage and cost data in a medallion lakehouse (landing → bronze → silver → gold), queryable with Athena.
+
+Everything is infrastructure as code (Pulumi, Python). Keep this document current when a stack, component, table or flow changes. Operational detail is in `infra/README.md`. Real account identifiers are kept out of git: see "Local configuration" there.
+
+## 1. Project Structure
+
+```
+virtasant-case-study/
+├── ARCHITECTURE.md                 this document
+├── Candidate_Brief.pdf             the case study brief (local only, not in git)
+├── AWS, Azure and GCP account structure.png   target org structure (team env containers, tags)
+├── openai-hierarchy-infographic.html          explainer of the OpenAI org/project/key hierarchy
+└── infra/                          all infrastructure code
+    ├── README.md                   how to deploy and operate; per-provider detail
+    ├── pyproject.toml, uv.lock     dev tools (ruff, ty) and the shared ruff config
+    ├── registry/
+    │   ├── helias.yaml             THE source of truth: departments, teams, cost centers, apps,
+    │   │                           channels per app, budgets, platform settings
+    │   ├── helias.local.yaml       real account identifiers, merged over helias.yaml (not in git;
+    │   │                           see helias.local.example.yaml)
+    │   └── key-lookup.csv          every API key ever issued: provider key id -> app, team, env,
+    │                               cost center, validity dates (not in git; see key-lookup.example.csv)
+    ├── lib/                        helias-infra: shared library (registry model, naming, key lookup, CLIs)
+    ├── aws/                        stack helias-storage-aws: organization (OUs, team env accounts), iam,
+    │                               bedrock (application inference profiles, keys), spend_caps, dummy_traffic
+    ├── azure/                      stack helias-storage-azure: management groups, subscriptions, foundry,
+    │                               storage, cost_export (FOCUS daily + last month); sdks/ generated
+    ├── gcp/                        stack helias-storage-gcp: folders, projects, org_policies, ai_studio,
+    │                               vertex, billing_export (BigQuery), billing_reader (WIF)
+    ├── gemini/, openai/, anthropic/   per-vendor stacks: projects / workspaces, keys, spend limits
+    └── billing/                    stack helias-billing: the data platform
+        ├── components/             lake (landing + S3 Tables bronze/silver/gold), analytics (Glue/Athena),
+        │                           medallion (dims, saved queries), cur_export (CUR 2.0 + cost
+        │                           allocation tags), collectors (image, Lambdas, IAM), azure_focus
+        └── collectors/             container image, package helias_collectors:
+            ├── openai.py, anthropic.py, gcp_billing.py, fx.py     polling collectors -> bronze
+            ├── aws_cur.py, azure_focus.py                         event-driven loaders -> bronze
+            ├── medallion.py + sql/silver/*.sql + sql/gold/*.sql   bronze -> silver -> gold
+            └── lake.py, lock.py, state.py, handler.py             Iceberg helpers, run lock, state, entry points
+```
+
+Pulumi pattern: `__main__.py` loads the registry and calls `components/*.build()`; each component creates resources and exports outputs. Cross-stack data flows only through stack outputs (`StackReference`), one way: `billing` reads the others; nothing reads it back.
+
+## 2. High-Level System Diagram
+
+```
+                        infra/registry/helias.yaml + key-lookup.csv  (read at every `pulumi up`)
+   ┌───────────┬────────────┬─────────────┬────────────┬─────────────┬──────────────┐
+   ▼           ▼            ▼             ▼            ▼             ▼              │
+ openai/   anthropic/     gcp/         gemini/      azure/         aws/             │
+ projects  workspaces   projects,     AI Studio    subscriptions, accounts,          │
+ keys,caps keys         Vertex keys,  keys         Foundry,       Bedrock profiles, │
+                        billing export             FOCUS exports  CUR, dummy traffic│
+   └──── hourly dummy traffic: one minimal call per key per channel ───────────────┘
+                                     │ providers publish usage + cost
+                                     ▼
+ ┌──────────────────────────── billing/ (AWS us-east-1) ─────────────────────────────┐
+ │ LANDING  S3: originals, untouched                                                  │
+ │   collect-openai / collect-anthropic / collect-gcp (5 min) · collect-fx (hourly)   │
+ │   load-aws-cur (S3 event) · load-azure-focus (Event Grid webhook)                  │
+ │ BRONZE   S3 Tables (Iceberg): typed 1:1 per provider + lineage                     │
+ │ SILVER   cost_line, usage_line, fx_daily, dim_*  (conformed, attributed, USD)      │
+ │ GOLD     spend_daily, usage_daily, model_unit_cost_daily, budget_monthly,          │
+ │          reconciliation_daily, pipeline_health                                      │
+ │   refresh-medallion (5 min, only on change): Athena UNLOAD -> atomic Iceberg replace│
+ └────────────────────────────────────────────────────────────────────────────────────┘
+                                     │
+                       Athena (workgroup helias-billing): ad hoc SQL, saved queries
+```
+
+## 3. Core Components
+
+### 3.1. Registry and shared library (`infra/registry`, `infra/lib`)
+
+The registry models the org: departments → sub-departments → teams (cost center, budget) → apps (app id, short name, channels). `helias.registry` validates it and derives every name and tag. Naming: `--` separator; env container `{team}--{env}`; app `{app-id}--{short-name}--{env}`; key `…--{NN}`; `hl--` prefix only on globally unique names; Bedrock profiles use `_`. Tags: env containers `cost-center/team/env`; app resources `cost-center/app-id/env`; all `managed-by`. `key-lookup.csv` maps provider key ids to apps over time (rotated and retired keys keep their rows), because usage APIs report key ids, not names.
+
+### 3.2. Provider stacks (`aws/`, `azure/`, `gcp/`, `gemini/`, `openai/`, `anthropic/`)
+
+Each makes a team env a native billing boundary (AWS account under an OU, Azure subscription under a management group, GCP project under a folder, OpenAI project, Claude workspace) and gives each app its own resource and key (Bedrock application inference profile, Foundry resource, Vertex key bound to a per-app service account, AI Studio project). Spend caps where the provider allows them. `aws/` also runs `llm-dummy-traffic`, an hourly Lambda making one minimal call per key on every channel.
+
+### 3.3. Data platform (`billing/`): medallion lakehouse
+
+**Ingestion (landing + bronze)**, one Lambda per source, all from one container image (Python 3.14 arm64, PyIceberg, pyarrow):
+
+| Lambda | Trigger | Source → bronze |
+|---|---|---|
+| `collect-openai` | 5 min | OpenAI Costs + Usage APIs → `openai_costs`, `openai_usage` |
+| `collect-anthropic` | 5 min | Claude Cost + Usage Admin APIs → `anthropic_cost` (cents, as sent), `anthropic_usage` |
+| `collect-gcp` | 5 min | Cloud Billing detailed exports (one BigQuery dataset per billing account, keyless WIF) → `gcp_billing` |
+| `collect-fx` | hourly | Bank of Canada daily rates → `fx_rates` |
+| `load-aws-cur` | S3 event on CUR manifest | CUR 2.0 (native export into landing) → `aws_cur` |
+| `load-azure-focus` | Event Grid webhook | FOCUS Parquet (daily month-to-date + monthly last month) → `azure_costs` |
+
+Bronze rules: polling sources re-read 7 whole UTC days, write only changed rows, and delete rows the provider no longer returns in that window (never on an empty read); GCP rows are keyed on content plus occurrence; CUR and Azure replace their billing period per delivery. One run per collector at a time (S3 conditional-write lock), since Iceberg accepts concurrent appends.
+
+**Conforming (silver)** and **aggregates (gold)**: `refresh-medallion` every 5 minutes, only when something changed (bronze snapshots, dims, FX, SQL or the date). Silver applies one set of rules in `medallion.py`: attribution (api-key → tag/label → the app's own resource id → app project → team scope → unattributed), canonical model and vendor (the same model through different channels gets one name), token type, normalized tokens (uncached vs cached input), cost in major units and USD at the day's rate, retired-key flag, lineage to bronze. Gold answers the brief's questions. Every write is Athena `UNLOAD` to Parquet then one PyIceberg replace of the window, so readers never see a partial table. Invariants checked after changes: bronze = silver = gold totals per source; one silver line per bronze line; reconciliation all `match` on settled days; no spend without an FX rate.
+
+## 4. Data Stores
+
+### 4.1. Landing: S3 `helias-billing-landing-<account>`
+
+Provider originals exactly as received (gzipped API JSON, export Parquet), under `<provider>/<dataset>/dt=YYYY-MM-DD/`; CUR writes natively to `aws/cur/`. Versioned, SSE-S3, private. Control prefixes: `_state/` (watermarks, hashes, medallion state), `_locks/` (run locks), `_dims/` (dimension document written by Pulumi).
+
+### 4.2. Lakehouse: S3 Tables `helias-billing` (Iceberg, Parquet + zstd)
+
+| Namespace | Tables | One row is |
+|---|---|---|
+| `bronze` | `openai_costs`, `openai_usage`, `anthropic_cost`, `anthropic_usage`, `gcp_billing`, `aws_cur`, `azure_costs`, `fx_rates` | one provider line as reported, plus `raw` / `_row_key` / `_ingested_at` / `_source` (or `billing_period` for period exports) |
+| `silver` | `cost_line` | one billed line, conformed: usage date, provider, scope, key, team env, team, department, cost center, env, app, model, vendor, token type, tokens, cost, currency, USD, attribution, bronze lineage |
+| `silver` | `usage_line` | one usage-API line: uncached / cached / cache-write input, output tokens, requests, same attribution |
+| `silver` | `fx_daily`, `dim_team_env`, `dim_app`, `dim_scope`, `dim_key` | a currency-day rate; reference rows from the registry and stack outputs (unique join keys enforced) |
+| `gold` | `spend_daily` | day × channel × team env × app × model × token type × attribution (the central fact) |
+| `gold` | `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily`, `pipeline_health` | usage per day and app; $/1M per day, channel and model; team env × month budget vs actual; usage vs billing API per day and model; one row per bronze source |
+
+Queried through the Glue federated catalog `s3tablescatalog` (IAM access control) in Athena workgroup `helias-billing`; results in `helias-athena-results-<account>` (30-day expiry). Athena can't create views over S3 Tables, so analysis starting points are saved queries (`helias gold/*`).
+
+### 4.3. Upstream stores (provider stacks)
+
+GCP BigQuery `helias_billing` in the admin project (main billing account) and `hl--ai-platform--prod` (second billing account); Azure Blob `billing-exports/focus/…`.
+
+### 4.4. Secrets: AWS Secrets Manager
+
+Per-app provider keys for the dummy traffic; collector credentials (`collectors/openai-admin-key`, `collectors/anthropic-admin-key`, `collectors/azure-billing`).
+
+## 5. External Integrations / APIs
+
+| Service | Purpose | Integration |
+|---|---|---|
+| OpenAI Admin API (Costs, Usage) | cost and token usage per project/key | REST, admin key |
+| Anthropic Admin API (Cost, Usage reports) | cost and token usage per workspace/key | REST, admin key |
+| Google Cloud Billing export → BigQuery | Gemini and Vertex AI cost with request labels | BigQuery REST, Workload Identity Federation |
+| AWS Data Exports (CUR 2.0) | Bedrock (incl. Marketplace Claude) and all AWS cost | native export to S3, S3 event |
+| Azure Cost Management exports (FOCUS) | Foundry / Azure OpenAI cost per resource and tag | Blob + Event Grid webhook, SAS read |
+| Bank of Canada Valet | daily FX | REST, no auth |
+| LLM inference APIs (six channels) | dummy traffic only | REST with per-app keys |
+
+## 6. Deployment & Infrastructure
+
+Cloud providers: AWS (one management account and organization, us-east-1), Azure (MG `helias`, MCA billing), GCP (a Cloud Identity organization, two billing accounts), plus OpenAI, Anthropic and Google AI Studio orgs.
+
+Key services: Lambda (container images), EventBridge Scheduler, S3, S3 Tables, Glue Data Catalog, Athena, Secrets Manager, Data Exports, Cost Explorer cost allocation tags, Budgets, Organizations/SCPs; Azure Cost Management, Event Grid, Blob Storage, AI Foundry; GCP BigQuery, Workload Identity Federation, Vertex AI, Org Policy.
+
+CI/CD: none. Stacks deploy from a workstation with `pulumi up` (local backend, one `prod` stack per project). `billing/` needs `BUILDX_NO_DEFAULT_ATTESTATIONS=1` (Lambda wants single-platform Docker v2 images). Pulumi builds and pushes the collector image. A few one-time steps can't be done by Pulumi (Azure resource provider registration, enabling GCP billing exports in the console); they are in `infra/README.md`.
+
+Monitoring & logging: CloudWatch Logs per Lambda (30 days); one JSON summary line per collector run; `gold.pipeline_health` and `gold.reconciliation_daily` (freshness, reconciliation, FX coverage); provider budgets and alerts.
+
+## 7. Security Considerations
+
+- **Authentication**: provider keys only in Secrets Manager. GCP from AWS is keyless (WIF scoped to one AWS role; the org forbids key files). Azure Blob via a read/list SAS for one container with a fixed expiry. The Event Grid webhook rejects requests without a shared code.
+- **Authorization**: least-privilege IAM per role (collectors can delete only their own `_locks/*` in landing); S3 Tables/Glue in IAM mode; GCP org policy restricts outside principals to an explicit list.
+- **Spend safety**: hard caps where enforceable (OpenAI limits, AWS SCP via budget action, Azure Foundry cost controls), budgets with alerts elsewhere.
+- **Encryption**: TLS everywhere; SSE-S3; S3 Tables, BigQuery and Azure Storage encrypted at rest by default.
+
+## 8. Development & Testing Environment
+
+Infrastructure: Python 3.14 and uv (`cd infra && uv sync`; each Pulumi project has its own venv via `pulumi install`); ruff (strict, generated SDKs excluded) and ty per project. Credentials: `~/.config/virtasant/vendor-keys.env`, AWS profile `helias-deployer`, `az` and `gcloud` logged in.
+
+
+Testing: no automated suites. Pipeline changes are verified against live data with the medallion invariants (Section 3.3) and `pulumi preview` for drift.
+
+## 9. Future Considerations / Roadmap
+
+- Pending first deliveries: GCP billing exports (Gemini / Vertex rows), Azure last-month export (first run early next month).
+- Pending quotas: GCP billing project links (7 team projects unbilled), Azure subscription limit (2 team envs deferred), AWS Lambda concurrency (10 → 1000).
+- Cost allocation tags apply to CUR going forward only: Bedrock is attributed by inference profile ARN meanwhile.
+- OpenAI's Costs API reports $0 for very small line items; a list-price estimate from usage tokens could fill that.
+- Silver older than the refresh window keeps the attribution it had when built; rebuild with `{"full": true}` after registry changes that should apply to history.
+- A presentation layer over gold (a dashboard was prototyped and removed, to be reassessed).
+- CI (lint, type checks, `pulumi preview`, SQL tests against fixtures) and alarms on `pipeline_health`.
+- Trim temporary broad GCP grants; rotate the Claude keys that were exposed in chat.
+
+## 10. Project Identification
+
+Project name: Helias AI spend visibility (Virtasant case study)
+
+Repository: `virtasant-case-study` (private GitHub repository)
+
+
+Primary contact: Charita Koya
+
+Date of last update: 2026-12-24
+
+## 11. Glossary / Acronyms
+
+- **Team env**: a team in one environment (`storefront--prod`); maps to one AWS account, Azure subscription, GCP project, OpenAI project or Claude workspace.
+- **App id**: permanent app identifier (`app2101`), the join key across tags, labels and the key lookup.
+- **Channel**: how an app reaches a model (openai, anthropic, bedrock, azure-openai, vertex, gemini); **cloud** channels are Bedrock, Azure OpenAI, Vertex; **direct** are the vendors.
+- **Canonical model**: one name per model across channels (`gpt-4.1-mini-2025-04-14` and Azure deployment `gpt-4.1-mini` → `gpt-4.1-mini`).
+- **Medallion**: landing (originals) → bronze (typed 1:1) → silver (conformed, attributed) → gold (business aggregates).
+- **Attribution**: how a cost line was tied to an app (`api-key`, `resource-tag`, `resource-name`, `request-label`, `principal-tag`, `resource-id`, `app-project`, `team-scope`, `unattributed`).
+- **Volume / mix / price**: the exact split of a spend change into more tokens, a shift between models, and a change in price per token.
+- **CUR 2.0**: AWS Cost and Usage Report via Data Exports. **FOCUS**: FinOps Open Cost and Usage Specification.
+- **S3 Tables**: AWS managed Iceberg tables. **Iceberg**: open table format (snapshots, schema evolution, atomic commits).
+- **WIF**: GCP Workload Identity Federation. **SAS**: Azure Shared Access Signature. **SCP**: AWS Service Control Policy.
+- **Units per USD**: FX rate stored as units of a currency one USD buys that day; `cost_usd = cost / units_per_usd`.

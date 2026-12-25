@@ -1,0 +1,16 @@
+name: helias-storage-azure
+description: Azure Blob Storage container for Helias AI cost data, plus Helias management groups and subscriptions
+runtime:
+  name: python
+  options:
+    toolchain: uv
+config:
+  azure-native:location:
+    value: eastus
+packages:
+  azure-native_costmanagement_v20250301:
+    source: azure-native
+    version: 3.32.2
+    parameters:
+      - costmanagement
+      - "2025-03-01"

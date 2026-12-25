@@ -1,0 +1,9 @@
+name: helias-storage-aws
+description: S3 bucket for Helias AI cost data, plus the Helias AWS Organization, OUs and accounts
+runtime:
+  name: python
+  options:
+    toolchain: uv
+config:
+  aws:region:
+    value: us-east-1

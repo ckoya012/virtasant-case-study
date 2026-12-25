@@ -1,0 +1,67 @@
+# Dev tools and lint settings for all Python in infra/. Each Pulumi project
+# (aws/, azure/, ...) has its own pyproject.toml and .venv; this one is for
+# running the shared tools from infra/:
+#
+#   uv run ruff check .        lint
+#   uv run ruff format .       format
+#   uv run helias-tree         print the registry tree
+#   uv run helias-openai-keys  create OpenAI keys and store them in Secrets Manager
+
+[project]
+name = "helias-infra-tools"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = ["helias-infra"]
+
+[dependency-groups]
+dev = ["ruff>=0.17", "ty>=0.0.1a1"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+helias-infra = { path = "lib", editable = true }
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+extend-exclude = ["*/sdks"]  # generated Pulumi SDKs
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import sorting
+    "UP",       # pyupgrade: modern syntax for the target version
+    "B",        # bugbear
+    "SIM",      # simplify
+    "C4",       # comprehensions
+    "PTH",      # pathlib over os.path
+    "RET",      # return statements
+    "TC",       # type-checking imports
+    "ANN",      # every function annotated
+    "RUF",      # ruff-specific
+    "PL",       # pylint
+    "N",        # naming
+    "S",        # bandit security checks
+    "T20",      # no stray print() outside scripts
+]
+ignore = [
+    "PLR2004",  # magic numbers: limits like 30 or 64 are clearer inline with their comment
+    "PLR0913",  # Pulumi resource helpers take many arguments
+    "PLR0914",  # build() functions have many locals by nature
+    "PLR0915",
+    "PLR0912",
+    "S310",     # urllib with fixed https:// URLs is intended
+    "S603",     # subprocess calls with fixed argument lists
+    "S607",     # `pulumi` and `aws` resolved from PATH on purpose
+]
+
+[tool.ruff.lint.per-file-ignores]
+"lib/src/helias/cli/*" = ["T20"]  # command-line tools report progress with print()
+
+[tool.ruff.lint.isort]
+known-first-party = ["helias", "components"]
+
+[tool.ruff.format]
+docstring-code-format = true

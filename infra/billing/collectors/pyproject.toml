@@ -1,0 +1,18 @@
+[project]
+name = "helias-collectors"
+version = "0.1.0"
+description = "Lambdas that pull provider billing data into the Helias raw zone (S3 Tables, Iceberg)"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "pyiceberg[pyarrow]>=0.12,<0.13",
+    "boto3>=1.40",
+    "google-auth[requests]>=2.40",  # Workload Identity Federation to read the GCP billing export
+    "requests>=2.32",  # Azure Blob downloads (SAS)
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.13"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "helias_collectors"

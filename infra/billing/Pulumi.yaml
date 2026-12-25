@@ -1,0 +1,9 @@
+name: helias-billing
+description: Helias billing raw zone - landing bucket, S3 Tables (Iceberg), CUR 2.0 export and collector Lambdas
+runtime:
+  name: python
+  options:
+    toolchain: uv
+config:
+  aws:region:
+    value: us-east-1

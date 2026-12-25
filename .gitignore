@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+
+# Generated Pulumi SDKs: recreated by `pulumi install` from each project's Pulumi.yaml
+infra/*/sdks/
+
+# Local
+.DS_Store
+*.log
+.env
+.env.*
+
+# This deployment's real identifiers and private material (committed examples alongside)
+infra/registry/helias.local.yaml
+infra/registry/key-lookup.csv
+infra/*/Pulumi.prod.yaml
+Candidate_Brief.pdf
+manifest.json
+part_*.snappy.parquet

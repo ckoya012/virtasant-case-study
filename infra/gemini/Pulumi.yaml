@@ -1,0 +1,12 @@
+name: helias-gemini
+description: Google AI Studio (Gemini API) keys for the Virtasant case study and the Helias apps
+runtime:
+  name: python
+  options:
+    toolchain: uv
+# gcp:project and gcp:billingProject (the AI Studio project) are set per stack in
+# Pulumi.prod.yaml (not in git). The API Keys API rejects user credentials unless
+# requests name a quota project, hence billingProject + userProjectOverride.
+config:
+  gcp:userProjectOverride:
+    value: true

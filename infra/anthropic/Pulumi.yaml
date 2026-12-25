@@ -1,0 +1,6 @@
+name: helias-anthropic
+description: Anthropic workspaces for the Virtasant case study and the Helias apps
+runtime:
+  name: python
+  options:
+    toolchain: uv
