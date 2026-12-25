@@ -26,6 +26,18 @@ def put(secret_name: str, value: str) -> str:
     return out.stdout.strip()
 
 
+def get(secret_name: str) -> str:
+    """aws secretsmanager get-secret-value: the current SecretString."""
+    out = subprocess.run(
+        ["aws", "secretsmanager", "get-secret-value", "--secret-id", secret_name,
+         "--query", "SecretString", "--output", "text"],
+        text=True,
+        check=True,
+        capture_output=True,
+    )  # fmt: skip
+    return out.stdout.rstrip("\n")
+
+
 def has_value(secret_name: str) -> bool:
     """Whether the secret already holds a value (without reading it)."""
     out = subprocess.run(

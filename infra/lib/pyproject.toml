@@ -10,6 +10,7 @@ helias-tree = "helias.cli.tree:main"
 helias-openai-keys = "helias.cli.openai_keys:main"
 helias-gemini-keys = "helias.cli.gemini_keys:main"
 helias-claude-keys = "helias.cli.claude_keys:main"
+helias-local-config = "helias.cli.local_config:main"
 
 [build-system]
 requires = ["uv_build>=0.9,<0.13"]

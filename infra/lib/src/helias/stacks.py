@@ -1,7 +1,6 @@
 """Read outputs from the Pulumi stacks in infra/."""
 
 import json
-import os
 import subprocess
 from typing import Any
 
@@ -16,6 +15,5 @@ def output(project: str, name: str, *, show_secrets: bool = False, stack: str = 
         capture_output=True,
         text=True,
         check=True,
-        env=os.environ | {"PULUMI_CONFIG_PASSPHRASE": os.environ.get("PULUMI_CONFIG_PASSPHRASE", "")},
     )
     return json.loads(out.stdout)

@@ -7,12 +7,13 @@ components/spend_caps.py     $ cap per account: budget + action that attaches a 
 components/dummy_traffic.py  API key secrets and the scheduled Lambda that calls them
 """
 
-from components import bedrock, dummy_traffic, organization, spend_caps, storage
+from components import bedrock, dummy_traffic, local_config, organization, spend_caps, storage
 from helias.registry import load
 
 registry = load()
 
 storage.build()
+local_config.build()
 accounts = organization.build(registry)
 bedrock_apps = bedrock.build(registry, accounts)
 spend_caps.build(registry, accounts)

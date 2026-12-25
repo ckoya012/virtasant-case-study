@@ -142,7 +142,7 @@ Cloud providers: AWS (one management account and organization, us-east-1), Azure
 
 Key services: Lambda (container images), EventBridge Scheduler, S3, S3 Tables, Glue Data Catalog, Athena, Secrets Manager, Data Exports, Cost Explorer cost allocation tags, Budgets, Organizations/SCPs; Azure Cost Management, Event Grid, Blob Storage, AI Foundry; GCP BigQuery, Workload Identity Federation, Vertex AI, Org Policy.
 
-CI/CD: none. Stacks deploy from a workstation with `pulumi up` (local backend, one `prod` stack per project). `billing/` needs `BUILDX_NO_DEFAULT_ATTESTATIONS=1` (Lambda wants single-platform Docker v2 images). Pulumi builds and pushes the collector image. A few one-time steps can't be done by Pulumi (Azure resource provider registration, enabling GCP billing exports in the console); they are in `infra/README.md`.
+CI/CD: none. Stacks deploy from a workstation with `pulumi up` (one `prod` stack per project). State lives in a versioned S3 bucket (`backend.url` in each `Pulumi.yaml`); stack secrets are encrypted with the KMS key `alias/helias-pulumi`. Both were bootstrapped with the AWS CLI. The gitignored local files are backed up in Secrets Manager `helias/local-config` (`helias-local-config push|pull`). `billing/` needs `BUILDX_NO_DEFAULT_ATTESTATIONS=1` (Lambda wants single-platform Docker v2 images). Pulumi builds and pushes the collector image. A few one-time steps can't be done by Pulumi (Azure resource provider registration, enabling GCP billing exports in the console); they are in `infra/README.md`.
 
 Monitoring & logging: CloudWatch Logs per Lambda (30 days); one JSON summary line per collector run; `gold.pipeline_health` and `gold.reconciliation_daily` (freshness, reconciliation, FX coverage); provider budgets and alerts.
 
@@ -151,6 +151,7 @@ Monitoring & logging: CloudWatch Logs per Lambda (30 days); one JSON summary lin
 - **Authentication**: provider keys only in Secrets Manager. GCP from AWS is keyless (WIF scoped to one AWS role; the org forbids key files). Azure Blob via a read/list SAS for one container with a fixed expiry. The Event Grid webhook rejects requests without a shared code.
 - **Authorization**: least-privilege IAM per role (collectors can delete only their own `_locks/*` in landing); S3 Tables/Glue in IAM mode; GCP org policy restricts outside principals to an explicit list.
 - **Spend safety**: hard caps where enforceable (OpenAI limits, AWS SCP via budget action, Azure Foundry cost controls), budgets with alerts elsewhere.
+- **Infrastructure state**: Pulumi state in a private, versioned, TLS-only S3 bucket; stack secrets encrypted with KMS (no passphrase); local-only config backed up in Secrets Manager.
 - **Encryption**: TLS everywhere; SSE-S3; S3 Tables, BigQuery and Azure Storage encrypted at rest by default.
 
 ## 8. Development & Testing Environment

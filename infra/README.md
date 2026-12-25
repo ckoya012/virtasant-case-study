@@ -157,6 +157,30 @@ The repository describes the fictional company; this deployment's real account i
 
 Without `helias.local.yaml`, the registry still loads: GCP and Azure parts that need real accounts are skipped (`org_id`, `billing_scope` null).
 
+**Backup and restore.** All of these files are stored in one AWS Secrets Manager secret, `helias/local-config` (created by `aws/components/local_config.py`; Pulumi never holds its value):
+
+```sh
+cd infra
+uv run helias-local-config status          # which files differ from the stored copy
+uv run helias-local-config push            # store them all (run after editing any of them)
+uv run helias-local-config pull [--force]  # after a fresh clone; never overwrites a differing file without --force
+```
+
+The `helias-*-keys` CLIs push automatically after they change `key-lookup.csv` (`HELIAS_LOCAL_CONFIG_AUTOPUSH=0` turns that off).
+
+### Pulumi state and secrets
+
+Every project's `Pulumi.yaml` sets `backend.url` to the S3 bucket `helias-pulumi-state-97025737` (versioned, private, TLS-only, old versions kept 180 days), so `pulumi` uses it from that directory regardless of `pulumi login`, and other Pulumi projects on the machine are unaffected. Stack secrets use the KMS key `alias/helias-pulumi` (rotation on): the data key in each `Pulumi.prod.yaml` is wrapped by it. Both use the `helias-deployer` AWS profile.
+
+The bucket and key were bootstrapped once with the AWS CLI (Pulumi can't manage the bucket that holds its own state):
+
+```sh
+aws kms create-key --description "Helias Pulumi stack secrets"            # then: aws kms create-alias --alias-name alias/helias-pulumi --target-key-id <id>; enable-key-rotation
+aws s3api create-bucket --bucket helias-pulumi-state-<suffix>              # + versioning, public access block, SSE, TLS-only policy, lifecycle
+```
+
+New stack in a new project: `pulumi stack init prod --secrets-provider "awskms://alias/helias-pulumi?region=us-east-1&awssdk=v2&profile=helias-deployer"`.
+
 ## Code layout
 
 All Python targets 3.14, the newest Lambda runtime, and is fully type-hinted. Lint and format with ruff, and type-check with ty, all through uv.
@@ -197,7 +221,7 @@ uv run helias-openai-keys                 # create OpenAI keys, store them in Se
 
 ## Prerequisites
 
-- Pulumi CLI. State is stored locally with an empty passphrase: `export PULUMI_CONFIG_PASSPHRASE=""`.
+- Pulumi CLI. State lives in S3 and stack secrets are encrypted with AWS KMS (see "Pulumi state and secrets" below), so every project needs the `helias-deployer` AWS profile, and no passphrase.
 - [uv](https://docs.astral.sh/uv/) and Python 3.14. Pulumi uses uv to create each project's `.venv` and install dependencies, including `helias-infra` from `lib/` as an editable install.
 - Credentials:
 
@@ -209,15 +233,14 @@ uv run helias-openai-keys                 # create OpenAI keys, store them in Se
 | `openai/` | `export OPENAI_ADMIN_KEY=sk-admin-...`, an Admin key from platform.openai.com → Settings → Organization → Admin keys |
 | `anthropic/` | `export ANTHROPIC_API_KEY=sk-ant-admin...`, an Admin key from console.anthropic.com → Settings → Admin keys. The organization ID is already set in `Pulumi.prod.yaml`. |
 
-Pass the vendor admin keys as environment variables rather than `pulumi config --secret`. With an empty passphrase, the secrets encryption gives little protection. On this machine the keys live in `~/.config/virtasant/vendor-keys.env` (mode 600), and `~/.zshrc` loads that file.
+Pass the vendor admin keys as environment variables rather than `pulumi config --secret`, so they never enter stack state. On this machine the keys live in `~/.config/virtasant/vendor-keys.env` (mode 600), and `~/.zshrc` loads that file.
 
-`gemini/Pulumi.yaml` sets `gcp:billingProject` and `gcp:userProjectOverride`, because the API Keys API rejects user credentials unless requests name a quota project.
+`gemini/Pulumi.prod.yaml` sets `gcp:billingProject` (and `Pulumi.yaml` sets `gcp:userProjectOverride`), because the API Keys API rejects user credentials unless requests name a quota project.
 
 ## Deploy
 
 ```sh
-cd infra/aws     # or azure, gcp, openai, anthropic, gemini
-export PULUMI_CONFIG_PASSPHRASE=""
+cd infra/aws     # or azure, gcp, openai, anthropic, gemini, billing
 pulumi stack select prod
 pulumi up
 ```

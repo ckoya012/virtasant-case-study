@@ -85,3 +85,7 @@ def upsert(rows: Iterable[LookupRow], *, close_others_for: str | None = None) ->
         writer = csv.DictWriter(f, fieldnames=FIELDS)
         writer.writeheader()
         writer.writerows(table)
+    # The lookup is local-only (not in git): back it up so a new key ID never lives on one laptop.
+    from helias import local_config  # noqa: PLC0415 - local_config imports this module's package
+
+    local_config.push_after_change("registry/key-lookup.csv")

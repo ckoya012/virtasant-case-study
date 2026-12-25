@@ -5,3 +5,6 @@ runtime:
   options:
     toolchain: uv
 # gcp:project (the admin project) is set per stack in Pulumi.prod.yaml (not in git).
+
+backend:
+  url: s3://helias-pulumi-state-97025737?region=us-east-1&awssdk=v2&profile=helias-deployer
