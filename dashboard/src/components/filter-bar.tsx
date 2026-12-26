@@ -2,17 +2,19 @@
 
 import {
   Building2,
+  CalendarDays,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Cpu,
-  Info,
+  ListFilter,
   type LucideIcon,
   Plug,
-  SlidersHorizontal,
   Tag,
   X,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -22,22 +24,21 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { type FacetOption, facet } from "@/lib/cube";
-import { COMPARES, type Compare, GRAINS, type Grain, RANGES, type Range } from "@/lib/filters";
+import { COMPARES, type Compare, comparison, GRAINS, type Grain, RANGES, type Range } from "@/lib/filters";
 import { ATTRIBUTION_LABEL, channelLabel, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension, type SpendRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Segmented, Select } from "./blocks";
+import { Segmented } from "./blocks";
 import type { ViewProps } from "./dashboard";
 
 /** Filters grouped the way people think about the question: who, through what, which model, how owned. */
@@ -73,152 +74,316 @@ function describe(rows: readonly SpendRow[]) {
   return { label, hint };
 }
 
+/** A quiet toolbar menu: a label-free button that names its current choice, opening radio items. */
+function MenuButton<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  icon: Icon,
+  children,
+  quiet = false,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; name: string; detail?: string }[];
+  onChange: (v: T) => void;
+  icon?: LucideIcon;
+  children: ReactNode;
+  quiet?: boolean;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant={quiet ? "ghost" : "outline"}
+          size="sm"
+          className={cn(
+            "h-8 gap-1.5 rounded-lg px-2.5 text-[13px] font-normal",
+            quiet
+              ? "text-muted-foreground hover:text-foreground"
+              : "bg-card shadow-[0_0.5px_1px_rgb(0_0_0/0.06)]",
+          )}
+        >
+          {Icon && <Icon className="text-muted-foreground" aria-hidden />}
+          <span className="sr-only">{label}: </span>
+          {children}
+          <ChevronDown className="text-muted-foreground" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-56 rounded-xl">
+        <DropdownMenuLabel className="text-xs text-muted-foreground">{label}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={value} onValueChange={(v) => onChange(v as T)}>
+          {options.map((o) => (
+            <DropdownMenuRadioItem key={o.value} value={o.value} className="items-start text-[13px]">
+              <span className="flex flex-col">
+                <span>{o.name}</span>
+                {o.detail && <span className="max-w-64 text-xs text-muted-foreground">{o.detail}</span>}
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const BASIS = [
+  {
+    value: "asof" as const,
+    name: "As of usage day",
+    detail: "Spend stays with the team that owned the app when it was spent, as finance reported it.",
+  },
+  {
+    value: "current" as const,
+    name: "Current org",
+    detail: "All history under today's teams, after reorgs.",
+  },
+];
+
+/**
+ * One toolbar: when (range, comparison, grain), what (a Filter button, then one chip per active
+ * dimension) and whose org (as of usage day or current). Dimensions stay out of sight until used.
+ */
 export function FilterBar({ data, filters, set, setMany, win, cmp }: ViewProps) {
   const active = FILTERABLE.filter((d) => filters.dims[d]?.length);
   const { label, hint } = describe(data.spend);
   const setDim = (dim: Dimension, next: string[]) => set(dim, next.length ? next.join(",") : null);
   const clearAll = () => setMany(Object.fromEntries(active.map((d) => [d, null])));
-  const selectors = GROUPS.map((g) => (
-    <fieldset key={g.name} className="flex flex-wrap items-center gap-1.5">
-      <legend className="sr-only">{g.name}</legend>
-      <span aria-hidden className="flex items-center gap-1 pr-0.5 text-[12px] text-muted-foreground">
-        <g.icon className="size-3.5" /> {g.name}
-      </span>
-      {g.dims.map((dim) => (
-        <DimensionFilter
-          key={dim}
-          dim={dim}
-          options={() => facet(data.spend, win, filters.dims, dim)}
-          selected={filters.dims[dim] ?? []}
-          label={(v) => label(dim, v)}
-          hint={(v) => hint(dim, v)}
-          onChange={(next) => setDim(dim, next)}
-        />
-      ))}
-    </fieldset>
-  ));
-  const timeControls = (
-    <>
+  const optionsFor = (dim: Dimension) => () => facet(data.spend, win, filters.dims, dim);
+
+  return (
+    <section
+      aria-label="Filters"
+      className="material z-20 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-black/[0.06] px-6 py-2.5 lg:sticky lg:top-0"
+    >
+      <MenuButton<Range>
+        label="Range"
+        icon={CalendarDays}
+        value={filters.range}
+        options={(Object.entries(RANGES) as [Range, string][]).map(([value, name]) => ({ value, name }))}
+        onChange={(v) => set("range", v === "30d" ? null : v)}
+      >
+        <span>{RANGES[filters.range]}</span>
+        <span className="text-muted-foreground tabular-nums">{span(win)}</span>
+      </MenuButton>
+      <MenuButton<Compare>
+        quiet
+        label="Compare with"
+        value={filters.compare}
+        options={(Object.entries(COMPARES) as [Compare, string][]).map(([value, name]) => ({
+          value,
+          name,
+          detail: span(comparison(win, value)),
+        }))}
+        onChange={(v) => set("compare", v === "prev" ? null : v)}
+      >
+        <span className="tabular-nums">vs {span(cmp)}</span>
+      </MenuButton>
       <Segmented<Grain>
         label="Time grain"
         value={filters.grain}
         options={GRAINS}
         onChange={(v) => set("grain", v === "day" ? null : v)}
       />
-      <Select<Compare>
-        label="Compare with"
-        value={filters.compare}
-        options={COMPARES}
-        onChange={(v) => set("compare", v === "prev" ? null : v)}
+
+      <MenuButton<"asof" | "current">
+        quiet
+        label="Attribute spend to the org"
+        icon={Building2}
+        value={filters.attr}
+        options={BASIS}
+        onChange={(v) => set("attr", v === "asof" ? null : v)}
+      >
+        {filters.attr === "asof" ? "Org as of usage day" : "Current org"}
+      </MenuButton>
+
+      <span aria-hidden className="mx-1 hidden h-5 w-px bg-border sm:block" />
+
+      <AddFilter
+        activeCount={active.length}
+        optionsFor={optionsFor}
+        selected={(dim) => filters.dims[dim] ?? []}
+        label={label}
+        hint={hint}
+        onChange={setDim}
       />
-      <div className="flex items-center gap-1">
-        <Segmented<"asof" | "current">
-          label="Attribution basis"
-          value={filters.attr}
-          options={{ asof: "As of usage day", current: "Current org" }}
-          onChange={(v) => set("attr", v === "asof" ? null : v)}
-        />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon-xs" aria-label="What is the attribution basis?">
-              <Info aria-hidden />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-72">
-            As of usage day: spend stays with the team that owned the app when it was spent, as finance
-            reported it. Current org: all history under today's teams.
-          </TooltipContent>
-        </Tooltip>
-      </div>
-    </>
-  );
-
-  return (
-    <section
-      aria-label="Filters"
-      className="material z-20 space-y-2.5 border-b border-black/[0.06] px-6 py-3 lg:sticky lg:top-0"
-    >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Select<Range>
-          label="Range"
-          value={filters.range}
-          options={RANGES}
-          onChange={(v) => set("range", v === "30d" ? null : v)}
-        />
-        <span className="text-[13px] text-muted-foreground tabular-nums">
-          <span className="font-medium text-foreground">{span(win)}</span> vs {span(cmp)}
-        </span>
-        <div className="hidden flex-wrap items-center gap-x-4 gap-y-2 md:flex">{timeControls}</div>
-        {/* Small screens: everything but the range lives in a sheet. */}
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button variant="outline" size="sm" className="ml-auto h-8 rounded-lg bg-card md:hidden">
-              <SlidersHorizontal aria-hidden /> Filters
-              {active.length > 0 && (
-                <Badge className="h-4 min-w-4 rounded-full px-1 text-[10px]">{active.length}</Badge>
-              )}
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-2xl">
-            <SheetHeader>
-              <SheetTitle>Filters</SheetTitle>
-              <SheetDescription>Options narrow to what exists under the other filters.</SheetDescription>
-            </SheetHeader>
-            <div className="space-y-4 px-4 pb-6">
-              <div className="flex flex-wrap items-center gap-3">{timeControls}</div>
-              {selectors}
-              {active.length > 0 && (
-                <Button variant="outline" size="sm" onClick={clearAll}>
-                  <X aria-hidden /> Clear all filters
-                </Button>
-              )}
-            </div>
-          </SheetContent>
-        </Sheet>
-      </div>
-
-      <div className="hidden flex-wrap items-center gap-x-5 gap-y-2 md:flex">{selectors}</div>
-
       {active.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[13px] text-muted-foreground">Showing only</span>
-          <ul aria-label="Active filters" className="flex flex-wrap gap-1.5">
-            {active.map((dim) => {
-              const vs = filters.dims[dim] ?? [];
-              const text = vs.length > 3 ? `${vs.length} selected` : vs.map((v) => label(dim, v)).join(", ");
-              return (
-                <li key={dim}>
-                  <Badge
-                    variant="secondary"
-                    className="h-6 gap-1 rounded-full border-0 bg-primary/[0.08] pl-2.5 pr-0.5 text-[12px] font-normal text-primary"
-                  >
-                    <span className="text-primary/75">{DIMENSIONS[dim]}:</span>
-                    <span className="max-w-56 truncate">{text}</span>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      className="size-5 rounded-full text-primary hover:bg-primary/10 hover:text-primary"
-                      onClick={() => set(dim, null)}
-                      aria-label={`Remove the ${DIMENSIONS[dim]} filter`}
-                    >
-                      <X aria-hidden />
-                    </Button>
-                  </Badge>
-                </li>
-              );
-            })}
-          </ul>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={clearAll}
-            className="h-6 rounded-full px-2.5 text-[12px] text-primary hover:bg-primary/10 hover:text-primary"
-          >
-            Clear all
-          </Button>
-        </div>
+        <ul aria-label="Active filters" className="contents">
+          {active.map((dim) => (
+            <li key={dim}>
+              <FilterChip
+                dim={dim}
+                options={optionsFor(dim)}
+                selected={filters.dims[dim] ?? []}
+                label={(v) => label(dim, v)}
+                hint={(v) => hint(dim, v)}
+                onChange={(next) => setDim(dim, next)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {active.length > 1 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={clearAll}
+          className="h-7 rounded-full px-2.5 text-[12px] text-muted-foreground hover:text-foreground"
+        >
+          Clear all
+        </Button>
       )}
     </section>
+  );
+}
+
+/** "+ Filter": pick a dimension (grouped, searchable), then its values, in one popover. */
+function AddFilter({
+  activeCount,
+  optionsFor,
+  selected,
+  label,
+  hint,
+  onChange,
+}: {
+  activeCount: number;
+  optionsFor: (dim: Dimension) => () => FacetOption[];
+  selected: (dim: Dimension) => string[];
+  label: (dim: Dimension, v: string) => string;
+  hint: (dim: Dimension, v: string) => string | undefined;
+  onChange: (dim: Dimension, next: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [dim, setDim] = useState<Dimension | null>(null);
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) setDim(null);
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 rounded-lg bg-card px-2.5 text-[13px] font-normal shadow-[0_0.5px_1px_rgb(0_0_0/0.06)]"
+        >
+          <ListFilter className="text-muted-foreground" aria-hidden />
+          Filter
+          {activeCount === 0 && <span className="text-muted-foreground">by team, app, model…</span>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-80 overflow-hidden rounded-xl p-0 shadow-[0_0_0_0.5px_rgb(0_0_0/0.08),0_12px_32px_rgb(0_0_0/0.14)]"
+      >
+        {dim ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setDim(null)}
+              className="flex w-full items-center gap-1 px-3 pt-2.5 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft className="size-3.5" aria-hidden /> All filters
+            </button>
+            <FilterOptions
+              name={DIMENSIONS[dim]}
+              options={optionsFor(dim)}
+              selected={selected(dim)}
+              label={(v) => label(dim, v)}
+              hint={(v) => hint(dim, v)}
+              onChange={(next) => onChange(dim, next)}
+            />
+          </>
+        ) : (
+          <Command>
+            <CommandInput placeholder="Filter by…" className="text-xs" autoFocus />
+            <CommandList className="max-h-80">
+              <CommandEmpty className="py-4 text-xs">No such filter</CommandEmpty>
+              {GROUPS.map((g) => (
+                <CommandGroup key={g.name} heading={g.name}>
+                  {g.dims.map((d) => {
+                    const n = selected(d).length;
+                    return (
+                      <CommandItem
+                        key={d}
+                        value={DIMENSIONS[d]}
+                        onSelect={() => setDim(d)}
+                        className="text-[13px]"
+                      >
+                        <g.icon className="text-muted-foreground" aria-hidden />
+                        <span className="flex-1">{DIMENSIONS[d]}</span>
+                        {n > 0 && <span className="text-xs text-primary tabular-nums">{n} selected</span>}
+                        <ChevronRight className="text-muted-foreground" aria-hidden />
+                      </CommandItem>
+                    );
+                  })}
+                </CommandGroup>
+              ))}
+            </CommandList>
+          </Command>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** An active filter: "Team · storefront, fpa", opening its values; × removes it. */
+function FilterChip({
+  dim,
+  options,
+  selected,
+  label,
+  hint,
+  onChange,
+}: {
+  dim: Dimension;
+  options: () => FacetOption[];
+  selected: string[];
+  label: (v: string) => string;
+  hint: (v: string) => string | undefined;
+  onChange: (next: string[]) => void;
+}) {
+  const name = DIMENSIONS[dim];
+  const text = selected.length > 2 ? `${selected.length} selected` : selected.map(label).join(", ");
+  return (
+    <span className="flex h-7 items-center rounded-full bg-primary/[0.08] text-[12px] text-primary">
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="flex h-full max-w-64 items-center gap-1 rounded-l-full pl-2.5 pr-1 outline-none hover:bg-primary/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`${name}: ${selected.map(label).join(", ")}. Change`}
+          >
+            <span className="text-primary/70">{name}</span>
+            <span className="truncate font-medium">{text}</span>
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          className="w-80 overflow-hidden rounded-xl p-0 shadow-[0_0_0_0.5px_rgb(0_0_0/0.08),0_12px_32px_rgb(0_0_0/0.14)]"
+        >
+          <FilterOptions
+            name={name}
+            options={options}
+            selected={selected}
+            label={label}
+            hint={hint}
+            onChange={onChange}
+          />
+        </PopoverContent>
+      </Popover>
+      <button
+        type="button"
+        onClick={() => onChange([])}
+        className="grid size-7 place-items-center rounded-r-full outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={`Remove the ${name} filter`}
+      >
+        <X className="size-3.5" aria-hidden />
+      </button>
+    </span>
   );
 }
 
@@ -234,65 +399,6 @@ function span([a, b]: [string, string]): string {
   const from = new Date(`${a}T00:00:00Z`);
   const to = new Date(`${b}T00:00:00Z`);
   return `${(a.slice(0, 4) === b.slice(0, 4) ? DATE : YEAR).format(from)} – ${YEAR.format(to)}`;
-}
-
-/** One dimension's multi-select: a Radix popover with a searchable list, spend per option. */
-function DimensionFilter({
-  dim,
-  options,
-  selected,
-  label,
-  hint,
-  onChange,
-}: {
-  dim: Dimension;
-  /** Computed only while the list is open: faceting every dimension on every render is the
-   * single biggest cost on a long history. */
-  options: () => FacetOption[];
-  selected: string[];
-  label: (v: string) => string;
-  hint: (v: string) => string | undefined;
-  onChange: (next: string[]) => void;
-}) {
-  const name = DIMENSIONS[dim];
-  const trigger =
-    selected.length === 0 ? null : selected.length === 1 ? label(selected[0] ?? "") : `${selected.length}`;
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className={cn(
-            "h-8 max-w-60 rounded-lg border-input bg-card px-2.5 text-[13px] font-normal shadow-[0_0.5px_1px_rgb(0_0_0/0.06)]",
-            selected.length &&
-              "border-primary/30 bg-primary/[0.08] text-primary hover:bg-primary/[0.12] hover:text-primary",
-          )}
-          aria-label={trigger ? `${name}: ${selected.map(label).join(", ")}` : `Filter by ${name}`}
-        >
-          <span className={cn(selected.length && "text-primary/80")}>{name}</span>
-          {trigger && <span className="truncate">{trigger}</span>}
-          <ChevronDown
-            className={cn(selected.length ? "text-primary/70" : "text-muted-foreground")}
-            aria-hidden
-          />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="w-80 overflow-hidden rounded-xl p-0 shadow-[0_0_0_0.5px_rgb(0_0_0/0.08),0_12px_32px_rgb(0_0_0/0.14)]"
-      >
-        <FilterOptions
-          name={name}
-          options={options}
-          selected={selected}
-          label={label}
-          hint={hint}
-          onChange={onChange}
-        />
-      </PopoverContent>
-    </Popover>
-  );
 }
 
 function FilterOptions({
