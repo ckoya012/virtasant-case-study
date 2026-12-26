@@ -13,9 +13,10 @@ import {
   type LucideIcon,
   Percent,
 } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { CardContent, CardDescription, CardHeader, CardTitle, Card as UiCard } from "@/components/ui/card";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   SelectContent,
   SelectItem,
@@ -79,34 +80,58 @@ export function Card({
   );
 }
 
-/** The info icon beside a card's title: what the chart shows and how to read it, on hover or focus. */
-function AboutCard({ about }: { about: { what: string; read: string } }) {
+/**
+ * An info icon that explains something. A Popover, not a Tooltip: tooltips never open on a tap, so
+ * on phones the explanation was unreachable. It opens on tap, click or Enter, and also on hover
+ * with a mouse (pointerType "mouse" only, so a tap doesn't open and immediately close it). The
+ * visible icon is 14px; its hit area is 44px (the ::after inset), without moving the layout.
+ */
+export function InfoTip({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const hover = (next: boolean) => (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse") setOpen(next);
+  };
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
         <button
           type="button"
-          className="grid size-5 place-items-center rounded-full text-muted-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label="About this chart"
+          aria-label={label}
+          onPointerEnter={hover(true)}
+          onPointerLeave={hover(false)}
+          className="relative grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground/80 outline-none after:absolute after:-inset-3 after:content-[''] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Info className="size-3.5" aria-hidden />
         </button>
-      </TooltipTrigger>
-      <TooltipContent
+      </PopoverTrigger>
+      <PopoverContent
         side="bottom"
         align="start"
-        className="flex max-w-80 flex-col items-start gap-2 px-3 py-2.5 text-[12px] leading-relaxed"
+        collisionPadding={12}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onPointerEnter={hover(true)}
+        onPointerLeave={hover(false)}
+        className="flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-2 rounded-xl px-3.5 py-3 text-[12px] leading-relaxed"
       >
-        <p>
-          <span className="font-semibold">What it shows. </span>
-          {about.what}
-        </p>
-        <p className="opacity-85">
-          <span className="font-semibold">How to read it. </span>
-          {about.read}
-        </p>
-      </TooltipContent>
-    </Tooltip>
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** The info icon beside a card's title: what the chart shows and how to read it. */
+function AboutCard({ about }: { about: { what: string; read: string } }) {
+  return (
+    <InfoTip label="About this chart">
+      <p>
+        <span className="font-semibold">What it shows. </span>
+        {about.what}
+      </p>
+      <p className="text-muted-foreground">
+        <span className="font-semibold text-foreground">How to read it. </span>
+        {about.read}
+      </p>
+    </InfoTip>
   );
 }
 
@@ -160,18 +185,9 @@ export function Kpi({
         {/* Wraps rather than truncates: a label is the figure's meaning. */}
         <span className="min-w-0 text-balance">{label}</span>
         {info && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="mt-px shrink-0 rounded-full text-muted-foreground/80 hover:text-foreground"
-                aria-label={info}
-              >
-                <Info className="size-3.5" aria-hidden />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">{info}</TooltipContent>
-          </Tooltip>
+          <InfoTip label={`About ${label}`}>
+            <p>{info}</p>
+          </InfoTip>
         )}
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2">

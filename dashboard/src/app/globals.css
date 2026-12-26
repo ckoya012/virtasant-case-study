@@ -192,3 +192,23 @@
     transform: none;
   }
 }
+
+/* Phones (mobile-native): no grey flash on tap, no double-tap delay, and inputs at 16px or more,
+   or iOS Safari zooms the page into the focused field (the filter search) and leaves it drifted.
+   Unlayered, so it wins over the utility classes that size those inputs smaller. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+a,
+[role="button"],
+[role="option"] {
+  touch-action: manipulation;
+}
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}
