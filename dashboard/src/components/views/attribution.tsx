@@ -2,7 +2,7 @@
 
 import { group, slice, sum } from "@/lib/cube";
 import { ATTRIBUTION_LABEL, channelLabel, pct, usd } from "@/lib/format";
-import { Card, DataTable, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
+import { Card, ChartPicker, DataTable, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart } from "../echart";
 import { series, stackedOption } from "./common";
@@ -35,8 +35,8 @@ export function AttributionView({ data, filters, win, set }: ViewProps) {
     (r) => r.usd,
     12,
   );
-  const opt = stackedOption(s);
-  for (const sr of opt.series as { name: string; color: string }[]) sr.color = COLORS[sr.name] ?? sr.color;
+  const kind = filters.charts["at-trend"] ?? "bar";
+  const opt = stackedOption(s, usd, kind, COLORS);
   const byMethod = [
     ...group(spend, (r) => METHOD[r.attribution] ?? r.attribution, { usd: (r) => r.usd }).entries(),
   ].sort((a, b) => b[1].usd - a[1].usd);
@@ -85,6 +85,7 @@ export function AttributionView({ data, filters, win, set }: ViewProps) {
         title="How spend is attributed"
         subtitle="The first rule that tied each line to an app: key, tag, label, the app's own resource, project, or only the team"
         id="at-trend"
+        actions={<ChartPicker value={kind} onChange={(v) => set("chart-at-trend", v === "bar" ? null : v)} />}
       >
         {spend.length ? (
           <EChart
@@ -92,7 +93,8 @@ export function AttributionView({ data, filters, win, set }: ViewProps) {
             height={300}
             label="Spend by attribution method over time"
             onClick={(p) => {
-              const m = Object.entries(METHOD).find(([, v]) => v === p.seriesName)?.[0];
+              const label = kind === "pie" ? p.name : p.seriesName; // a donut's slice is its data item
+              const m = Object.entries(METHOD).find(([, v]) => v === label)?.[0];
               if (m) set("attribution", m);
             }}
           />

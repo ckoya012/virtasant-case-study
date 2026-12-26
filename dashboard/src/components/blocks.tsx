@@ -3,7 +3,15 @@
  * grouped white surfaces on the system grey, hairline separators, type-led figures, one accent.
  * Views compose these and never raw colours: status comes from the --good / --warn / --bad tokens.
  */
-import { Info } from "lucide-react";
+import {
+  ChartArea,
+  ChartColumnStacked,
+  ChartLine,
+  ChartPie,
+  Info,
+  type LucideIcon,
+  Percent,
+} from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Badge as UiBadge } from "@/components/ui/badge";
 import {
@@ -24,6 +32,7 @@ import {
 import { TableCell, TableHead } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { CHART_KINDS, type ChartKind } from "@/lib/filters";
 import { cn } from "@/lib/utils";
 
 export function Card({
@@ -298,5 +307,52 @@ export function DataTable({ children }: { children: ReactNode }) {
     >
       <table className="w-full text-sm">{children}</table>
     </div>
+  );
+}
+
+const CHART_ICON: Record<ChartKind, LucideIcon> = {
+  bar: ChartColumnStacked,
+  line: ChartLine,
+  area: ChartArea,
+  share: Percent,
+  pie: ChartPie,
+};
+
+/** Icon-only segmented control for how a time series is drawn (each item labelled and tipped). */
+export function ChartPicker({
+  value,
+  onChange,
+  kinds = Object.keys(CHART_KINDS) as ChartKind[],
+}: {
+  value: ChartKind;
+  onChange: (v: ChartKind) => void;
+  kinds?: ChartKind[];
+}) {
+  return (
+    <ToggleGroup
+      type="single"
+      value={value}
+      onValueChange={(v) => v && onChange(v as ChartKind)}
+      aria-label="Chart type"
+      className="h-8 gap-0 rounded-lg bg-[rgb(118_118_128/0.12)] p-0.5"
+    >
+      {kinds.map((k) => {
+        const Icon = CHART_ICON[k];
+        return (
+          <Tooltip key={k}>
+            <TooltipTrigger asChild>
+              <ToggleGroupItem
+                value={k}
+                aria-label={CHART_KINDS[k]}
+                className="h-7 w-8 rounded-[7px] border-0 px-0 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.04)]"
+              >
+                <Icon className="size-4" aria-hidden />
+              </ToggleGroupItem>
+            </TooltipTrigger>
+            <TooltipContent>{CHART_KINDS[k]}</TooltipContent>
+          </Tooltip>
+        );
+      })}
+    </ToggleGroup>
   );
 }

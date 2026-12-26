@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  CalendarDays,
   Gauge,
   type LucideIcon,
   Menu,
@@ -38,6 +39,7 @@ import { ChannelsView } from "./views/channels";
 import { DriversView } from "./views/drivers";
 import { ExploreView } from "./views/explore";
 import { OverviewView } from "./views/overview";
+import { PatternsView } from "./views/patterns";
 import { TrustView } from "./views/trust";
 import { UsageView } from "./views/usage";
 import { WasteView } from "./views/waste";
@@ -58,6 +60,7 @@ const VIEW_COMPONENT: Record<View, (p: ViewProps) => React.ReactNode> = {
   breakdown: BreakdownView,
   usage: UsageView,
   drivers: DriversView,
+  patterns: PatternsView,
   channels: ChannelsView,
   budgets: BudgetsView,
   waste: WasteView,
@@ -292,7 +295,7 @@ export function Dashboard({ payload }: { payload: Payload }) {
 }
 
 const NAV: { name: string; views: View[] }[] = [
-  { name: "Spend", views: ["overview", "breakdown", "drivers", "budgets"] },
+  { name: "Spend", views: ["overview", "breakdown", "drivers", "patterns", "budgets"] },
   { name: "Usage & price", views: ["usage", "channels"] },
   { name: "Governance", views: ["waste", "attribution", "trust"] },
   { name: "Tools", views: ["explore"] },
@@ -301,6 +304,7 @@ const ICON: Record<View, LucideIcon> = {
   overview: Gauge,
   breakdown: PieChart,
   drivers: TrendingUp,
+  patterns: CalendarDays,
   budgets: Wallet,
   usage: Sparkles,
   channels: Scale,
@@ -314,6 +318,7 @@ const QUESTION: Record<View, string> = {
   overview: "What we spend on AI, against budget, and who owns it.",
   breakdown: "Spend by any team, app, model or channel, month by month.",
   drivers: "Why spend moved: volume, mix, price, new and stopped.",
+  patterns: "When spend happens: by day of the week, day of the month and month.",
   budgets: "Each team's month against its budget, and when it runs out.",
   usage: "Tokens and requests, and how efficiently each app uses them.",
   channels: "The same model through different channels, priced per million tokens.",

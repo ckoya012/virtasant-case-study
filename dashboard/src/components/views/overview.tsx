@@ -1,10 +1,11 @@
 "use client";
 
 import { change, group, slice, sum } from "@/lib/cube";
+import { CHART_KINDS } from "@/lib/filters";
 import { ago, channelLabel, localClock, localDayZone, pct, perM, signedPct, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
-import { Card, DataTable, Empty, Kpi, KpiRow, Select, Td, Th } from "../blocks";
+import { Card, ChartPicker, DataTable, Empty, Kpi, KpiRow, Select, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, PALETTE } from "../echart";
 import { dimLabel, GROUPS, series, stackedOption, tokensOf } from "./common";
@@ -40,6 +41,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
     .at(-1);
 
   const by = filters.group;
+  const trendKind = filters.charts["ov-trend"] ?? "bar";
   const s = series(
     spend,
     win,
@@ -177,19 +179,26 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
 
       <Card
         title="Spend over time"
-        subtitle={`Billed USD, stacked by ${DIMENSIONS[by].toLowerCase()}`}
+        subtitle={`Billed USD by ${DIMENSIONS[by].toLowerCase()}`}
         id="ov-trend"
         actions={
-          <Select<Dimension>
-            label="Group by"
-            value={by}
-            options={Object.fromEntries(GROUPS.map((g) => [g, DIMENSIONS[g]])) as Record<Dimension, string>}
-            onChange={(v) => set("group", v === "channel" ? null : v)}
-          />
+          <>
+            <ChartPicker value={trendKind} onChange={(v) => set("chart-ov-trend", v === "bar" ? null : v)} />
+            <Select<Dimension>
+              label="Group by"
+              value={by}
+              options={Object.fromEntries(GROUPS.map((g) => [g, DIMENSIONS[g]])) as Record<Dimension, string>}
+              onChange={(v) => set("group", v === "channel" ? null : v)}
+            />
+          </>
         }
       >
         {spend.length ? (
-          <EChart option={stackedOption(s)} height={320} label={`Spend over time by ${DIMENSIONS[by]}`} />
+          <EChart
+            option={stackedOption(s, usd, trendKind)}
+            height={320}
+            label={`Spend over time by ${DIMENSIONS[by]}, ${CHART_KINDS[trendKind].toLowerCase()}`}
+          />
         ) : (
           <Empty>No spend in this slice</Empty>
         )}

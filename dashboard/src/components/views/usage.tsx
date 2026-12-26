@@ -2,7 +2,7 @@
 
 import { change, group, slice, sum } from "@/lib/cube";
 import { num, pct } from "@/lib/format";
-import { Card, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
+import { Card, ChartPicker, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart } from "../echart";
 import { series, stackedOption, tokensOf } from "./common";
@@ -15,7 +15,9 @@ const TOKEN_TYPE = {
   other: "Other",
 } as const;
 
-export function UsageView({ data, filters, win, cmp }: ViewProps) {
+export function UsageView({ data, filters, win, cmp, set }: ViewProps) {
+  const typesKind = filters.charts["us-types"] ?? "area";
+  const reqKind = filters.charts["us-req"] ?? "bar";
   const usage = slice(data.usage, win, filters.dims);
   const usage0 = slice(data.usage, cmp, filters.dims);
   const spend = slice(data.spend, win, filters.dims);
@@ -103,10 +105,13 @@ export function UsageView({ data, filters, win, cmp }: ViewProps) {
         title="Tokens by type"
         subtitle="Uncached input, cached input, cache writes and output"
         id="us-types"
+        actions={
+          <ChartPicker value={typesKind} onChange={(v) => set("chart-us-types", v === "area" ? null : v)} />
+        }
       >
         {typed.length ? (
           <EChart
-            option={stackedOption(tokenSeries, num, "line")}
+            option={stackedOption(tokenSeries, num, typesKind)}
             height={300}
             label="Tokens by type over time"
           />
@@ -119,9 +124,16 @@ export function UsageView({ data, filters, win, cmp }: ViewProps) {
           title="Requests by app"
           subtitle="Usage APIs (OpenAI, Claude); cloud channels don't report requests yet"
           id="us-req"
+          actions={
+            <ChartPicker value={reqKind} onChange={(v) => set("chart-us-req", v === "bar" ? null : v)} />
+          }
         >
           {usage.length ? (
-            <EChart option={stackedOption(reqSeries, num)} height={300} label="Requests by app over time" />
+            <EChart
+              option={stackedOption(reqSeries, num, reqKind)}
+              height={300}
+              label="Requests by app over time"
+            />
           ) : (
             <Empty>No request data</Empty>
           )}

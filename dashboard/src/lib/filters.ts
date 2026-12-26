@@ -10,6 +10,7 @@ export const VIEWS = {
   breakdown: "Spend breakdown",
   usage: "Usage",
   drivers: "Spend drivers",
+  patterns: "Spend patterns",
   channels: "Channels & price",
   budgets: "Budgets",
   waste: "Waste",
@@ -38,6 +39,24 @@ export const COMPARES = { prev: "Previous period", yoy: "Same period last year" 
 export type Compare = keyof typeof COMPARES;
 export type Attr = "asof" | "current";
 
+/** How a time series is drawn; each chart's choice is its own URL parameter (chart-<card id>). */
+export const CHART_KINDS = {
+  bar: "Stacked bars",
+  line: "Lines",
+  area: "Stacked area",
+  share: "Share of total (100%)",
+  pie: "Donut (period total)",
+} as const;
+export type ChartKind = keyof typeof CHART_KINDS;
+
+/** Spend patterns heatmap: rows, columns and measure. */
+export const HEAT_COLS = { weekday: "Day of week", monthday: "Day of month", month: "Month" } as const;
+export type HeatCol = keyof typeof HEAT_COLS;
+export const HEAT_ROWS = { week: "Calendar week", month: "Month", ...DIMENSIONS } as const;
+export type HeatRow = keyof typeof HEAT_ROWS;
+export const HEAT_METRICS = { usd: "Spend", tokens: "Tokens", requests: "Requests" } as const;
+export type HeatMetric = keyof typeof HEAT_METRICS;
+
 export interface Filters {
   view: View;
   range: Range;
@@ -48,6 +67,9 @@ export interface Filters {
   /** Month-based views (drivers, budgets): ISO first-of-month, or null for the latest. */
   month: string | null;
   dims: Partial<Record<Dimension, string[]>>;
+  /** Chart kind per card id (?chart-ov-trend=line); absent means the card's default. */
+  charts: Partial<Record<string, ChartKind>>;
+  heat: { row: HeatRow; col: HeatCol; metric: HeatMetric };
 }
 
 const pick = <T extends object>(o: T, v: string | null, fallback: keyof T): keyof T =>
@@ -59,7 +81,20 @@ export function readFilters(p: URLSearchParams): Filters {
     const v = p.get(d);
     if (v) dims[d] = v.split(",").filter(Boolean);
   }
+  const charts: Filters["charts"] = {};
+  for (const [k, v] of p.entries()) {
+    if (k.startsWith("chart-") && v in CHART_KINDS) charts[k.slice(6)] = v as ChartKind;
+  }
+  const row = pick(HEAT_ROWS, p.get("hrow"), "week");
+  // Calendar rows already are a month or a week: their columns are days.
+  const col = pick(HEAT_COLS, p.get("hcol"), "weekday");
   return {
+    charts,
+    heat: {
+      row,
+      col: col === "month" && (row === "week" || row === "month") ? "weekday" : col,
+      metric: pick(HEAT_METRICS, p.get("hmetric"), "usd"),
+    },
     view: pick(VIEWS, p.get("view"), "overview"),
     range: pick(RANGES, p.get("range"), "30d"),
     grain: pick(GRAINS, p.get("grain"), "day"),

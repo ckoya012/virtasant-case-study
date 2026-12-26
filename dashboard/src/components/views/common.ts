@@ -1,5 +1,5 @@
 import { group } from "@/lib/cube";
-import { bucket, buckets, type Filters, type Grain } from "@/lib/filters";
+import { bucket, buckets, type ChartKind, type Filters, type Grain } from "@/lib/filters";
 import { channelLabel, num, usd } from "@/lib/format";
 import type { Dimension, MonthlyRow, SpendRow, UnitRow, UsageRow } from "@/lib/types";
 import { PALETTE } from "../echart";
@@ -50,25 +50,69 @@ export function series<T extends { d: string }>(
 export function stackedOption(
   s: ReturnType<typeof series>,
   fmt: (v: number) => string = usd,
-  kind: "line" | "bar" = "bar",
+  kind: ChartKind = "bar",
+  colors: Record<string, string> = {},
 ) {
+  const color = (name: string, i: number) =>
+    colors[name] ?? (name === "Other" ? "#BAB0AC" : PALETTE[i % PALETTE.length]);
+  if (kind === "pie") {
+    const totals = s.names.map((name) => (s.data.get(name) ?? []).reduce((a, v) => a + v, 0));
+    const all = totals.reduce((a, v) => a + v, 0) || 1;
+    return {
+      tooltip: {
+        trigger: "item",
+        formatter: (p: { name: string; value: number }) =>
+          `${p.name}<br/><b>${fmt(p.value)}</b> · ${((p.value / all) * 100).toFixed(1)}%`,
+      },
+      legend: { top: 0, type: "scroll" },
+      series: [
+        {
+          type: "pie",
+          radius: ["42%", "72%"],
+          center: ["50%", "56%"],
+          avoidLabelOverlap: true,
+          itemStyle: { borderColor: "#fff", borderWidth: 2, borderRadius: 4 },
+          label: { formatter: "{b}\n{d}%", fontSize: 11, color: "#3A3A3C" },
+          data: s.names.map((name, i) => ({ name, value: totals[i], itemStyle: { color: color(name, i) } })),
+        },
+      ],
+    };
+  }
+  // Share: each bucket's series as a percentage of that bucket's total.
+  const bucketTotals = s.x.map((_, j) => s.names.reduce((a, n) => a + (s.data.get(n)?.[j] ?? 0), 0));
+  const shown = (name: string) =>
+    kind === "share"
+      ? (s.data.get(name) ?? []).map((v, j) => (bucketTotals[j] ? (v / (bucketTotals[j] ?? 1)) * 100 : 0))
+      : s.data.get(name);
+  const axisFmt = kind === "share" ? (v: number) => `${Math.round(v)}%` : fmt;
+  const filled = kind === "area" || kind === "share";
   return {
-    tooltip: { trigger: "axis", order: "valueDesc", valueFormatter: (v: number) => fmt(v) },
+    tooltip: {
+      trigger: "axis",
+      order: "valueDesc",
+      valueFormatter: (v: number) => (kind === "share" ? `${v.toFixed(1)}%` : fmt(v)),
+    },
     legend: { top: 0, type: "scroll" },
     grid: { left: 8, right: 12, top: 32, bottom: s.x.length > 20 ? 34 : 8, containLabel: true },
     dataZoom: s.x.length > 20 ? [{ type: "inside" }, { type: "slider", height: 14, bottom: 4 }] : [],
     xAxis: { type: "category", data: s.x, boundaryGap: kind === "bar" },
-    yAxis: { type: "value", axisLabel: { formatter: (v: number) => fmt(v) } },
+    yAxis: {
+      type: "value",
+      max: kind === "share" ? 100 : undefined,
+      interval: kind === "share" ? 25 : undefined,
+      axisLabel: { formatter: axisFmt },
+    },
     series: s.names.map((name, i) => ({
       name,
-      type: kind,
-      stack: "total",
+      type: kind === "bar" ? "bar" : "line",
+      stack: kind === "line" ? undefined : "total",
       barMaxWidth: 22,
       symbol: "none",
-      areaStyle: kind === "line" ? { opacity: 0.12 } : undefined,
+      lineStyle: filled ? { width: 1 } : undefined,
+      areaStyle: filled ? { opacity: 0.85 } : undefined,
       emphasis: { focus: "series" },
-      color: name === "Other" ? "#BAB0AC" : PALETTE[i % PALETTE.length],
-      data: s.data.get(name),
+      color: color(name, i),
+      data: shown(name),
     })),
   };
 }
