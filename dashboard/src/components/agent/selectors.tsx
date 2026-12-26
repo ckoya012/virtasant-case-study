@@ -32,7 +32,8 @@ export function Logo({ src, label }: { src: string; label: string }) {
   );
 }
 
-const trigger = "h-8 gap-1.5 rounded-lg bg-card px-2.5 text-[13px] font-normal";
+const trigger =
+  "h-9 gap-2 rounded-lg border-input bg-card px-3 text-[14px] font-medium hover:border-foreground hover:bg-card";
 
 /** Model Selector (AI Elements): the harness that runs the agent. */
 export function HarnessSelector({ value, onChange }: { value: HarnessId; onChange: (v: HarnessId) => void }) {
@@ -120,7 +121,7 @@ export function EffortSelector({ value, onChange }: { value: Effort; onChange: (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className={trigger}>
-          <span className="text-muted-foreground">Thinking</span>
+          <span className="font-normal text-muted-foreground">Thinking</span>
           {EFFORTS[value]}
           <ChevronDownIcon className="text-muted-foreground" aria-hidden />
         </Button>

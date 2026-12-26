@@ -4,20 +4,21 @@ import { group, slice, sum } from "@/lib/cube";
 import { ATTRIBUTION_LABEL, channelLabel, pct, usd } from "@/lib/format";
 import { Card, ChartPicker, ClickRow, DataTable, Empty, Kpi, KpiRow, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
-import { EChart } from "../echart";
+import { EChart, INK, STATUS } from "../echart";
 import { series, stackedOption } from "./common";
 
 const METHOD = ATTRIBUTION_LABEL;
+/** The methods that name an app take series colours; the two gaps take the colours that mean trouble. */
 const COLORS: Record<string, string> = {
-  "API key": "#0071E3",
-  "Resource tag": "#30B0C7",
-  "Resource name": "#A2845E",
-  "Request label": "#34C759",
-  "Principal tag": "#FFCC00",
-  "App's own resource": "#32ADE6",
-  "App project": "#FF6482",
-  "Team only": "#FF9500",
-  "No owner": "#D70015",
+  "API key": INK,
+  "App's own resource": "#2F659F",
+  "App project": "#DD8290",
+  "Resource tag": "#76802F",
+  "Request label": "#6399DE",
+  "Principal tag": "#008773",
+  "Resource name": "#8A2346",
+  "Team only": STATUS.warn,
+  "No owner": STATUS.bad,
 };
 
 export function AttributionView({ data, filters, win, set, pick }: ViewProps) {
@@ -54,7 +55,7 @@ export function AttributionView({ data, filters, win, set, pick }: ViewProps) {
   ].sort((a, b) => b[1].usd - a[1].usd);
 
   return (
-    <div className="grid gap-4">
+    <div className="view">
       <KpiRow>
         <Kpi
           label="Attributed to an app"
@@ -92,7 +93,7 @@ export function AttributionView({ data, filters, win, set, pick }: ViewProps) {
           <Empty>No spend</Empty>
         )}
       </Card>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="view-pair xl:grid-cols-2">
         <Card title="Spend by method" id="at-method">
           <DataTable>
             <thead>

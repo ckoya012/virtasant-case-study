@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { slice } from "@/lib/cube";
 import { monthLabel, num, perM, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension, type SpendRow } from "@/lib/types";
-import { Card, Empty, Select } from "../blocks";
+import { cn } from "@/lib/utils";
+import { BarCell, Card, DataTable, Empty, Select, Td } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { dimLabel, GROUPS } from "./common";
 
@@ -106,54 +107,57 @@ export function ExploreView({ data, filters, win }: ViewProps) {
   };
   const dimOptions = Object.fromEntries(GROUPS.map((g) => [g, DIMENSIONS[g]])) as Record<Dimension, string>;
   return (
-    <Card
-      id="ex-pivot"
-      title="Explore"
-      subtitle={`Total ${usd(grand)}`}
-      actions={
-        <Button variant="outline" size="sm" onClick={exportCsv}>
-          <Download aria-hidden /> Export CSV
-        </Button>
-      }
-    >
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        {[0, 1, 2].map((i) => (
-          // Radix Select can't hold an empty value, so "no further level" is the "none" option.
-          <Select<Dimension | "none">
-            key={i}
-            label={i === 0 ? "Rows" : "then"}
-            value={rowsBy[i] ?? "none"}
-            options={{ ...(i > 0 ? { none: "—" } : {}), ...dimOptions } as Record<Dimension | "none", string>}
+    <div className="view">
+      <Card
+        id="ex-pivot"
+        title="Pivot table"
+        subtitle={`Total ${usd(grand)}`}
+        actions={
+          <Button
+            variant="outline"
+            size="lg"
+            className="rounded-lg border-input bg-card px-3.5 hover:border-foreground hover:bg-card"
+            onClick={exportCsv}
+          >
+            <Download aria-hidden /> Export CSV
+          </Button>
+        }
+      >
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          {[0, 1, 2].map((i) => (
+            // Radix Select can't hold an empty value, so "no further level" is the "none" option.
+            <Select<Dimension | "none">
+              key={i}
+              label={i === 0 ? "Rows" : "then"}
+              value={rowsBy[i] ?? "none"}
+              options={
+                { ...(i > 0 ? { none: "—" } : {}), ...dimOptions } as Record<Dimension | "none", string>
+              }
+              onChange={(v) => {
+                const next = [...rowsBy];
+                if (v === "none") next.splice(i);
+                else next[i] = v;
+                setRowsBy(next);
+              }}
+            />
+          ))}
+          <Select<Column>
+            label="Columns"
+            value={colBy}
+            options={COLUMNS}
             onChange={(v) => {
-              const next = [...rowsBy];
-              if (v === "none") next.splice(i);
-              else next[i] = v;
-              setRowsBy(next);
+              setColBy(v);
+              setSortCol("__total");
             }}
           />
-        ))}
-        <Select<Column>
-          label="Columns"
-          value={colBy}
-          options={COLUMNS}
-          onChange={(v) => {
-            setColBy(v);
-            setSortCol("__total");
-          }}
-        />
-        <Select<Measure> label="Measure" value={measure} options={MEASURES} onChange={setMeasure} />
-      </div>
-      <div
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
-        tabIndex={0}
-        className="max-h-[640px] overflow-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <table className="w-full">
-          <thead className="sticky top-0 z-10 bg-card">
+          <Select<Measure> label="Measure" value={measure} options={MEASURES} onChange={setMeasure} />
+        </div>
+        <DataTable className="max-h-[640px]">
+          <thead>
             <tr>
               <th
                 scope="col"
-                className="border-b border-border py-2 text-left text-xs font-medium text-muted-foreground"
+                className="h-10 border-b border-border bg-card pl-2.5 text-left text-[13px] font-medium text-muted-foreground"
               >
                 {rowsBy.map((d) => DIMENSIONS[d]).join(" › ")}
               </th>
@@ -162,13 +166,16 @@ export function ExploreView({ data, filters, win }: ViewProps) {
                   key={c}
                   scope="col"
                   aria-sort={sortCol === c ? "descending" : "none"}
-                  className="border-b border-border py-2 pl-4 text-right text-xs font-medium text-muted-foreground"
+                  className="h-10 border-b border-border bg-card pl-5 text-right"
                 >
                   <Button
                     variant="ghost"
                     size="xs"
                     onClick={() => setSortCol(c)}
-                    className="-mr-2 h-6 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    className={cn(
+                      "-mr-2 h-7 px-2 text-[13px] font-medium text-muted-foreground hover:text-foreground",
+                      sortCol === c && "text-foreground",
+                    )}
                   >
                     {c === "__total" ? "Total" : colBy === "month" ? monthLabel(c) : c}
                     {sortCol === c && <ArrowDown className="size-3" aria-hidden />}
@@ -179,29 +186,19 @@ export function ExploreView({ data, filters, win }: ViewProps) {
           </thead>
           <tbody>
             {sorted.map(([k, r]) => (
-              <tr key={k} className="hover:bg-muted/50">
-                <td className="relative border-b border-border py-1.5 pr-4 text-sm text-foreground">
-                  <span
-                    aria-hidden
-                    className="absolute inset-y-1 left-0 rounded bg-chart-1/15"
-                    style={{ width: `${Math.max(0, ((value(r.get("__total")) ?? 0) / max) * 100)}%` }}
-                  />
-                  <span className="relative">{k}</span>
-                </td>
+              <tr key={k} className="group/row hover:bg-(--row-hover)">
+                <BarCell share={(value(r.get("__total")) ?? 0) / max}>{k}</BarCell>
                 {all.map((c) => (
-                  <td
-                    key={c}
-                    className={`border-b border-border py-1.5 pl-4 text-right text-sm tabular-nums ${c === "__total" ? "font-medium text-foreground" : "text-muted-foreground"}`}
-                  >
+                  <Td key={c} right strong={c === "__total"}>
                     {fmt(value(r.get(c)))}
-                  </td>
+                  </Td>
                 ))}
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
         {sorted.length === 0 && <Empty>No rows in this slice</Empty>}
-      </div>
-    </Card>
+      </Card>
+    </div>
   );
 }

@@ -1,8 +1,21 @@
 import { group } from "@/lib/cube";
 import { bucket, buckets, type ChartKind, type Filters, type Grain } from "@/lib/filters";
-import { channelLabel, num, usd } from "@/lib/format";
+import { bucketLabel, bucketTick, CHANNEL, channelLabel, num, usd, usdTick } from "@/lib/format";
 import type { Dimension, MonthlyRow, SpendRow, UnitRow, UsageRow } from "@/lib/types";
-import { PALETTE } from "../echart";
+import { CHANNEL_COLOR, INK, OTHER, PALETTE, SURFACE, VENDOR_COLOR } from "../echart";
+
+/** Names that always wear the same colour: channels (by their label) and model vendors. */
+const FIXED: Record<string, string> = {
+  ...VENDOR_COLOR,
+  ...Object.fromEntries(Object.entries(CHANNEL_COLOR).map(([c, color]) => [CHANNEL[c] ?? c, color])),
+};
+
+/** A category axis of time buckets: full dates in the tooltip, short ones on the axis. */
+export const timeAxis = (x: readonly string[], grain: Grain) => ({
+  type: "category",
+  data: x.map((d) => bucketLabel(d, grain)),
+  axisLabel: { formatter: bucketTick },
+});
 
 /** Channels whose bill has no token split: their tokens come from the usage API. */
 export const NO_TOKEN_BILL = new Set(["anthropic"]);
@@ -48,7 +61,16 @@ export function series<T extends { d: string }>(
     const s = data.get(name);
     if (i !== undefined && s) s[i] = (s[i] ?? 0) + measure(r);
   }
-  return { x, names, data };
+  return { x, names, data, grain };
+}
+
+/** Ink or white, whichever reads better on a fill (WCAG relative luminance). */
+export function textOn(fill: string): string {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
+    const c = Number.parseInt(fill.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.22 ? INK : SURFACE;
 }
 
 export function stackedOption(
@@ -58,7 +80,7 @@ export function stackedOption(
   colors: Record<string, string> = {},
 ) {
   const color = (name: string, i: number) =>
-    colors[name] ?? (name === "Other" ? "#BAB0AC" : PALETTE[i % PALETTE.length]);
+    colors[name] ?? FIXED[name] ?? (name === "Other" ? OTHER : PALETTE[i % PALETTE.length]);
   if (kind === "pie") {
     const totals = s.names.map((name) => (s.data.get(name) ?? []).reduce((a, v) => a + v, 0));
     const all = totals.reduce((a, v) => a + v, 0) || 1;
@@ -76,15 +98,17 @@ export function stackedOption(
         {
           type: "pie",
           radius: ["40%", "78%"],
-          itemStyle: { borderColor: "#fff", borderWidth: 2, borderRadius: 4 },
+          itemStyle: { borderColor: SURFACE, borderWidth: 2 },
           label: {
             position: "inside",
             formatter: (p: { percent: number }) => (p.percent >= 6 ? `${Math.round(p.percent)}%` : ""),
-            color: "#fff",
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 600,
           },
-          data: s.names.map((name, i) => ({ name, value: totals[i], itemStyle: { color: color(name, i) } })),
+          data: s.names.map((name, i) => {
+            const fill = color(name, i) as string;
+            return { name, value: totals[i], itemStyle: { color: fill }, label: { color: textOn(fill) } };
+          }),
         },
       ],
     };
@@ -95,8 +119,9 @@ export function stackedOption(
     kind === "share"
       ? (s.data.get(name) ?? []).map((v, j) => (bucketTotals[j] ? (v / (bucketTotals[j] ?? 1)) * 100 : 0))
       : s.data.get(name);
-  const axisFmt = kind === "share" ? (v: number) => `${Math.round(v)}%` : fmt;
+  const axisFmt = kind === "share" ? (v: number) => `${Math.round(v)}%` : fmt === usd ? usdTick : fmt;
   const filled = kind === "area" || kind === "share";
+  const slider = s.x.length > 45;
   return {
     tooltip: {
       trigger: "axis",
@@ -104,9 +129,13 @@ export function stackedOption(
       valueFormatter: (v: number) => (kind === "share" ? `${v.toFixed(1)}%` : fmt(v)),
     },
     legend: { top: 0, type: "scroll" },
-    grid: { left: 8, right: 12, top: 32, bottom: s.x.length > 20 ? 34 : 8, containLabel: true },
-    dataZoom: s.x.length > 20 ? [{ type: "inside" }, { type: "slider", height: 14, bottom: 4 }] : [],
-    xAxis: { type: "category", data: s.x, boundaryGap: kind === "bar" },
+    // Long ranges get a zoom slider under the axis; a month of days fits without one.
+    grid: { left: 0, right: kind === "bar" ? 0 : 4, top: 32, bottom: slider ? 40 : 0, containLabel: true },
+    dataZoom: [
+      ...(s.x.length > 20 ? [{ type: "inside" }] : []),
+      ...(slider ? [{ type: "slider", height: 18, bottom: 4, left: 8, right: 8 }] : []),
+    ],
+    xAxis: { ...timeAxis(s.x, s.grain), boundaryGap: kind === "bar" },
     yAxis: {
       type: "value",
       max: kind === "share" ? 100 : undefined,
@@ -117,10 +146,10 @@ export function stackedOption(
       name,
       type: kind === "bar" ? "bar" : "line",
       stack: kind === "line" ? undefined : "total",
-      barMaxWidth: 22,
+      barMaxWidth: 26,
       symbol: "none",
-      lineStyle: filled ? { width: 1 } : undefined,
-      areaStyle: filled ? { opacity: 0.85 } : undefined,
+      lineStyle: { width: filled ? 1 : 2 },
+      areaStyle: filled ? { opacity: 0.9 } : undefined,
       emphasis: { focus: "series" },
       color: color(name, i),
       data: shown(name),

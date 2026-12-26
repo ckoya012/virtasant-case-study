@@ -1,11 +1,14 @@
 "use client";
 
 import { matches } from "@/lib/cube";
-import { monthLabel, pct, usd } from "@/lib/format";
+import { monthLabel, pct, usd, usdTick } from "@/lib/format";
 import { Card, ClickRow, DataTable, Empty, Kpi, KpiRow, Select, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
-import { EChart, PALETTE, STATUS } from "../echart";
+import { EChart, INK, PALETTE, STATUS, SURFACE } from "../echart";
 import { pickMonth } from "./common";
+
+/** The legend mark for the budget line: two dashes, not a swatch. */
+const DASH = "path://M0 4h4v2h-4zM6 4h4v2h-4z";
 
 export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
   const rows = data.budget.filter((b) => matches(b, filters.dims));
@@ -19,7 +22,7 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
   const forecast = now.reduce((s, b) => s + b.forecast, 0);
   const status = (b: (typeof now)[number]) =>
     !b.budget ? "neutral" : b.forecast > b.budget ? "bad" : b.forecast > 0.8 * b.budget ? "warn" : "good";
-  const color = { neutral: STATUS.neutral, bad: STATUS.bad, warn: STATUS.warn, good: STATUS.good };
+  const color = { neutral: STATUS.neutral, bad: STATUS.bad, warn: STATUS.warn, good: INK };
   const bars = [...now].reverse();
   const bullet = {
     tooltip: {
@@ -32,8 +35,8 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
           : "";
       },
     },
-    grid: { left: 8, right: 8, top: 8, bottom: 8, containLabel: true },
-    xAxis: { type: "value", axisLabel: { formatter: (v: number) => usd(v) } },
+    grid: { left: 0, right: 0, top: 8, bottom: 0, containLabel: true },
+    xAxis: { type: "value", axisLabel: { formatter: usdTick } },
     // Forecast ÷ budget on a right-hand axis, so the figure never collides with a bar or tick.
     yAxis: [
       { type: "category", data: bars.map((b) => b.teamEnv) },
@@ -43,20 +46,21 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
         data: bars.map((b) => (b.budget ? pct(b.forecast / b.budget, 0) : "no budget")),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: "#3A3A3C", fontWeight: 500 },
+        axisPointer: { show: false },
+        axisLabel: { color: INK, fontWeight: 600 },
       },
     ],
     series: [
       {
         name: "Forecast",
         type: "bar",
-        barWidth: 16,
-        barGap: "-100%",
+        barWidth: 18,
         data: bars.map((b) => ({ value: b.forecast, itemStyle: { color: `${color[status(b)]}33` } })),
       },
       {
         name: "Spend",
         type: "bar",
+        yAxisIndex: 1, // its own axis, or the two bars would share the row instead of overlapping
         barWidth: 8,
         data: bars.map((b) => ({ value: b.spend, itemStyle: { color: color[status(b)] } })),
       },
@@ -64,9 +68,9 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
         name: "Budget",
         type: "scatter",
         symbol: "rect",
-        symbolSize: [3, 22],
+        symbolSize: [5, 24],
         data: bars.map((b) => (b.budget ? b.budget : null)),
-        itemStyle: { color: "#1D1D1F" },
+        itemStyle: { color: INK, borderColor: SURFACE, borderWidth: 1 },
         z: 5,
       },
     ],
@@ -74,10 +78,13 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
   const teams = [...new Set(rows.filter((b) => b.budget > 0).map((b) => b.teamEnv))];
   const trend = {
     tooltip: { trigger: "axis", valueFormatter: (v: number) => usd(v) },
-    legend: { top: 0, type: "scroll" },
-    grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
+    legend: {
+      top: 0,
+      data: [...teams.slice(0, 10).map((name) => ({ name })), { name: "Total budget", icon: DASH }],
+    },
+    grid: { left: 0, right: 0, top: 32, bottom: 0, containLabel: true },
     xAxis: { type: "category", data: months.map(monthLabel) },
-    yAxis: { type: "value", axisLabel: { formatter: (v: number) => usd(v) } },
+    yAxis: { type: "value", axisLabel: { formatter: usdTick } },
     series: [
       ...teams.slice(0, 10).map((t, i) => ({
         name: t,
@@ -90,7 +97,8 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
       {
         name: "Total budget",
         type: "line",
-        color: "#1D1D1F",
+        step: "middle", // a budget holds for its whole month
+        color: INK,
         lineStyle: { type: "dashed" },
         data: months.map((m) => rows.filter((b) => b.month === m).reduce((s, b) => s + b.budget, 0)),
       },
@@ -108,8 +116,8 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
     .sort((a, b) => a.days - b.days);
 
   return (
-    <div className="grid gap-4">
-      <div className="flex justify-end">
+    <div className="view">
+      <div>
         <Select
           label="Month"
           value={month}
@@ -152,16 +160,19 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
             option={bullet}
             height={Math.max(220, now.length * 34)}
             label="Budget against spend and forecast per team env"
-            onClick={(p) => p.name && pick({ teamEnv: p.name })}
+            onClick={(p) => {
+              const teamEnv = bars[p.dataIndex ?? -1]?.teamEnv;
+              if (teamEnv) pick({ teamEnv });
+            }}
           />
         ) : (
           <Empty>No budgets for {monthLabel(month)}</Empty>
         )}
       </Card>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="view-pair xl:grid-cols-2">
         <Card title="Monthly spend against budget" id="bu-trend">
           {months.length ? (
-            <EChart option={trend} height={300} label="Monthly spend by team env against total budget" />
+            <EChart option={trend} height={360} label="Monthly spend by team env against total budget" />
           ) : (
             <Empty>No months</Empty>
           )}

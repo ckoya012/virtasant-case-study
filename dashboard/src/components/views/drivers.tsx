@@ -1,11 +1,11 @@
 "use client";
 
 import { matches } from "@/lib/cube";
-import { channelLabel, monthLabel, num, perM, usd } from "@/lib/format";
+import { channelLabel, monthLabel, num, perM, signedUsd, usd, usdTick } from "@/lib/format";
 import type { MonthlyRow } from "@/lib/types";
-import { Card, ClickRow, Empty, Select, Td, Th, ThAction } from "../blocks";
+import { Card, ClickRow, DataTable, Empty, Select, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
-import { EChart, STATUS } from "../echart";
+import { EChart, INK, STATUS, STONE } from "../echart";
 import { decomposition, pickMonth, verdict } from "./common";
 
 const driverOf = (r: MonthlyRow) => {
@@ -48,8 +48,22 @@ export function DriversView({ data, filters, latest, set, pick }: ViewProps) {
   const lo = Math.min(...levels, d.s1);
   const hi = Math.max(...levels, d.s1);
   const axisMin = Math.max(0, lo - Math.max((hi - lo) * 0.25, hi * 0.01));
+  // Each bar carries its amount, with its sign, so up and down never rest on colour alone.
+  const amount = {
+    show: true,
+    fontSize: 12,
+    fontWeight: 600,
+    color: INK,
+    formatter: (p: { dataIndex: number }) => {
+      const total = p.dataIndex === 0 ? d.s0 : p.dataIndex === labels.length - 1 ? d.s1 : null;
+      if (total !== null) return usd(total);
+      const v = steps[p.dataIndex - 1]?.[1] ?? 0;
+      return Math.abs(v) < 0.005 ? "" : signedUsd(v);
+    },
+  };
   const waterfall = {
     tooltip: {
+      confine: true,
       trigger: "axis",
       axisPointer: { type: "shadow" },
       formatter: (ps: { dataIndex: number }[]) => {
@@ -58,15 +72,15 @@ export function DriversView({ data, filters, latest, set, pick }: ViewProps) {
         return `${labels[i]}<br/><b>${i > 0 && i < labels.length - 1 && v > 0 ? "+" : ""}${usd(v)}</b>`;
       },
     },
-    grid: { left: 8, right: 8, top: 16, bottom: 8, containLabel: true },
+    grid: { left: 0, right: 0, top: 24, bottom: 0, containLabel: true },
     xAxis: { type: "category", data: labels, axisLabel: { interval: 0 } },
-    yAxis: { type: "value", min: axisMin, axisLabel: { formatter: (v: number) => usd(v) } },
+    yAxis: { type: "value", min: axisMin, axisLabel: { formatter: usdTick } },
     series: [
       {
         type: "bar",
         stack: "w",
         data: base,
-        itemStyle: { color: "transparent" },
+        itemStyle: { color: "transparent", borderWidth: 0 },
         emphasis: { disabled: true },
         tooltip: { show: false },
       },
@@ -74,18 +88,20 @@ export function DriversView({ data, filters, latest, set, pick }: ViewProps) {
         type: "bar",
         stack: "w",
         data: up,
-        barMaxWidth: 48,
+        barMaxWidth: 64,
+        label: { ...amount, position: "top" },
         itemStyle: {
           borderRadius: 3,
           color: (p: { dataIndex: number }) =>
-            p.dataIndex === 0 || p.dataIndex === labels.length - 1 ? "#0071E3" : STATUS.bad,
+            p.dataIndex === 0 || p.dataIndex === labels.length - 1 ? INK : STATUS.bad,
         },
       },
       {
         type: "bar",
         stack: "w",
         data: down,
-        barMaxWidth: 48,
+        barMaxWidth: 64,
+        label: { ...amount, position: "bottom" },
         itemStyle: { borderRadius: 3, color: STATUS.good },
       },
     ],
@@ -99,57 +115,63 @@ export function DriversView({ data, filters, latest, set, pick }: ViewProps) {
       tok = r.reduce((s, x) => s + x.tokens, 0);
     return { m, usd: usd_, tok, price: tok ? (usd_ / tok) * 1e6 : null };
   });
+  // Three measures in three units: a panel each over one shared time axis, never two scales on one plot.
+  const months_ = trend.map((t) => `${monthLabel(t.m)}${partial(t.m) ? " (partial)" : ""}`);
+  const panels = [
+    { name: "Spend", type: "bar", color: INK, data: trend.map((t) => t.usd), tick: usdTick, fmt: usd },
+    { name: "Tokens", type: "line", color: "#2F659F", data: trend.map((t) => t.tok), tick: num, fmt: num },
+    {
+      name: "$ / 1M tokens",
+      type: "line",
+      color: STATUS.bad,
+      data: trend.map((t) => t.price),
+      tick: usdTick,
+      fmt: perM,
+    },
+  ];
+  const PANEL = { height: 100, gap: 48, top: 28 };
   const trendChart = {
     tooltip: { trigger: "axis" },
-    legend: { top: 0 },
-    grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
-    xAxis: {
+    axisPointer: { link: [{ xAxisIndex: "all" }] },
+    grid: panels.map((_, i) => ({
+      left: 48,
+      right: 0,
+      top: PANEL.top + i * (PANEL.height + PANEL.gap),
+      height: PANEL.height,
+      containLabel: false, // the same left edge for all three, whatever their labels
+    })),
+    xAxis: panels.map((_, i) => ({
       type: "category",
-      data: trend.map((t) => `${monthLabel(t.m)}${partial(t.m) ? " (partial)" : ""}`),
-    },
-    yAxis: [
-      { type: "value", axisLabel: { formatter: (v: number) => usd(v) } },
-      { type: "value", splitLine: { show: false }, axisLabel: { formatter: (v: number) => num(v) } },
-      { type: "value", show: false },
-    ],
-    series: [
-      {
-        name: "Spend",
-        type: "bar",
-        data: trend.map((t) => t.usd),
-        color: "#0071E3",
-        barMaxWidth: 36,
-        tooltip: { valueFormatter: (v: number) => usd(v) },
-      },
-      {
-        name: "Tokens",
-        type: "line",
-        showSymbol: true,
-        symbolSize: 6,
-        yAxisIndex: 1,
-        data: trend.map((t) => t.tok),
-        color: "#FF9500",
-        tooltip: { valueFormatter: (v: number) => num(v) },
-      },
-      {
-        name: "$ / 1M tokens",
-        type: "line",
-        showSymbol: true,
-        symbolSize: 6,
-        yAxisIndex: 2,
-        data: trend.map((t) => t.price),
-        color: "#34C759",
-        lineStyle: { type: "dashed" },
-        tooltip: { valueFormatter: (v: number | null) => perM(v) },
-      },
-    ],
+      gridIndex: i,
+      data: months_,
+      axisLabel: { show: i === panels.length - 1 },
+    })),
+    yAxis: panels.map((p, i) => ({
+      type: "value",
+      gridIndex: i,
+      name: p.name,
+      nameGap: 12,
+      nameTextStyle: { align: "left", color: INK, fontSize: 13, fontWeight: 600, padding: [0, 0, 0, -48] },
+      splitNumber: 2,
+      axisLabel: { formatter: p.tick, color: STONE.text },
+    })),
+    series: panels.map((p, i) => ({
+      name: p.name,
+      type: p.type,
+      xAxisIndex: i,
+      yAxisIndex: i,
+      data: p.data,
+      color: p.color,
+      barMaxWidth: 28,
+      tooltip: { valueFormatter: (v: number | null) => p.fmt(v) },
+    })),
   };
   const movers = [...these]
     .sort((a, b) => Math.abs(b.usd - b.prevUsd) - Math.abs(a.usd - a.prevUsd))
     .slice(0, 15);
 
   return (
-    <div className="grid gap-4">
+    <div className="view">
       <Card
         title="Change from last month"
         id="dr-bridge"
@@ -162,69 +184,68 @@ export function DriversView({ data, filters, latest, set, pick }: ViewProps) {
           />
         }
       >
-        <p className="mb-3 text-sm font-medium text-foreground">
+        <p className="mb-6 max-w-prose text-[16px] leading-relaxed text-pretty">
           {verdict(d)}
           {partialNote(month, latest) && (
             <span className="ml-1 font-normal text-muted-foreground">{partialNote(month, latest)}</span>
           )}
         </p>
         {these.length ? (
-          <EChart option={waterfall} height={320} label="Spend bridge from previous month to this month" />
+          <EChart
+            option={waterfall}
+            height={320}
+            minWidth={680}
+            label="Spend bridge from previous month to this month"
+          />
         ) : (
           <Empty>No monthly data</Empty>
         )}
       </Card>
       <Card title="Spend, tokens and price by month" id="dr-trend">
         {trend.length ? (
-          <EChart option={trendChart} height={280} label="Monthly spend, tokens and price" />
+          <EChart option={trendChart} height={470} label="Monthly spend, tokens and price" />
         ) : (
           <Empty>No months</Empty>
         )}
       </Card>
       <Card title={`Largest changes in ${monthLabel(month)}`} id="dr-movers">
-        <div
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
-          tabIndex={0}
-          className="overflow-x-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <table className="w-full">
-            <thead>
-              <tr>
-                <Th>App</Th>
-                <Th>Model</Th>
-                <Th>Channel</Th>
-                <Th right>Previous</Th>
-                <Th right>This month</Th>
-                <Th right>Volume</Th>
-                <Th right>Price</Th>
-                <Th>Driver</Th>
-                <ThAction />
-              </tr>
-            </thead>
-            <tbody>
-              {movers.map((r) => {
-                const drv = driverOf(r);
-                return (
-                  <ClickRow
-                    key={`${r.channel}|${r.teamEnv}|${r.app}|${r.model}`}
-                    onSelect={() => pick({ app: r.app || null, model: r.model })}
-                    label={`Filter to ${r.appName} on ${r.model}`}
-                  >
-                    <Td strong>{r.appName}</Td>
-                    <Td>{r.model}</Td>
-                    <Td>{channelLabel(r.channel)}</Td>
-                    <Td right>{usd(r.prevUsd)}</Td>
-                    <Td right>{usd(r.usd)}</Td>
-                    <Td right>{usd(cents(r.volume))}</Td>
-                    <Td right>{usd(cents(r.price))}</Td>
-                    <Td>{drv}</Td>
-                  </ClickRow>
-                );
-              })}
-            </tbody>
-          </table>
-          {movers.length === 0 && <Empty>No movers</Empty>}
-        </div>
+        <DataTable>
+          <thead>
+            <tr>
+              <Th>App</Th>
+              <Th>Model</Th>
+              <Th>Channel</Th>
+              <Th right>Previous</Th>
+              <Th right>This month</Th>
+              <Th right>Volume</Th>
+              <Th right>Price</Th>
+              <Th>Driver</Th>
+              <ThAction />
+            </tr>
+          </thead>
+          <tbody>
+            {movers.map((r) => {
+              const drv = driverOf(r);
+              return (
+                <ClickRow
+                  key={`${r.channel}|${r.teamEnv}|${r.app}|${r.model}`}
+                  onSelect={() => pick({ app: r.app || null, model: r.model })}
+                  label={`Filter to ${r.appName} on ${r.model}`}
+                >
+                  <Td strong>{r.appName}</Td>
+                  <Td>{r.model}</Td>
+                  <Td>{channelLabel(r.channel)}</Td>
+                  <Td right>{usd(r.prevUsd)}</Td>
+                  <Td right>{usd(r.usd)}</Td>
+                  <Td right>{usd(cents(r.volume))}</Td>
+                  <Td right>{usd(cents(r.price))}</Td>
+                  <Td>{drv}</Td>
+                </ClickRow>
+              );
+            })}
+          </tbody>
+        </DataTable>
+        {movers.length === 0 && <Empty>No movers</Empty>}
       </Card>
     </div>
   );

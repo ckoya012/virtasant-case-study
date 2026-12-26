@@ -1,6 +1,6 @@
 /**
- * The dashboard's building blocks, on shadcn/ui (Radix primitives), styled after Apple's own apps:
- * grouped white surfaces on the system grey, hairline separators, type-led figures, one accent.
+ * The dashboard's building blocks, on shadcn/ui (Radix primitives): open sections on white paper,
+ * parted by hairlines and space instead of boxes, with type-led figures and one red accent.
  * Views compose these and never raw colours: status comes from the --good / --warn / --bad tokens.
  */
 import {
@@ -13,7 +13,7 @@ import {
   type LucideIcon,
   Percent,
 } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { Children, type ReactNode, useId, useState } from "react";
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { CardContent, CardDescription, CardHeader, CardTitle, Card as UiCard } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -31,6 +31,7 @@ import { CARD_INFO } from "@/lib/card-info";
 import { CHART_KINDS, type ChartKind } from "@/lib/filters";
 import { cn } from "@/lib/utils";
 
+/** A titled section of a view. It draws no box: the page is the surface, a hairline starts the section. */
 export function Card({
   title,
   subtitle,
@@ -53,29 +54,29 @@ export function Card({
       aria-labelledby={title ? id : undefined}
       // Visible overflow: chart tooltips render inside the chart and must not be clipped by the card.
       className={cn(
-        "min-w-0 gap-4 overflow-visible rounded-xl border border-border/80 py-5 shadow-none ring-0 ring-transparent",
+        "min-w-0 gap-5 overflow-visible rounded-none border-t border-border bg-transparent pt-6 pb-0 shadow-none ring-0",
         className,
       )}
     >
       {(title || actions) && (
         // A wrapping row, not a two-column grid: the title keeps a readable width (at least
         // 16rem) and the controls drop below it when they don't fit beside it.
-        <CardHeader className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-5">
+        <CardHeader className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 rounded-none px-0">
           {title && (
             <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1">
               <div className="flex items-center gap-1.5">
-                <CardTitle id={id} className="text-[15px] font-semibold tracking-[-0.01em] text-balance">
+                <CardTitle id={id} className="text-section text-balance">
                   {title}
                 </CardTitle>
                 {about && <AboutCard about={about} />}
               </div>
-              {subtitle && <CardDescription className="text-[13px] leading-snug">{subtitle}</CardDescription>}
+              {subtitle && <CardDescription className="text-[14px] leading-snug">{subtitle}</CardDescription>}
             </div>
           )}
           {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
         </CardHeader>
       )}
-      <CardContent className="px-5">{children}</CardContent>
+      <CardContent className="min-w-0 px-0">{children}</CardContent>
     </UiCard>
   );
 }
@@ -99,7 +100,7 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
           aria-label={label}
           onPointerEnter={hover(true)}
           onPointerLeave={hover(false)}
-          className="relative grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground/80 outline-none after:absolute after:-inset-3 after:content-[''] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground outline-none after:absolute after:-inset-3 after:content-[''] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Info className="size-3.5" aria-hidden />
         </button>
@@ -111,7 +112,7 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
         onOpenAutoFocus={(e) => e.preventDefault()}
         onPointerEnter={hover(true)}
         onPointerLeave={hover(false)}
-        className="flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-2 rounded-xl px-3.5 py-3 text-[12px] leading-relaxed"
+        className="flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-2 rounded-xl px-4 py-3.5 text-[13px] leading-relaxed"
       >
         {children}
       </PopoverContent>
@@ -136,21 +137,18 @@ function AboutCard({ about }: { about: { what: string; read: string } }) {
 }
 
 type Tone = "neutral" | "good" | "warn" | "bad";
-const DOT: Record<Tone, string> = { neutral: "", good: "bg-good", warn: "bg-warn", bad: "bg-bad" };
+const DOT: Record<Tone, string> = { neutral: "", good: "bg-good", warn: "bg-chart-3", bad: "bg-brand" };
 
 /**
- * A row of headline figures in one surface, split by hairlines (not a card per number). The cells
- * wrap and each row stretches to the full width, so an odd count never leaves a hole.
+ * A row of headline figures, set straight on the page and parted by hairlines. The figures wrap to fit;
+ * the row is pulled left by one gutter and clipped, so the first figure of each line has no rule.
  */
-export function KpiRow({ children, className }: { children: ReactNode; className?: string }) {
+export function KpiRow({ children }: { children: ReactNode }) {
+  // Up to four figures share a tablet's width; five need wider cells, or the last would sit alone.
+  const few = Children.toArray(children).length <= 4;
   return (
-    <div
-      className={cn(
-        "flex flex-wrap gap-px overflow-hidden rounded-xl border border-border/80 bg-border/80",
-        className,
-      )}
-    >
-      {children}
+    <div className={cn("overflow-hidden", few ? "[--kpi:10rem]" : "[--kpi:10rem] sm:[--kpi:12rem]")}>
+      <div className="-ml-[25px] flex flex-wrap gap-y-8">{children}</div>
     </div>
   );
 }
@@ -161,7 +159,7 @@ export function Kpi({
   delta,
   hint,
   tone = "neutral",
-  goodWhenDown = false,
+  goodWhenDown,
   info,
 }: {
   label: string;
@@ -169,18 +167,20 @@ export function Kpi({
   delta?: number | null;
   hint?: ReactNode;
   tone?: Tone;
+  /** Set when a rise is bad (true) or good (false); left out, a change is only a change, in plain ink. */
   goodWhenDown?: boolean;
   info?: string;
 }) {
   const shown = delta !== null && delta !== undefined && Number.isFinite(delta) && Math.abs(delta) > 0.0005;
   const up = shown && (delta as number) > 0;
-  const good = shown && (goodWhenDown ? !up : up);
+  const judged =
+    goodWhenDown === undefined ? "text-foreground" : up === goodWhenDown ? "text-bad" : "text-good";
   return (
-    <div className="flex min-w-0 flex-[1_1_11rem] flex-col gap-1 bg-card px-5 py-4">
-      <div className="flex items-start gap-1.5 text-[13px] leading-snug text-muted-foreground">
+    <div className="flex min-w-0 flex-[1_1_var(--kpi)] flex-col border-l border-border px-6">
+      <div className="flex items-start gap-1.5 text-[14px] leading-5 text-muted-foreground">
         {/* A dot only when the figure needs attention: good is the normal state, not an exception. */}
         {(tone === "warn" || tone === "bad") && (
-          <span aria-hidden className={cn("mt-[0.45em] size-1.5 shrink-0 rounded-full", DOT[tone])} />
+          <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", DOT[tone])} />
         )}
         {/* Wraps rather than truncates: a label is the figure's meaning. */}
         <span className="min-w-0 text-balance">{label}</span>
@@ -190,16 +190,18 @@ export function Kpi({
           </InfoTip>
         )}
       </div>
-      <div className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-figure">{value}</span>
-        {shown && (
-          <span className={cn("text-[13px] font-medium tabular-nums", good ? "text-good" : "text-bad")}>
-            <span aria-hidden>{up ? "↑" : "↓"}</span> {Math.abs((delta as number) * 100).toFixed(1)}%
-            <span className="sr-only">{up ? " increase" : " decrease"}</span>
-          </span>
-        )}
-      </div>
-      {hint && <div className="text-[12px] leading-snug text-muted-foreground">{hint}</div>}
+      <div className="mt-1.5 text-figure">{value}</div>
+      {(shown || hint) && (
+        <div className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
+          {shown && (
+            <span className={cn("mr-1.5 font-semibold tabular-nums", judged)}>
+              <span aria-hidden>{up ? "↑" : "↓"}</span> {Math.abs((delta as number) * 100).toFixed(1)}%
+              <span className="sr-only">{up ? " increase" : " decrease"}</span>
+            </span>
+          )}
+          {hint}
+        </div>
+      )}
     </div>
   );
 }
@@ -235,13 +237,20 @@ export function Badge({
 
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-32 place-items-center rounded-lg border border-dashed border-border p-6 text-center text-[13px] text-muted-foreground">
+    <div className="grid min-h-32 place-items-center rounded-lg bg-secondary/60 p-6 text-center text-[14px] text-muted-foreground">
       {children}
     </div>
   );
 }
 
-/** The iOS segmented control: a grey track with a raised white thumb (Radix toggle group, arrow keys). */
+/**
+ * A capsule of choices with the current one in ink (Radix toggle group, arrow keys). The current item
+ * is matched by aria-checked as well as data-state: a tooltip around an item writes its own data-state.
+ */
+const SEGMENTS = "h-9 gap-0 rounded-full border border-input p-[3px]";
+const SEGMENT =
+  "h-7 rounded-full border-0 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground aria-checked:bg-foreground aria-checked:text-background aria-checked:hover:bg-foreground aria-checked:hover:text-background data-[state=on]:bg-foreground";
+
 export function Segmented<T extends string>({
   label,
   value,
@@ -259,14 +268,10 @@ export function Segmented<T extends string>({
       value={value}
       onValueChange={(v) => v && onChange(v as T)}
       aria-label={label}
-      className="h-8 gap-0 rounded-lg bg-[rgb(118_118_128/0.12)] p-0.5"
+      className={SEGMENTS}
     >
       {(Object.entries(options) as [T, string][]).map(([k, name]) => (
-        <ToggleGroupItem
-          key={k}
-          value={k}
-          className="h-7 rounded-[7px] border-0 px-3 text-[13px] font-normal text-foreground hover:bg-transparent data-[state=on]:bg-card data-[state=on]:font-medium data-[state=on]:shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.04)]"
-        >
+        <ToggleGroupItem key={k} value={k} className={cn(SEGMENT, "px-3.5 font-medium")}>
           {name}
         </ToggleGroupItem>
       ))}
@@ -289,20 +294,20 @@ export function Select<T extends string>({
   const id = useId();
   return (
     <div className="flex items-center gap-2">
-      <label htmlFor={id} className="text-[13px] text-muted-foreground">
+      <label htmlFor={id} className="text-[14px] text-muted-foreground">
         {label}
       </label>
       <UiSelect value={value} onValueChange={(v) => onChange(v as T)}>
         <SelectTrigger
           id={id}
           size="sm"
-          className="h-8 min-w-28 rounded-lg border-input bg-card text-[13px] shadow-[0_0.5px_1px_rgb(0_0_0/0.06)]"
+          className="min-w-28 bg-card pl-3 text-[14px] font-medium hover:border-foreground data-[size=sm]:h-9 data-[size=sm]:rounded-lg"
         >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent className="rounded-xl">
+        <SelectContent className="rounded-xl p-1">
           {(Object.entries(options) as [T, string][]).map(([k, n]) => (
-            <SelectItem key={k} value={k} className="rounded-md text-[13px]">
+            <SelectItem key={k} value={k} className="rounded-md py-1.5 pl-2.5 text-[14px]">
               {n}
             </SelectItem>
           ))}
@@ -317,7 +322,7 @@ export function Th({ children, right = false }: { children: ReactNode; right?: b
     <TableHead
       scope="col"
       className={cn(
-        "h-9 bg-card pl-4 text-[12px] font-normal text-muted-foreground first:pl-0",
+        "h-10 border-b border-border bg-card px-0 pl-5 text-[13px] font-medium text-muted-foreground first:pl-0",
         right ? "text-right" : "whitespace-normal text-left",
       )}
     >
@@ -328,7 +333,7 @@ export function Th({ children, right = false }: { children: ReactNode; right?: b
 
 /**
  * A table row that opens something (usually: filter the dashboard to it). The whole row is the
- * mouse target, with a hover tint and a trailing chevron; the chevron is a real button, so the
+ * mouse target, with a hover tint that runs into the gutters and a trailing chevron; the chevron is a real button, so the
  * row is reachable by keyboard and named for screen readers. Tables with these rows end their
  * header with <ThAction />.
  */
@@ -343,9 +348,12 @@ export function ClickRow({
   children: ReactNode;
 }) {
   return (
-    <tr onClick={onSelect} className="group/row cursor-pointer hover:bg-black/[0.03]">
+    <tr
+      onClick={onSelect}
+      className="group/row cursor-pointer hover:bg-(--row-hover) hover:shadow-[-12px_0_0_var(--row-hover),12px_0_0_var(--row-hover)]"
+    >
       {children}
-      <td className="w-8 border-b border-border/60 py-2 pl-2 text-right">
+      <td className="w-8 border-b border-border py-2 pl-2 text-right">
         <button
           type="button"
           onClick={(e) => {
@@ -353,7 +361,7 @@ export function ClickRow({
             onSelect();
           }}
           aria-label={label}
-          className="inline-grid size-6 place-items-center rounded-md text-muted-foreground/60 outline-none group-hover/row:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-grid size-6 place-items-center rounded-md text-muted-foreground outline-none group-hover/row:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight className="size-4" aria-hidden />
         </button>
@@ -367,7 +375,7 @@ export function ThAction() {
   return (
     // relative: the sr-only label is absolutely positioned and must stay inside the table's
     // scroll box, or it widens the page.
-    <th scope="col" className="relative w-8">
+    <th scope="col" className="relative w-8 border-b border-border">
       <span className="sr-only">Open</span>
     </th>
   );
@@ -385,12 +393,12 @@ export function Td({
   return (
     <TableCell
       className={cn(
-        "border-border/60 py-2 pl-4 text-[13px] first:pl-0",
+        "h-11 border-b border-border px-0 py-2 pl-5 text-[14px] first:pl-0",
         // Cells hold names and numbers (a team env, a model, a dollar amount): one line each, never
         // broken at a hyphen. The table scrolls sideways when the card is narrower than its columns.
         "whitespace-nowrap",
         right && "text-right tabular-nums",
-        strong ? "font-medium text-foreground" : "text-foreground/85",
+        strong ? "font-semibold" : "font-normal",
       )}
     >
       {children}
@@ -398,16 +406,39 @@ export function Td({
   );
 }
 
-/** A table that scrolls sideways inside its card instead of widening the page on small screens. */
-export function DataTable({ children }: { children: ReactNode }) {
+/**
+ * A table that scrolls inside its section instead of widening the page on small screens. Give it a
+ * max height to scroll down as well: its header row then stays in view.
+ */
+export function DataTable({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
       tabIndex={0}
-      className="overflow-x-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        "-mx-3 overflow-auto rounded-md px-3 outline-none [--row-hover:#faf8f5] focus-visible:ring-2 focus-visible:ring-ring",
+        className,
+      )}
     >
-      <table className="w-full text-sm">{children}</table>
+      {/* Separate borders, not collapsed: a sticky header leaves collapsed ones behind as it scrolls. */}
+      <table className="w-full border-separate border-spacing-0 [&_tbody>tr:last-child>td]:border-b-0 [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10">
+        {children}
+      </table>
     </div>
+  );
+}
+
+/** A table row's name over a bar of its size, for tables that rank. `share` is 0 to 1 of the largest. */
+export function BarCell({ children, share }: { children: ReactNode; share: number }) {
+  return (
+    <td className="relative h-11 min-w-44 border-b border-border py-2 pr-4 text-[14px] font-semibold whitespace-nowrap">
+      <span
+        aria-hidden
+        className="absolute inset-y-1.5 left-0 rounded-sm bg-secondary group-hover/row:bg-border"
+        style={{ width: `${Math.max(0, share) * 100}%` }}
+      />
+      <span className="relative pl-2.5">{children}</span>
+    </td>
   );
 }
 
@@ -435,18 +466,14 @@ export function ChartPicker({
       value={value}
       onValueChange={(v) => v && onChange(v as ChartKind)}
       aria-label="Chart type"
-      className="h-8 gap-0 rounded-lg bg-[rgb(118_118_128/0.12)] p-0.5"
+      className={SEGMENTS}
     >
       {kinds.map((k) => {
         const Icon = CHART_ICON[k];
         return (
           <Tooltip key={k}>
             <TooltipTrigger asChild>
-              <ToggleGroupItem
-                value={k}
-                aria-label={CHART_KINDS[k]}
-                className="h-7 w-8 rounded-[7px] border-0 px-0 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.04)]"
-              >
+              <ToggleGroupItem value={k} aria-label={CHART_KINDS[k]} className={cn(SEGMENT, "w-9 px-0")}>
                 <Icon className="size-4" aria-hidden />
               </ToggleGroupItem>
             </TooltipTrigger>

@@ -3,61 +3,63 @@
 @import "shadcn/tailwind.css";
 
 @theme {
-  /* San Francisco on Apple devices (optical sizes and tracking tables built in), the platform face elsewhere. */
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  /* Hanken Grotesk (app/layout.tsx) on every platform, so the page and the charts share one voice. */
+  --font-sans: var(--font-hanken), "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
   /* A critically damped spring (no overshoot), sampled for CSS: Apple's default for UI that wasn't flicked. */
   --ease-spring: linear(0, 0.21 6%, 0.53 15%, 0.78 26%, 0.91 38%, 0.97 52%, 0.99 68%, 1);
 }
 
 /*
- * Helias design tokens, after Apple's own apps: the system grey ground, white grouped surfaces,
- * hairline separators, one accent (system blue) for selection and the main data, and status
- * colours darkened from the system palette so text holds 4.5:1. Light only.
+ * Helias design tokens, in an H&M colour scheme: white paper, near-black ink for type, data and
+ * buttons, warm stone neutrals, and one red (--brand) kept for the mark, the lead action and
+ * highlights. Status colours are a step darker than the brand red so text holds 4.5:1. Light only.
  */
 :root {
   color-scheme: light;
-  --background: #f5f5f7;
-  --foreground: #1d1d1f;
+  --background: #ffffff;
+  --foreground: #222222;
   --card: #ffffff;
-  --card-foreground: #1d1d1f;
+  --card-foreground: #222222;
   --popover: #ffffff;
-  --popover-foreground: #1d1d1f;
-  --primary: #0071e3;
+  --popover-foreground: #222222;
+  --primary: #222222;
   --primary-foreground: #ffffff;
-  --secondary: #ececf0;
-  --secondary-foreground: #1d1d1f;
-  --muted: #f2f2f5;
-  --muted-foreground: #6e6e73;
-  --accent: #ececf0;
-  --accent-foreground: #1d1d1f;
-  --destructive: #d70015;
-  --border: #e3e3e8;
-  --input: #d2d2d7;
-  --ring: #0071e3;
-  --radius: 0.75rem;
-  --brand: #0071e3;
-  --good: #1e7b35;
-  --good-bg: #e9f6ec;
-  --warn: #b25000;
-  --warn-bg: #fff4e5;
-  --bad: #d70015;
-  --bad-bg: #fdecee;
-  --info: #1d1d1f;
-  --info-bg: #f2f2f5;
-  --chart-1: #0071e3;
-  --chart-2: #ff9500;
-  --chart-3: #30b0c7;
-  --chart-4: #34c759;
-  --chart-5: #ff2d55;
-  --sidebar: #fbfbfd;
-  --sidebar-foreground: #1d1d1f;
-  --sidebar-primary: #0071e3;
+  --secondary: #f4f1ec;
+  --secondary-foreground: #222222;
+  --muted: #f4f1ec;
+  --muted-foreground: #6b6560;
+  --accent: #f4f1ec;
+  --accent-foreground: #222222;
+  --destructive: #c4000e;
+  --border: #e6e1da;
+  --input: #d6cfc6;
+  --ring: #222222;
+  --radius: 0.5rem;
+  --brand: #e50010;
+  --brand-foreground: #ffffff;
+  --good: #2e6b45;
+  --good-bg: #eaf2ec;
+  --warn: #8a5300;
+  --warn-bg: #fbf1de;
+  --bad: #c4000e;
+  --bad-bg: #fdeeee;
+  --info: #222222;
+  --info-bg: #f4f1ec;
+  /* The first chart colours (components/echart.tsx has the full list). */
+  --chart-1: #222222;
+  --chart-2: #e50010;
+  --chart-3: #e0ad2f;
+  --chart-4: #2f659f;
+  --chart-5: #dd8290;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #222222;
+  --sidebar-primary: #222222;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgb(0 0 0 / 0.055);
-  --sidebar-accent-foreground: #1d1d1f;
-  --sidebar-border: #e3e3e8;
-  --sidebar-ring: #0071e3;
+  --sidebar-accent: #f4f1ec;
+  --sidebar-accent-foreground: #222222;
+  --sidebar-border: #e6e1da;
+  --sidebar-ring: #222222;
 }
 
 @theme inline {
@@ -80,6 +82,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --color-good: var(--good);
   --color-good-bg: var(--good-bg);
   --color-warn: var(--warn);
@@ -115,9 +118,11 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
     font-size: 14px;
-    line-height: 1.43;
-    letter-spacing: -0.006em; /* SF Text at 14px: a hair tighter than 0 */
-    font-optical-sizing: auto;
+    line-height: 1.45;
+  }
+  ::selection {
+    background: var(--foreground);
+    color: var(--background);
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -125,26 +130,86 @@
   }
 }
 
-/* Size-specific tracking (Apple: tighten as type grows; small text stays open). */
+/* Type scale: size-specific tracking (tighter as type grows; small text stays open). */
 .text-display {
-  font-size: 1.75rem;
-  line-height: 1.14;
+  font-size: 2rem;
+  line-height: 1.1;
+  font-weight: 650;
+  letter-spacing: -0.028em;
+}
+.text-section {
+  font-size: 1.25rem;
+  line-height: 1.25;
   font-weight: 600;
-  letter-spacing: -0.021em;
+  letter-spacing: -0.016em;
 }
 .text-figure {
-  font-size: 1.625rem;
-  line-height: 1.15;
+  font-size: 2rem;
+  line-height: 1.1;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+@media (width < 40rem) {
+  .text-display {
+    font-size: 1.75rem;
+  }
+  .text-figure {
+    font-size: 1.625rem;
+  }
+}
+
+/* The page's gutters, shared by the header, the toolbar and the view; capped on very wide screens. */
+.page-x {
+  max-width: 100rem;
+  padding-inline: 1.25rem;
+}
+@media (width >= 40rem) {
+  .page-x {
+    padding-inline: 2rem;
+  }
+}
+@media (width >= 80rem) {
+  .page-x {
+    padding-inline: 2.5rem;
+  }
+}
+
+/*
+ * A view is a column of sections on the page itself, not a stack of boxes: a hairline and white
+ * space separate them. The first section sits right under the toolbar's own hairline, so it drops its rule.
+ */
+.view {
+  display: grid;
+  gap: 3rem;
+}
+.view-pair {
+  display: grid;
+  align-items: start;
+  gap: 3rem;
+}
+.view > * {
+  min-width: 0;
+}
+.view > [data-slot="card"]:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Floating surfaces (menus, popovers, the lifted toolbar): one soft, wide shadow. */
+[data-slot="popover-content"],
+[data-slot="select-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="hover-card-content"] {
+  box-shadow:
+    0 0 0 1px rgb(34 34 34 / 0.06),
+    0 10px 32px rgb(34 34 34 / 0.12);
 }
 
 /* Translucent chrome: content scrolls under it, blurred (Apple's materials). */
 .material {
-  background: rgb(245 245 247 / 0.72);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
+  background: rgb(255 255 255 / 0.86);
+  -webkit-backdrop-filter: saturate(160%) blur(20px);
+  backdrop-filter: saturate(160%) blur(20px);
 }
 @media (prefers-reduced-transparency: reduce) {
   .material {

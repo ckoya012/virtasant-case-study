@@ -1,22 +1,6 @@
 "use client";
 
-import {
-  AlertTriangle,
-  CalendarDays,
-  Gauge,
-  type LucideIcon,
-  Menu,
-  MessageSquareText,
-  PieChart,
-  Receipt,
-  Scale,
-  ShieldCheck,
-  Sparkles,
-  Table2,
-  Tags,
-  TrendingUp,
-  Wallet,
-} from "lucide-react";
+import { AlertTriangle, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type MouseEvent, useState } from "react";
@@ -183,14 +167,13 @@ export function Dashboard({ payload, providers }: { payload: Payload; providers:
   };
 
   const nav = (
-    <nav aria-label="Views" className="flex flex-col gap-5 px-3">
+    <nav aria-label="Views" className="flex flex-col gap-6 overflow-y-auto px-4 pb-4">
       {NAV.map((section) => (
         <div key={section.name}>
-          <p className="px-2 pb-1 text-[11px] font-semibold text-muted-foreground">{section.name}</p>
-          <ul className="flex flex-col gap-px">
+          <p className="px-3 pb-1.5 text-[12px] text-muted-foreground">{section.name}</p>
+          <ul className="flex flex-col gap-0.5">
             {section.views.map((key) => {
               const on = filters.view === key;
-              const Icon = ICON[key];
               return (
                 <li key={key}>
                   <Link
@@ -199,14 +182,10 @@ export function Dashboard({ payload, providers }: { payload: Payload; providers:
                     onClick={(e) => go(e, viewHref(key))}
                     aria-current={on ? "page" : undefined}
                     className={cn(
-                      "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] text-foreground/85 outline-none transition-colors hover:bg-black/[0.04] focus-visible:ring-2 focus-visible:ring-ring",
-                      on && "bg-black/[0.06] font-medium text-foreground",
+                      "flex h-9 items-center rounded-lg px-3 text-[14px] text-foreground outline-none transition-colors hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                      on && "bg-secondary font-semibold hover:bg-secondary",
                     )}
                   >
-                    <Icon
-                      className={cn("size-4 shrink-0", on ? "text-primary" : "text-muted-foreground")}
-                      aria-hidden
-                    />
                     {VIEWS[key]}
                   </Link>
                 </li>
@@ -220,7 +199,9 @@ export function Dashboard({ payload, providers }: { payload: Payload; providers:
   const brand = (
     <div className="flex items-center gap-2.5">
       <Mark />
-      <div className="text-[13px] font-semibold leading-tight">Helias AI spend</div>
+      <div className="text-[17px] leading-tight tracking-[-0.02em]">
+        <span className="font-bold">Helias</span> <span className="text-muted-foreground">AI spend</span>
+      </div>
     </div>
   );
   // Freshness in the viewer's own clock and zone. Until the clock is known (server render and
@@ -252,28 +233,23 @@ export function Dashboard({ payload, providers }: { payload: Payload; providers:
         >
           Skip to content
         </a>
-        <aside className="hidden border-r border-border/70 bg-sidebar lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
-          <div className="px-5 pb-6 pt-5">{brand}</div>
+        <aside className="hidden border-r border-border bg-sidebar lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
+          <div className="px-7 pb-8 pt-8">{brand}</div>
           {nav}
-          <div className="mt-auto px-5 pb-5 text-[11px] text-muted-foreground">Billed US dollars</div>
+          <div className="mt-auto px-7 pb-6 pt-2 text-[12px] text-muted-foreground">Billed US dollars</div>
         </aside>
 
         <div className="min-w-0">
-          <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-6 pb-4 pt-6">
-            <div className="flex items-start gap-2">
+          <header className="page-x flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-5 pt-6 lg:pt-8">
+            <div className="flex items-center gap-2">
               <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
                 <SheetTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="-ml-2 mt-0.5 lg:hidden"
-                    aria-label="Open views"
-                  >
-                    <Menu aria-hidden />
+                  <Button variant="ghost" size="icon" className="-ml-2 lg:hidden" aria-label="Open views">
+                    <Menu className="size-5" aria-hidden />
                   </Button>
                 </SheetTrigger>
-                <SheetContent side="left" className="w-72 gap-4 bg-sidebar p-0">
-                  <SheetHeader className="px-5 pt-5">
+                <SheetContent side="left" className="w-72 gap-6 bg-sidebar p-0">
+                  <SheetHeader className="px-7 pt-7 pb-0">
                     <SheetTitle className="sr-only">Views</SheetTitle>
                     {brand}
                   </SheetHeader>
@@ -282,7 +258,7 @@ export function Dashboard({ payload, providers }: { payload: Payload; providers:
               </Sheet>
               <h1 className="text-display">{VIEWS[filters.view]}</h1>
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-muted-foreground">
               <span
                 title={freshest && now ? `Latest provider data landed ${localTime(freshest)}` : undefined}
               >
@@ -301,14 +277,14 @@ export function Dashboard({ payload, providers }: { payload: Payload; providers:
             </div>
           </header>
           {data.error && (
-            <Alert variant="destructive" className="mx-6 mb-4 w-auto rounded-xl">
+            <Alert variant="destructive" className="mx-5 mb-5 w-auto rounded-xl sm:mx-8 xl:mx-10">
               <AlertTriangle aria-hidden />
               <AlertTitle>Live data couldn't be loaded</AlertTitle>
               <AlertDescription>{data.error}. Nothing is shown rather than zeros.</AlertDescription>
             </Alert>
           )}
           {filters.view !== "ask" && <FilterBar {...props} />}
-          <main id="main" className="space-y-5 px-6 pb-16 pt-5">
+          <main id="main" className="page-x pb-20 pt-8">
             <Active {...props} />
           </main>
         </div>
@@ -323,47 +299,30 @@ const NAV: { name: string; views: View[] }[] = [
   { name: "Governance", views: ["waste", "attribution", "trust"] },
   { name: "Tools", views: ["ask", "explore"] },
 ];
-const ICON: Record<View, LucideIcon> = {
-  overview: Gauge,
-  breakdown: PieChart,
-  drivers: TrendingUp,
-  patterns: CalendarDays,
-  budgets: Wallet,
-  usage: Sparkles,
-  channels: Scale,
-  waste: Receipt,
-  attribution: Tags,
-  trust: ShieldCheck,
-  explore: Table2,
-  ask: MessageSquareText,
-};
+
 function Status({ tone, text, title }: { tone: "warn" | "bad"; text: string; title?: string }) {
   return (
-    <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground" title={title}>
-      <span aria-hidden className={cn("size-2 rounded-full", tone === "warn" ? "bg-warn" : "bg-bad")} />
+    <span className="flex items-center gap-1.5 text-foreground" title={title}>
+      <span aria-hidden className={cn("size-2 rounded-full", tone === "warn" ? "bg-chart-3" : "bg-brand")} />
       {text}
     </span>
   );
 }
 
-/** The product's mark: six channels as one ring (one segment each), in the accent. */
+/** The product's mark: the six channels as one ring, a segment each, on the accent (as in app/icon.svg). */
 function Mark() {
-  const r = 9;
-  const c = 2 * Math.PI * r;
-  const seg = c / 6;
   return (
-    <svg viewBox="0 0 24 24" className="size-7 shrink-0" aria-hidden>
-      <rect width="24" height="24" rx="6.5" className="fill-primary" />
+    <svg viewBox="0 0 32 32" className="size-7 shrink-0" aria-hidden>
+      <circle cx="16" cy="16" r="16" className="fill-brand" />
       <circle
-        cx="12"
-        cy="12"
-        r={r - 3}
+        cx="16"
+        cy="16"
+        r="8"
         fill="none"
         stroke="white"
-        strokeWidth="2.4"
-        strokeDasharray={`${(seg * (r - 3)) / r - 1.6} 1.6`}
-        transform="rotate(-90 12 12)"
-        strokeLinecap="butt"
+        strokeWidth="3.6"
+        strokeDasharray="6.18 2.2"
+        transform="rotate(-90 16 16)"
       />
     </svg>
   );

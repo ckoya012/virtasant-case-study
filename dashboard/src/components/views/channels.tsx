@@ -3,10 +3,10 @@
 import { ChevronRight } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { slice } from "@/lib/cube";
-import { channelLabel, num, pct, perM, usd } from "@/lib/format";
+import { channelLabel, num, pct, perM, usd, usdTick } from "@/lib/format";
 import { Card, Empty, Segmented } from "../blocks";
 import type { ViewProps } from "../dashboard";
-import { EChart, PALETTE, VENDOR_COLOR } from "../echart";
+import { CHANNEL_COLOR, EChart, INK, OTHER, RAMP, SURFACE, VENDOR_COLOR } from "../echart";
 import { prices, savings } from "./common";
 
 export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
@@ -25,6 +25,7 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
   const max = Math.max(0.01, ...priced.map((p) => p.perM ?? 0));
   const heat = {
     tooltip: {
+      confine: true,
       formatter: (p: { data: [number, number, number] }) => {
         const c = priced.find((x) => x.channel === channels[p.data[0]] && x.model === models[p.data[1]]);
         return c
@@ -32,19 +33,27 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
           : "";
       },
     },
-    grid: { left: 8, right: 8, top: 8, bottom: 72, containLabel: true },
-    xAxis: { type: "category", data: channels.map(channelLabel), axisLabel: { interval: 0 } },
-    yAxis: { type: "category", data: models },
+    grid: { left: 0, right: 0, top: 0, bottom: 48, containLabel: true },
+    // Read like a table: channels across the top, the model with the most spend first.
+    xAxis: {
+      type: "category",
+      position: "top",
+      data: channels.map(channelLabel),
+      axisLine: { show: false },
+      axisLabel: { interval: 0, hideOverlap: false, width: 62, overflow: "break", color: INK },
+    },
+    yAxis: { type: "category", inverse: true, data: models, axisLine: { show: false } },
     visualMap: {
       dimension: 2,
       min: 0,
       max,
       calculable: true,
       orient: "horizontal",
-      left: "center",
+      left: 0,
       bottom: 0,
       itemHeight: 160,
-      inRange: { color: ["#EAF3FD", "#9CC9F5", "#0071E3", "#004A99"] },
+      itemWidth: 10,
+      inRange: { color: RAMP },
       formatter: (v: number) => perM(v),
     },
     series: [
@@ -54,28 +63,40 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
         label: {
           show: true,
           formatter: (p: { data: [number, number, number] }) => perM(p.data[2]),
-          fontSize: 11,
+          fontSize: 12,
         },
-        itemStyle: { borderColor: "#fff", borderWidth: 2 },
+        itemStyle: { borderColor: SURFACE, borderWidth: 2, borderRadius: 4 },
       },
     ],
   };
   const multi = models.filter((m) => priced.filter((p) => p.model === m).length > 1);
+  const compared = channels.filter((c) => priced.some((p) => p.channel === c && multi.includes(p.model)));
   const compare = {
     tooltip: {
+      confine: true,
       trigger: "axis",
       axisPointer: { type: "shadow" },
       valueFormatter: (v: number | null) => perM(v),
     },
     legend: { top: 0 },
-    grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
-    xAxis: { type: "category", data: multi, axisLabel: { interval: 0 } },
-    yAxis: { type: "value", axisLabel: { formatter: (v: number) => perM(v) } },
-    series: channels.map((c, i) => ({
+    grid: { left: 0, right: 0, top: 32, bottom: 0, containLabel: true },
+    xAxis: {
+      type: "category",
+      data: multi,
+      axisLabel: {
+        interval: 0,
+        hideOverlap: false,
+        // A long name takes two lines, broken at its last hyphen.
+        formatter: (v: string) => (v.length > 16 ? v.replace(/-(?=[^-]*$)/, "-\n") : v),
+      },
+    },
+    yAxis: { type: "value", axisLabel: { formatter: usdTick } },
+    // Only the channels these models are sold on: an absent one would leave a gap in every group.
+    series: compared.map((c) => ({
       name: channelLabel(c),
       type: "bar",
       barMaxWidth: 24,
-      color: PALETTE[i % PALETTE.length],
+      color: CHANNEL_COLOR[c] ?? OTHER,
       data: multi.map((m) => priced.find((p) => p.model === m && p.channel === c)?.perM ?? null),
     })),
   };
@@ -91,54 +112,60 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
     byPair.set(k, a);
   }
   const maxUsd = Math.max(1e-9, ...[...byPair.values()].map((v) => v.usd));
+  const vendors = [...new Set([...byPair.values()].map((v) => v.vendor))].sort();
   const scatter = {
     tooltip: {
       formatter: (p: { data: { name: string; value: number[] } }) =>
         `<b>${p.data.name}</b><br/>input ${perM(p.data.value[0])} · output ${perM(p.data.value[1])}<br/>${usd(p.data.value[2])}`,
     },
-    grid: { left: 8, right: 24, top: 32, bottom: 28, containLabel: true },
+    legend: { top: 0 },
+    grid: { left: 0, right: 16, top: 32, bottom: 24, containLabel: true },
     xAxis: {
       type: "log",
-      name: "input $/1M",
+      name: "Input price",
       nameLocation: "middle",
-      nameGap: 24,
-      axisLabel: { formatter: (v: number) => perM(v) },
+      nameGap: 28,
+      axisLabel: { formatter: usdTick },
     },
-    yAxis: { type: "log", name: "output $/1M", axisLabel: { formatter: (v: number) => perM(v) } },
-    series: [
-      {
-        type: "scatter",
-        symbolSize: (v: number[]) => 8 + 32 * Math.sqrt((v[2] ?? 0) / maxUsd),
-        // Pricey models cluster, so a label shows only for the hovered bubble.
-        label: { show: false },
-        emphasis: {
-          focus: "self",
-          label: {
-            show: true,
-            position: "top",
-            formatter: (p: { data: { name: string } }) => p.data.name,
-            fontSize: 11,
-            color: "#1D1D1F",
-          },
+    yAxis: {
+      type: "log",
+      name: "Output price",
+      nameTextStyle: { align: "left" },
+      axisLabel: { formatter: usdTick },
+    },
+    series: vendors.map((vendor) => ({
+      name: vendor,
+      type: "scatter",
+      color: VENDOR_COLOR[vendor] ?? OTHER,
+      itemStyle: { opacity: 0.85, borderColor: SURFACE, borderWidth: 1.5 },
+      symbolSize: (v: number[]) => 10 + 34 * Math.sqrt((v[2] ?? 0) / maxUsd),
+      // Pricey models cluster, so a label shows only for the hovered bubble.
+      label: { show: false },
+      emphasis: {
+        focus: "self",
+        label: {
+          show: true,
+          position: "top",
+          formatter: (p: { data: { name: string } }) => p.data.name,
+          fontSize: 12,
+          color: INK,
         },
-        data: [...byPair.entries()].map(([name, v]) => ({
-          name,
-          value: [v.input, v.output, v.usd],
-          itemStyle: { color: VENDOR_COLOR[v.vendor] ?? "#8E8E93", opacity: 0.85 },
-        })),
       },
-    ],
+      data: [...byPair.entries()]
+        .filter(([, v]) => v.vendor === vendor)
+        .map(([name, v]) => ({ name, value: [v.input, v.output, v.usd] })),
+    })),
   };
 
   return (
-    <div className="grid gap-4">
+    <div className="view">
       {orgFiltered && (
-        <p role="note" className="rounded-md border border-warn/25 bg-warn-bg p-3 text-sm text-warn">
+        <p role="note" className="rounded-lg bg-warn-bg px-4 py-3 text-[14px] text-warn">
           Prices are per channel and model across all teams: team, app and attribution filters don't narrow
           this view.
         </p>
       )}
-      <div className="flex justify-end">
+      <div>
         <Segmented<"billed" | "list">
           label="Price basis"
           value={basis}
@@ -146,7 +173,7 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
           onChange={(v) => set("basis", v === "billed" ? null : v)}
         />
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-5">
+      <div className="view-pair xl:grid-cols-5">
         <Card
           className="xl:col-span-3"
           title={`Price per 1M tokens${basis === "list" ? " (list)" : ""}`}
@@ -155,9 +182,14 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
           {priced.length ? (
             <EChart
               option={heat}
-              height={Math.max(260, models.length * 34 + 90)}
+              height={Math.max(260, models.length * 36 + 100)}
+              minWidth={140 + channels.length * 64}
               label="Price per million tokens by model and channel"
-              onClick={(p) => p.name && pick({ model: p.name })}
+              onClick={(p) => {
+                // A heatmap cell is named after its column: its model is the row it sits in.
+                const model = models[(p.value as number[] | undefined)?.[1] ?? -1];
+                if (model) pick({ model });
+              }}
             />
           ) : (
             <Empty>No priced usage</Empty>
@@ -165,27 +197,27 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
         </Card>
         <Card className="xl:col-span-2" title="Cheapest channel per model" id="ch-save">
           {save.length === 0 && <Empty>No model is bought through more than one channel</Empty>}
-          <ul className="-mx-2 divide-y divide-border/60">
+          <ul className="-mx-3">
             {save.map((s) => (
               <li key={s.model}>
                 {/* The whole row opens the model: filter the dashboard to it. */}
                 <button
                   type="button"
                   onClick={() => pick({ model: s.model })}
-                  className="group/row flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left outline-none hover:bg-black/[0.03] focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group/row flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[14px] outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-foreground">{s.model}</span>
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block font-semibold">{s.model}</span>
+                    <span className="block text-[13px] text-muted-foreground">
                       {channelLabel(s.best.channel)} {perM(s.best.perM)} · {channelLabel(s.worst.channel)}{" "}
                       {perM(s.worst.perM)}
                     </span>
                   </span>
-                  <span className="shrink-0 text-right text-[13px] tabular-nums">
+                  <span className="shrink-0 text-right tabular-nums">
                     {s.save > 0 ? (
                       <>
-                        <span className="font-medium text-good">Save {usd(s.save)}</span>
-                        <span className="block text-xs text-muted-foreground">
+                        <span className="font-semibold text-good">Save {usd(s.save)}</span>
+                        <span className="block text-[13px] text-muted-foreground">
                           {pct(s.spent ? s.save / s.spent : 0)} of spend
                         </span>
                       </>
@@ -194,7 +226,7 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
                     )}
                   </span>
                   <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground/60 group-hover/row:text-foreground"
+                    className="size-4 shrink-0 text-muted-foreground group-hover/row:text-foreground"
                     aria-hidden
                   />
                 </button>
@@ -203,17 +235,22 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
           </ul>
         </Card>
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="view-pair xl:grid-cols-2">
         <Card title="Price by channel" id="ch-cmp">
           {multi.length ? (
-            <EChart option={compare} height={300} label="Price of the same model on each channel" />
+            <EChart
+              option={compare}
+              height={300}
+              minWidth={40 + multi.length * 100}
+              label="Price of the same model on each channel"
+            />
           ) : (
             <Empty>No model is bought through more than one channel</Empty>
           )}
         </Card>
         <Card
           title="Input vs output price"
-          subtitle="Log scales · size = spend · colour = vendor"
+          subtitle="Per 1M tokens, on log scales. Bigger bubbles are more spend."
           id="ch-scatter"
         >
           {byPair.size ? (

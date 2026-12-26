@@ -2,7 +2,7 @@
 
 import { change, group, slice, sum } from "@/lib/cube";
 import { CHART_KINDS } from "@/lib/filters";
-import { channelLabel, pct, perM, signedPct, usd } from "@/lib/format";
+import { channelLabel, pct, perM, signedPct, signedUsd, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension } from "@/lib/types";
 import {
   Card,
@@ -18,8 +18,8 @@ import {
   ThAction,
 } from "../blocks";
 import type { ViewProps } from "../dashboard";
-import { EChart, PALETTE } from "../echart";
-import { dimLabel, dimValue, GROUPS, series, stackedOption, tokensOf } from "./common";
+import { CHANNEL_COLOR, EChart, OTHER, PALETTE, STONE, SURFACE } from "../echart";
+import { dimLabel, dimValue, GROUPS, series, stackedOption, textOn, tokensOf } from "./common";
 
 const OWNED = (a: string) => a !== "unattributed" && a !== "team-scope";
 
@@ -61,6 +61,12 @@ export function OverviewView({ data, filters, win, cmp, latest, set, pick }: Vie
     d.set(r.team, t);
     tree.set(r.department, d);
   }
+  const departments = [...tree.entries()]
+    .map(([name, teams]) => {
+      const apps = [...teams.values()].flatMap((t) => [...t.values()]);
+      return { name, teams, value: apps.reduce((a, v) => a + v, 0) };
+    })
+    .sort((a, b) => b.value - a.value);
   const treemap = {
     tooltip: {
       formatter: (p: { treePathInfo: { name: string }[]; value: number }) =>
@@ -83,95 +89,65 @@ export function OverviewView({ data, filters, win, cmp, latest, set, pick }: Vie
           // A tile under ~4% of spend can't hold its name and amount: no label (hover shows it)
           // rather than a truncated one, which could misstate the amount.
           formatter: (p: { name: string; value: number }) =>
-            p.value / (total || 1) < 0.04 ? "" : `${p.name}\n${usd(p.value)}`,
+            p.value / (total || 1) < 0.04 ? "" : `{name|${p.name}}\n${usd(p.value)}`,
+          position: "insideTopLeft",
+          padding: [6, 6],
           overflow: "truncate",
-          fontSize: 11,
-          color: "#fff",
+          fontSize: 13,
+          lineHeight: 18,
+          rich: { name: { fontSize: 13, fontWeight: 600, lineHeight: 18 } },
         },
-        upperLabel: { show: true, height: 20, color: "#fff", fontSize: 11, fontWeight: 600 },
+        // One level of headings: the department, in ink over its own tiles.
         levels: [
-          { itemStyle: { gapWidth: 3 }, upperLabel: { show: false } },
-          { itemStyle: { gapWidth: 2, borderColor: "#fff", borderWidth: 1 } },
-          // Vary alpha, not saturation: saturation turns a lone leaf into an alarm-red block.
-          { colorAlpha: [0.7, 1] },
+          { itemStyle: { borderWidth: 0, gapWidth: 8 } },
+          {
+            itemStyle: { borderWidth: 0, gapWidth: 2, borderColor: SURFACE },
+            upperLabel: {
+              show: true,
+              height: 24,
+              padding: 0,
+              color: STONE.text,
+              fontSize: 13,
+              formatter: (p: { name: string; value: number }) =>
+                p.value / (total || 1) < 0.04 ? "" : p.name,
+            },
+          },
+          { itemStyle: { borderWidth: 0, gapWidth: 2, borderColor: SURFACE } },
         ],
-        data: [...tree.entries()].map(([dep, teams], i) => ({
-          name: dep,
-          itemStyle: { color: PALETTE[i % PALETTE.length] },
-          children: [...teams.entries()].map(([team, apps]) => ({
-            name: team,
-            children: [...apps.entries()].map(([a, v]) => ({ name: a, value: v })),
-          })),
-        })),
+        data: departments.map((d, i) => {
+          const fill = PALETTE[i % PALETTE.length] as string;
+          return {
+            name: d.name,
+            itemStyle: { color: fill },
+            children: [...d.teams.entries()].map(([team, apps]) => ({
+              name: team,
+              children: [...apps.entries()].map(([name, value]) => ({
+                name,
+                value,
+                label: { color: textOn(fill) },
+              })),
+            })),
+          };
+        }),
       },
     ],
   };
-  const byType = group(spend, (r) => `${r.channelType}|${r.channel}`, { usd: (r) => r.usd });
-  // Cloud vs direct as a nested donut: the inner ring is how the money is bought, the outer ring
-  // the channels, labelled outside with leader lines so no label has to fit inside a thin arc.
-  const types = ["direct", "cloud"] as const;
-  const typeColor = { direct: "#0071E3", cloud: "#30B0C7" };
-  const channelColor = {
-    direct: ["#3D8EF0", "#7FB4F5"],
-    cloud: ["#5EC4D6", "#8FD6E3", "#B8E6EE", "#2A9BB0"],
-  };
-  const outer = types.flatMap((type) =>
-    [...byType.entries()]
-      .filter(([k]) => k.startsWith(`${type}|`))
-      .sort((a, b) => b[1].usd - a[1].usd)
-      .map(([k, v], i) => ({
-        name: channelLabel(k.split("|")[1] ?? ""),
-        value: v.usd,
-        itemStyle: { color: channelColor[type][i % channelColor[type].length] },
-      })),
-  );
-  const inner = types.map((type) => ({
-    name: type === "cloud" ? "Through cloud" : "Direct vendor",
-    value: sum(
-      [...byType.entries()].filter(([k]) => k.startsWith(`${type}|`)),
-      ([, v]) => v.usd,
-    ),
-    itemStyle: { color: typeColor[type] },
-  }));
-  const donutTip = {
-    formatter: (p: { name: string; value: number }) =>
-      `${p.name}<br/><b>${usd(p.value)}</b> · ${pct(p.value / (total || 1))}`,
-  };
-  const outerTotal = sum(outer, (o) => o.value) || 1;
-  const share = new Map(outer.map((o) => [o.name, o.value / outerTotal]));
-  const donut = {
-    tooltip: donutTip,
-    legend: {
-      top: 0,
-      data: outer.map((o) => o.name),
-      formatter: (name: string) => `${name}  ${pct(share.get(name) ?? 0)}`,
-    },
-    series: [
-      {
-        type: "pie",
-        radius: ["0%", "36%"],
-        silent: false,
-        itemStyle: { borderColor: "#fff", borderWidth: 2 },
-        label: {
-          position: "inside",
-          formatter: (p: { name: string; percent: number }) =>
-            `${p.name.replace("Through cloud", "Cloud").replace("Direct vendor", "Direct")}\n${Math.round(p.percent)}%`,
-          color: "#fff",
-          fontSize: 12,
-          fontWeight: 600,
-          lineHeight: 15,
-        },
-        data: inner,
-      },
-      {
-        type: "pie",
-        radius: ["44%", "64%"],
-        itemStyle: { borderColor: "#fff", borderWidth: 2 },
-        label: { show: false }, // named in the legend, with each channel's share
-        data: outer,
-      },
-    ],
-  };
+  const byChannel = [
+    ...group(spend, (r) => `${r.channelType}|${r.channel}`, { usd: (r) => r.usd }).entries(),
+  ].sort((a, b) => b[1].usd - a[1].usd);
+  /** How the money is bought: direct from a vendor or through a cloud, each split into its channels. */
+  const bought = (["direct", "cloud"] as const)
+    .map((type) => {
+      const channels = byChannel
+        .filter(([k]) => k.startsWith(`${type}|`))
+        .map(([k, v]) => ({ channel: k.split("|")[1] ?? "", usd: v.usd }));
+      return {
+        name: type === "cloud" ? "Through a cloud" : "Direct from the vendor",
+        channels,
+        usd: sum(channels, (c) => c.usd),
+      };
+    })
+    .filter((t) => t.usd > 0);
 
   const now = group(spend, (r) => dimLabel(by, r), { usd: (r) => r.usd });
   const before = group(spend0, (r) => dimLabel(by, r), { usd: (r) => r.usd });
@@ -182,12 +158,13 @@ export function OverviewView({ data, filters, win, cmp, latest, set, pick }: Vie
     .slice(0, 6);
 
   return (
-    <div className="grid gap-4">
+    <div className="view">
       <KpiRow>
         <Kpi
           label="AI spend (billed)"
           value={usd(total)}
           delta={change(total, total0)}
+          goodWhenDown
           hint={`vs ${usd(total0)}`}
         />
         <Kpi
@@ -202,7 +179,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set, pick }: Vie
           delta={change(tokens, tokens0)}
         />
         <Kpi
-          label="Blended $ / 1M tokens"
+          label="$ per 1M tokens"
           value={perM(blended)}
           delta={change(blended, blended0)}
           goodWhenDown
@@ -234,7 +211,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set, pick }: Vie
         {spend.length ? (
           <EChart
             option={stackedOption(s, usd, trendKind)}
-            height={320}
+            height={340}
             label={`Spend over time by ${DIMENSIONS[by]}, ${CHART_KINDS[trendKind].toLowerCase()}`}
           />
         ) : (
@@ -242,7 +219,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set, pick }: Vie
         )}
       </Card>
 
-      <div className="grid items-start gap-4 xl:grid-cols-5">
+      <div className="view-pair xl:grid-cols-5">
         <Card className="xl:col-span-3" title="Spend by team and app" id="ov-tree">
           {spend.length ? (
             <EChart
@@ -266,7 +243,12 @@ export function OverviewView({ data, filters, win, cmp, latest, set, pick }: Vie
         </Card>
         <Card className="xl:col-span-2" title="Direct and cloud spend" id="ov-sun">
           {spend.length ? (
-            <EChart option={donut} height={340} label="Spend by channel type and channel" />
+            <BoughtThrough
+              groups={bought}
+              total={total || 1}
+              onPick={(channel) => pick({ channel })}
+              picked={filters.dims.channel ?? []}
+            />
           ) : (
             <Empty>No spend</Empty>
           )}
@@ -296,7 +278,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set, pick }: Vie
                 <Td right>{usd(m.a)}</Td>
                 <Td right>{usd(m.b)}</Td>
                 <Td right>
-                  <span className={m.b - m.a > 0 ? "text-bad" : "text-good"}>{usd(m.b - m.a)}</span>
+                  <span className={m.b - m.a > 0 ? "text-bad" : "text-good"}>{signedUsd(m.b - m.a)}</span>
                 </Td>
                 <Td right>{m.a ? signedPct(m.b / m.a - 1) : "new"}</Td>
               </ClickRow>
@@ -305,6 +287,70 @@ export function OverviewView({ data, filters, win, cmp, latest, set, pick }: Vie
         </DataTable>
         {movers.length === 0 && <Empty>Nothing to compare</Empty>}
       </Card>
+    </div>
+  );
+}
+
+/** One bar of all spend cut into channels, then each channel with its amount and share, grouped by how it is bought. */
+function BoughtThrough({
+  groups,
+  total,
+  picked,
+  onPick,
+}: {
+  groups: { name: string; usd: number; channels: { channel: string; usd: number }[] }[];
+  total: number;
+  picked: string[];
+  onPick: (channel: string) => void;
+}) {
+  const color = (channel: string) => CHANNEL_COLOR[channel] ?? OTHER;
+  return (
+    <div className="flex flex-col gap-6">
+      <div aria-hidden className="flex h-10 gap-0.5 overflow-hidden rounded-lg">
+        {groups
+          .flatMap((g) => g.channels)
+          .map((c) => (
+            <span
+              key={c.channel}
+              title={`${channelLabel(c.channel)}: ${usd(c.usd)}, ${pct(c.usd / total)}`}
+              style={{ width: `${(c.usd / total) * 100}%`, background: color(c.channel) }}
+            />
+          ))}
+      </div>
+      {groups.map((g) => (
+        <div key={g.name}>
+          <div className="flex items-baseline justify-between gap-4 border-b border-border pb-2 text-[14px] font-semibold">
+            <span>{g.name}</span>
+            <span className="tabular-nums">{pct(g.usd / total, 0)}</span>
+          </div>
+          <ul>
+            {g.channels.map((c) => (
+              <li key={c.channel}>
+                <button
+                  type="button"
+                  onClick={() => onPick(c.channel)}
+                  aria-pressed={picked.length === 1 && picked[0] === c.channel}
+                  className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-3 rounded-lg px-3 py-2 text-left text-[14px] outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span
+                    aria-hidden
+                    className="size-2.5 rounded-[3px]"
+                    style={{ background: color(c.channel) }}
+                  />
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="sr-only">Filter to </span>
+                    {channelLabel(c.channel)}
+                  </span>{" "}
+                  <span className="tabular-nums">{usd(c.usd)}</span>{" "}
+                  <span className="w-12 text-right text-muted-foreground tabular-nums">
+                    {pct(c.usd / total)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }

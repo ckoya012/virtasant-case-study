@@ -11,11 +11,11 @@ import {
   type HeatMetric,
   type HeatRow,
 } from "@/lib/filters";
-import { channelLabel, dayLabel, monthLabel, num, pct, usd } from "@/lib/format";
+import { channelLabel, dayLabel, monthLabel, num, pct, usd, usdTick } from "@/lib/format";
 import type { Dimension } from "@/lib/types";
 import { Card, Empty, Kpi, KpiRow, Segmented, Select } from "../blocks";
 import type { ViewProps } from "../dashboard";
-import { EChart, PALETTE } from "../echart";
+import { EChart, INK, RAMP, STONE, SURFACE } from "../echart";
 import { NO_TOKEN_BILL } from "./common";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -145,7 +145,7 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
   const rowLabel = (r: string) =>
     row === "week" ? `w/c ${dayLabel(r)}` : row === "month" ? monthLabel(r) : r;
   const colLabel = (c: string) => (col === "month" ? monthLabel(c) : c);
-  const height = Math.min(1400, Math.max(260, h.rows.length * 22 + 90));
+  const height = Math.min(1400, Math.max(260, h.rows.length * 28 + 90));
   const option = {
     tooltip: {
       formatter: (p: { value: [number, number, number, number] }) => {
@@ -157,17 +157,19 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
         }`;
       },
     },
-    grid: { left: 8, right: 16, top: 8, bottom: 56, containLabel: true },
+    grid: { left: 0, right: 0, top: 0, bottom: 48, containLabel: true },
     xAxis: {
       type: "category",
       data: h.cols.map(colLabel),
       splitArea: { show: false },
+      axisLine: { show: false },
       axisLabel: { interval: 0, rotate: col === "month" && h.cols.length > 12 ? 45 : 0 },
     },
     yAxis: {
       type: "category",
       data: h.rows.map(rowLabel),
       inverse: true,
+      axisLine: { show: false },
       axisLabel: { interval: h.rows.length > 40 ? Math.ceil(h.rows.length / 40) - 1 : 0 },
     },
     visualMap: {
@@ -176,37 +178,36 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
       max: h.max || 1,
       calculable: true,
       orient: "horizontal",
-      left: "center",
+      left: 0,
       bottom: 0,
       itemHeight: 160,
       itemWidth: 10,
       text: ["more", "less"],
-      textStyle: { color: "#6E6E73", fontSize: 11 },
       formatter: (v: number) => fmt(v),
-      inRange: { color: ["#F2F7FD", "#9CC7F5", PALETTE[0], "#003E7E"] },
+      inRange: { color: RAMP },
     },
     series: [
       {
         type: "heatmap",
         data: h.cells,
-        itemStyle: { borderColor: "#fff", borderWidth: 1.5, borderRadius: 3 },
-        emphasis: { itemStyle: { borderColor: "#1D1D1F", borderWidth: 1 } },
+        itemStyle: { borderColor: SURFACE, borderWidth: 2, borderRadius: 4 },
+        emphasis: { itemStyle: { borderColor: INK, borderWidth: 1 } },
         progressive: 0,
       },
     ],
   };
   const weekdayOption = {
     tooltip: { trigger: "axis", valueFormatter: (v: number) => `${fmt(v)} a day` },
-    grid: { left: 8, right: 12, top: 16, bottom: 8, containLabel: true },
+    grid: { left: 0, right: 0, top: 16, bottom: 0, containLabel: true },
     xAxis: { type: "category", data: WEEKDAYS },
-    yAxis: { type: "value", axisLabel: { formatter: (v: number) => fmt(v) } },
+    yAxis: { type: "value", axisLabel: { formatter: metric === "usd" ? usdTick : num } },
     series: [
       {
         type: "bar",
-        barMaxWidth: 36,
+        barMaxWidth: 64,
         data: weekdayAvg.map((v, i) => ({
           value: v,
-          itemStyle: { color: i >= 5 ? "#9CC7F5" : PALETTE[0], borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: i >= 5 ? STONE.line : INK, borderRadius: [3, 3, 0, 0] },
         })),
       },
     ],
@@ -224,7 +225,7 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
   ) as Record<HeatCol, string>;
 
   return (
-    <div className="grid gap-4">
+    <div className="view">
       <KpiRow>
         <Kpi
           label="Busiest weekday"

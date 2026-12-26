@@ -11,6 +11,12 @@ export function usd(v: number | null | undefined): string {
   if (a >= 0.01) return `${sign}$${a.toFixed(3)}`;
   return `${sign}$${a.toPrecision(2)}`;
 }
+/** A dollar axis tick, without trailing zeros: $600 (not $600.00), $1.5, $0.05. */
+export function usdTick(v: number): string {
+  const a = Math.abs(v);
+  if (a >= 1000 || (a > 0 && a < 0.01)) return usd(v);
+  return `${v < 0 ? "−" : ""}$${Number(a.toFixed(2))}`;
+}
 export const signedUsd = (v: number) => (v > 0 ? `+${usd(v)}` : usd(v));
 export function num(v: number | null | undefined): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
@@ -25,11 +31,12 @@ export function pct(v: number | null | undefined, digits = 1): string {
 export function signedPct(v: number | null | undefined): string {
   return v === null || v === undefined || !Number.isFinite(v)
     ? "—"
-    : `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
+    : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(1)}%`;
 }
 /** $ per 1M tokens. */
 export function perM(v: number | null | undefined): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  if (v === 0) return "$0";
   return `$${v >= 10 ? v.toFixed(1) : v.toFixed(v >= 1 ? 2 : 3)}`;
 }
 export function ago(iso: string | null, now = Date.now()): string {
@@ -74,6 +81,12 @@ export const monthLabel = (m: string) =>
     year: "numeric",
     timeZone: "UTC",
   });
+
+/** A time bucket's name, in full for a tooltip: "Nov 27, 2026", "Week of Nov 23, 2026" or "Nov 2026". */
+export const bucketLabel = (d: string, grain: "day" | "week" | "month") =>
+  grain === "month" ? monthLabel(d) : grain === "week" ? `Week of ${dayLabel(d)}` : dayLabel(d);
+/** The same name cut short for an axis: "Nov 27", "Nov 23", "Nov 2026". */
+export const bucketTick = (label: string) => label.replace(/^Week of /, "").replace(/, \d{4}$/, "");
 
 export const CHANNEL: Record<string, string> = {
   openai: "OpenAI",

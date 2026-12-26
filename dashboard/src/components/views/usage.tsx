@@ -2,7 +2,7 @@
 
 import { change, group, slice, sum } from "@/lib/cube";
 import { num, pct } from "@/lib/format";
-import { Card, ChartPicker, ClickRow, Empty, Kpi, KpiRow, Td, Th, ThAction } from "../blocks";
+import { Card, ChartPicker, ClickRow, DataTable, Empty, Kpi, KpiRow, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart } from "../echart";
 import { series, stackedOption, tokensOf } from "./common";
@@ -76,7 +76,7 @@ export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
   const appId = new Map(usage.map((r) => [r.appName, r.app]));
 
   return (
-    <div className="grid gap-4">
+    <div className="view">
       <KpiRow>
         <Kpi
           label="Tokens"
@@ -119,7 +119,7 @@ export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
           <Empty>No token data</Empty>
         )}
       </Card>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="view-pair xl:grid-cols-2">
         <Card
           title="Requests by app"
           id="us-req"
@@ -138,40 +138,30 @@ export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
           )}
         </Card>
         <Card title="Tokens per request by app" id="us-eff">
-          <div
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
-            tabIndex={0}
-            className="max-h-[300px] overflow-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <table className="w-full">
-              <thead className="sticky top-0 z-10 bg-card">
-                <tr>
-                  <Th>App</Th>
-                  <Th right>Requests</Th>
-                  <Th right>Tokens / request</Th>
-                  <Th right>Output ÷ input</Th>
-                  <Th right>Cache hit</Th>
-                  <ThAction />
-                </tr>
-              </thead>
-              <tbody>
-                {apps.map(([a, v]) => (
-                  <ClickRow
-                    key={a}
-                    onSelect={() => pick({ app: appId.get(a) ?? a })}
-                    label={`Filter to ${a}`}
-                  >
-                    <Td strong>{a}</Td>
-                    <Td right>{num(v.requests)}</Td>
-                    <Td right>{v.requests ? num(v.total / v.requests) : "—"}</Td>
-                    <Td right>{v.input + v.cached ? (v.output / (v.input + v.cached)).toFixed(2) : "—"}</Td>
-                    <Td right>{pct(v.input + v.cached ? v.cached / (v.input + v.cached) : null, 0)}</Td>
-                  </ClickRow>
-                ))}
-              </tbody>
-            </table>
-            {apps.length === 0 && <Empty>No usage data</Empty>}
-          </div>
+          <DataTable className="max-h-[300px]">
+            <thead>
+              <tr>
+                <Th>App</Th>
+                <Th right>Requests</Th>
+                <Th right>Tokens / request</Th>
+                <Th right>Output ÷ input</Th>
+                <Th right>Cache hit</Th>
+                <ThAction />
+              </tr>
+            </thead>
+            <tbody>
+              {apps.map(([a, v]) => (
+                <ClickRow key={a} onSelect={() => pick({ app: appId.get(a) ?? a })} label={`Filter to ${a}`}>
+                  <Td strong>{a}</Td>
+                  <Td right>{num(v.requests)}</Td>
+                  <Td right>{v.requests ? num(v.total / v.requests) : "—"}</Td>
+                  <Td right>{v.input + v.cached ? (v.output / (v.input + v.cached)).toFixed(2) : "—"}</Td>
+                  <Td right>{pct(v.input + v.cached ? v.cached / (v.input + v.cached) : null, 0)}</Td>
+                </ClickRow>
+              ))}
+            </tbody>
+          </DataTable>
+          {apps.length === 0 && <Empty>No usage data</Empty>}
         </Card>
       </div>
     </div>
