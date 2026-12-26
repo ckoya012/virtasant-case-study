@@ -1,4 +1,4 @@
-import { format } from "sql-formatter";
+import { duckdb, formatDialect } from "sql-formatter";
 
 /**
  * The agent's SQL as people read it: one clause per line, indented, keywords upper case and
@@ -8,8 +8,8 @@ import { format } from "sql-formatter";
  */
 export function prettySql(sql: string): string {
   try {
-    return format(sql, {
-      language: "duckdb",
+    return formatDialect(sql, {
+      dialect: duckdb, // by name (`language`) would bundle every dialect there is
       keywordCase: "upper",
       dataTypeCase: "upper",
       functionCase: "lower",

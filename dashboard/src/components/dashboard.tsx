@@ -1,23 +1,23 @@
 "use client";
 
 import { AlertTriangle, Menu } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { type MouseEvent, useState } from "react";
+import { type ComponentType, type MouseEvent, type ReactNode, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { decode } from "@/lib/columnar";
-import { withAttribution } from "@/lib/cube";
-import type { Payload } from "@/lib/dataset";
 import { comparison, type Filters, readFilters, VIEWS, type View, window } from "@/lib/filters";
 import { ago, channelLabel, dayLabel, localClock, localDayZone, localTime } from "@/lib/format";
+import type { Recent } from "@/lib/parts";
 import type { Dataset, Dimension } from "@/lib/types";
+import { underTodaysOrg, useRecent, useWhole } from "@/lib/use-dataset";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 import { FilterBar } from "./filter-bar";
-import { AskView } from "./views/ask";
+import { ViewSkeleton } from "./skeletons";
 import { AttributionView } from "./views/attribution";
 import { BreakdownView } from "./views/breakdown";
 import { BudgetsView } from "./views/budgets";
@@ -44,7 +44,19 @@ export interface ViewProps {
   providers: Providers;
 }
 
-const VIEW_COMPONENT: Record<View, (p: ViewProps) => React.ReactNode> = {
+/**
+ * The chat brings its own libraries (AI SDK, Markdown, syntax highlighting, SQL formatting), larger
+ * than the rest of the app together, so it loads apart: when it is the page asked for, as soon as a
+ * pointer or focus reaches its link, or else on click.
+ */
+const loadAsk = () => import("./views/ask");
+const AskView = dynamic(() => loadAsk().then((m) => m.AskView), {
+  loading: () => <ViewSkeleton view="ask" />,
+});
+if (typeof location !== "undefined" && new URLSearchParams(location.search).get("view") === "ask")
+  void loadAsk();
+
+const VIEW_COMPONENT: Record<View, ComponentType<ViewProps>> = {
   overview: OverviewView,
   breakdown: BreakdownView,
   usage: UsageView,
@@ -59,57 +71,34 @@ const VIEW_COMPONENT: Record<View, (p: ViewProps) => React.ReactNode> = {
   ask: AskView,
 };
 
-/** Decoded once per payload: the payload never changes while filters do, and decoding two years
- * of rows took longer than the rest of a re-render. (The compiler's memo doesn't hold across the
- * re-renders a URL change causes, so this is cached explicitly.) */
-const decoded = new WeakMap<Payload, Dataset>();
-function toDataset(p: Payload): Dataset {
-  const hit = decoded.get(p);
-  if (hit) return hit;
-  const d = decodeDataset(p);
-  decoded.set(p, d);
-  return d;
-}
-
-function decodeDataset(p: Payload): Dataset {
-  const t = p.tables;
-  return {
-    loadedAt: p.loadedAt,
-    ...(p.error ? { error: p.error } : {}),
-    spend: decode(t.spend),
-    usage: decode(t.usage),
-    unit: decode(t.unit),
-    monthly: decode(t.monthly),
-    budget: decode(t.budget),
-    recon: decode(t.recon),
-    dq: decode(t.dq),
-    health: decode(t.health),
-    closes: decode(t.closes),
-    restatements: decode(t.restatements),
-    mock: decode(t.mock),
-  };
-}
-
 /** Which model providers the data agent can call on this deployment (from the server). */
 export type Providers = { anthropic: boolean; openai: boolean };
 
-export function Dashboard({ payload, providers }: { payload: Payload; providers: Providers }) {
-  const now = useNow();
-  const raw = toDataset(payload);
+/** The dashboard once its data is in; until then `children`, the page's skeleton. */
+export function Dashboard({ providers, children }: { providers: Providers; children: ReactNode }) {
+  const recent = useRecent();
+  return recent ? <Loaded recent={recent} providers={providers} /> : children;
+}
+
+function Loaded({ recent, providers }: { recent: Recent; providers: Providers }) {
   const params = useSearchParams();
   const pathname = usePathname();
   const filters = readFilters(new URLSearchParams(params.toString()));
-  const data: Dataset = {
-    ...raw,
-    spend: withAttribution(raw.spend, filters.attr),
-    usage: withAttribution(raw.usage, filters.attr),
-  };
-
-  const dates = raw.spend.map((r) => r.d).sort();
-  const earliest = dates[0] ?? new Date().toISOString().slice(0, 10);
-  const latest = dates.at(-1) ?? earliest;
+  const earliest = recent.firstDay || new Date().toISOString().slice(0, 10);
+  const latest = recent.spend.at(-1)?.d ?? earliest; // rows are in day order
   const win = window(filters.range, latest, earliest);
   const cmp = comparison(win, filters.compare);
+
+  // The last two months answer the default views, and faster than two years of rows would. The whole
+  // history is for windows that start before them, or a filter on an app they don't have (its name).
+  const inRecent = (app: string) => recent.spend.some((r) => r.app === app);
+  const needsHistory =
+    filters.view !== "ask" &&
+    (win[0] < recent.since || cmp[0] < recent.since || !(filters.dims.app ?? []).every(inRecent));
+  const whole = useWhole(needsHistory);
+  const waiting = needsHistory && !whole;
+  const rows = whole ?? recent;
+  const data = filters.attr === "current" ? underTodaysOrg(rows) : rows;
 
   const setMany = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -141,11 +130,11 @@ export function Dashboard({ payload, providers }: { payload: Payload; providers:
   const props: ViewProps = { data, filters, win, cmp, latest, set, setMany, pick, providers };
   const Active = VIEW_COMPONENT[filters.view];
 
-  const failing = raw.dq.filter((c) => c.status === "fail").length;
-  const warning = raw.dq.filter((c) => c.status === "warn").length;
-  const stale = raw.health.filter((h) => h.status === "stale").length;
+  const failing = recent.dq.filter((c) => c.status === "fail").length;
+  const warning = recent.dq.filter((c) => c.status === "warn").length;
+  const stale = recent.health.filter((h) => h.status === "stale").length;
   const freshest =
-    raw.health
+    recent.health
       .filter((h) => h.kind === "data")
       .map((h) => h.lastAt)
       .filter(Boolean)
@@ -179,7 +168,11 @@ export function Dashboard({ payload, providers }: { payload: Payload; providers:
                   <Link
                     href={viewHref(key)}
                     scroll={false}
+                    // go() changes the view in the browser: a prefetch would never be used, and every
+                    // link would send one again each time a filter changes.
+                    prefetch={false}
                     onClick={(e) => go(e, viewHref(key))}
+                    {...(key === "ask" && { onPointerEnter: loadAsk, onFocus: loadAsk })}
                     aria-current={on ? "page" : undefined}
                     className={cn(
                       "flex h-9 items-center rounded-lg px-3 text-[14px] text-foreground outline-none transition-colors hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
@@ -204,14 +197,8 @@ export function Dashboard({ payload, providers }: { payload: Payload; providers:
       </div>
     </div>
   );
-  // Freshness in the viewer's own clock and zone. Until the clock is known (server render and
-  // hydration) the same text is laid out invisibly, so nothing moves when it fills in.
-  const updated =
-    freshest && now
-      ? `Updated ${localClock(freshest)} ${localDayZone(freshest).split(", ")[1] ?? ""} · ${ago(freshest, now)}`
-      : null;
   // Backfilled mock history ends on a different day per provider (the day before its first real line).
-  const mockThrough = raw.mock.map((m) => m.through).sort();
+  const mockThrough = recent.mock.map((m) => m.through).sort();
   // Checks show only when something needs attention (badges are for exceptions).
   const checks = failing
     ? { tone: "bad" as const, text: `${failing} quality check${failing > 1 ? "s" : ""} failing` }
@@ -259,14 +246,10 @@ export function Dashboard({ payload, providers }: { payload: Payload; providers:
               <h1 className="text-display">{VIEWS[filters.view]}</h1>
             </div>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-muted-foreground">
-              <span
-                title={freshest && now ? `Latest provider data landed ${localTime(freshest)}` : undefined}
-              >
-                {updated ?? <span className="invisible">Updated 00:00 AM EST · 00m ago</span>}
-              </span>
+              <Updated at={freshest} />
               {mockThrough.length > 0 && (
                 <span
-                  title={`Days up to these dates are backfilled mock data, real data after: ${raw.mock
+                  title={`Days up to these dates are backfilled mock data, real data after: ${recent.mock
                     .map((m) => `${channelLabel(m.provider)} ${dayLabel(m.through)}`)
                     .join(", ")}`}
                 >
@@ -285,7 +268,7 @@ export function Dashboard({ payload, providers }: { payload: Payload; providers:
           )}
           {filters.view !== "ask" && <FilterBar {...props} />}
           <main id="main" className="page-x pb-20 pt-8">
-            <Active {...props} />
+            {waiting ? <ViewSkeleton view={filters.view} /> : <Active {...props} />}
           </main>
         </div>
       </div>
@@ -299,6 +282,21 @@ const NAV: { name: string; views: View[] }[] = [
   { name: "Governance", views: ["waste", "attribution", "trust"] },
   { name: "Tools", views: ["ask", "explore"] },
 ];
+
+/**
+ * Freshness in the viewer's own clock and zone. Apart from the dashboard, so that the clock's tick
+ * renders this line again and not every chart. Until the clock is known the same text is laid out
+ * invisibly, so nothing moves when it fills in.
+ */
+function Updated({ at }: { at: string | null }) {
+  const now = useNow();
+  if (!at || !now) return <span className="invisible">Updated 00:00 AM EST · 00m ago</span>;
+  return (
+    <span title={`Latest provider data landed ${localTime(at)}`}>
+      Updated {localClock(at)} {localDayZone(at).split(", ")[1] ?? ""} · {ago(at, now)}
+    </span>
+  );
+}
 
 function Status({ tone, text, title }: { tone: "warn" | "bad"; text: string; title?: string }) {
   return (

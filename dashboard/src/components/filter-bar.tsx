@@ -38,27 +38,60 @@ const GROUPS: { name: string; dims: Dimension[] }[] = [
 ];
 const FILTERABLE = GROUPS.flatMap((g) => g.dims);
 
+/** What a value belongs to, by dimension: a team's department, a model's family. */
+const CONTEXT: Partial<Record<Dimension, keyof SpendRow>> = {
+  team: "department",
+  costCenter: "team",
+  model: "family",
+  family: "vendor",
+  channel: "channelType",
+};
+
+interface Names {
+  app: Map<string, string>;
+  context: Map<string, Map<string, string>>;
+}
+const known = new WeakMap<readonly SpendRow[], Names>();
+
+/** App names and each value's context, read off the rows once, when a menu or chip first needs them. */
+function namesIn(rows: readonly SpendRow[]): Names {
+  const hit = known.get(rows);
+  if (hit) return hit;
+  const app = new Map<string, string>();
+  const apps = new Map<string, string>();
+  const context = new Map([["app", apps]]);
+  const pairs = Object.entries(CONTEXT).map(([dim, of]) => {
+    const m = new Map<string, string>();
+    context.set(dim, m);
+    return { dim: dim as keyof SpendRow, of, m };
+  });
+  // Newest first: after a rename or a reorg, the latest name and owner are the ones shown.
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i] as SpendRow;
+    if (!app.has(r.app)) {
+      app.set(r.app, r.appName);
+      if (/^app\d+$/.test(r.app)) apps.set(r.app, `${r.app} · ${r.team}`);
+    }
+    for (const { dim, of, m } of pairs) {
+      const v = r[dim] as string;
+      if (!m.has(v)) m.set(v, r[of] as string);
+    }
+  }
+  const names = { app, context };
+  known.set(rows, names);
+  return names;
+}
+
 /** Readable label and a line of context per option, learned from the rows themselves. */
 function describe(rows: readonly SpendRow[]) {
-  const appName = new Map<string, string>();
-  const ctx = new Map<string, string>(); // `${dim}:${value}` -> context
-  for (const r of rows) {
-    if (r.app && !appName.has(r.app)) appName.set(r.app, r.appName);
-    if (/^app\d+$/.test(r.app)) ctx.set(`app:${r.app}`, `${r.app} · ${r.team}`);
-    ctx.set(`team:${r.team}`, r.department);
-    ctx.set(`costCenter:${r.costCenter}`, r.team);
-    ctx.set(`model:${r.model}`, r.family);
-    ctx.set(`family:${r.family}`, r.vendor);
-    ctx.set(`channel:${r.channel}`, r.channelType);
-  }
   const label = (dim: Dimension, v: string): string => {
     if (!v) return "(none)";
     if (dim === "channel") return channelLabel(v);
     if (dim === "attribution") return ATTRIBUTION_LABEL[v] ?? v;
-    if (dim === "app") return appName.get(v) || v;
+    if (dim === "app") return namesIn(rows).app.get(v) || v;
     return v;
   };
-  const hint = (dim: Dimension, v: string) => ctx.get(`${dim}:${v}`) || undefined;
+  const hint = (dim: Dimension, v: string) => namesIn(rows).context.get(dim)?.get(v) || undefined;
   return { label, hint };
 }
 

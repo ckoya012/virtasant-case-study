@@ -1,4 +1,4 @@
-import type { Attr, Filters } from "./filters";
+import type { Filters } from "./filters";
 import type { Dimension } from "./types";
 
 /**
@@ -6,17 +6,6 @@ import type { Dimension } from "./types";
  * rows take milliseconds, so every interaction re-aggregates without a round trip.
  */
 type Rec = Record<string, unknown>;
-
-/** The org columns to slice by: as of the usage day (default) or where things sit today. */
-export function withAttribution<T extends object>(rows: readonly T[], attr: Attr): T[] {
-  if (attr === "asof") return rows as T[];
-  return rows.map((r) => {
-    const x = r as Rec;
-    return "curTeamEnv" in x
-      ? ({ ...x, teamEnv: x.curTeamEnv, department: x.curDepartment, costCenter: x.curCostCenter } as T)
-      : r;
-  });
-}
 
 /** Dimension filters; a row type lacking a dimension (e.g. tokenType on usage) ignores it. */
 export function matches(item: object, dims: Filters["dims"], except?: Dimension): boolean {
