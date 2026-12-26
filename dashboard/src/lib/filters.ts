@@ -110,6 +110,7 @@ export function readFilters(p: URLSearchParams): Filters {
 const DAY = 86_400_000;
 const t = (d: string) => Date.parse(`${d}T00:00:00Z`);
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+export const addDays = (d: string, n: number) => iso(t(d) + n * DAY);
 export const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
 
 /** [start, end] inclusive for a range, relative to the newest data (not the clock). */

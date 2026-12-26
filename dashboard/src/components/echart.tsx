@@ -1,34 +1,8 @@
 "use client";
 
-import { BarChart, HeatmapChart, LineChart, PieChart, ScatterChart, TreemapChart } from "echarts/charts";
-import {
-  DataZoomComponent,
-  GridComponent,
-  LegendComponent,
-  MarkLineComponent,
-  TooltipComponent,
-  VisualMapComponent,
-} from "echarts/components";
-import * as echarts from "echarts/core";
-import { CanvasRenderer } from "echarts/renderers";
+import type { ECharts, EChartsCoreOption } from "echarts/core";
 import { useEffect, useEffectEvent, useState } from "react";
 import { ChartSkeleton, chartKindOf, chartShapeOf } from "./skeletons";
-
-echarts.use([
-  BarChart,
-  HeatmapChart,
-  LineChart,
-  PieChart,
-  ScatterChart,
-  TreemapChart,
-  DataZoomComponent,
-  GridComponent,
-  LegendComponent,
-  MarkLineComponent,
-  TooltipComponent,
-  VisualMapComponent,
-  CanvasRenderer,
-]);
 
 /** The neutrals charts share with the page (the same values as the tokens in globals.css). */
 export const INK = "#222222";
@@ -90,12 +64,16 @@ const LEGEND = { font: 13, icon: 10, textGap: 5, gap: 18, row: 15, pad: 5 } as c
 /** The page's typeface: a canvas can't read CSS variables, so prepare() looks it up in the browser. */
 let font = "sans-serif";
 
-function registerTheme() {
+/** ECharts takes a second or more by default, and replays it each time a filter changes the chart. */
+const MOTION = { animationDuration: 260, animationDurationUpdate: 200, animationEasing: "cubicOut" } as const;
+
+function registerTheme(echarts: typeof import("./echarts")) {
   const label = { color: STONE.text, fontSize: 12, hideOverlap: true }; // labels that would collide are skipped
   echarts.registerTheme("helias", {
     color: PALETTE,
     backgroundColor: "transparent",
     textStyle: { fontFamily: font, color: INK },
+    ...MOTION,
     grid: { left: 0, right: 0, top: 32, bottom: 0, containLabel: true },
     categoryAxis: {
       axisLine: { lineStyle: { color: STONE.line } },
@@ -119,6 +97,9 @@ function registerTheme() {
     },
     line: { symbol: "none", smooth: false, lineStyle: { width: 2 } },
     bar: { itemStyle: { borderColor: SURFACE, borderWidth: 1 } },
+    // These two set their own pace unless told otherwise.
+    pie: MOTION,
+    treemap: { ...MOTION, animationEasingUpdate: "cubicOut" },
     legend: {
       left: 0,
       padding: [LEGEND.pad, 0],
@@ -163,22 +144,44 @@ function registerTheme() {
 }
 
 /**
- * Before the first chart: the theme, with the page's typeface loaded. ECharts caches text widths,
- * so a chart drawn before the font arrives would keep the fallback's measurements. It gives up
- * waiting after 1.5 s, when the fallback is better than a skeleton.
+ * Before the first chart: ECharts, and its theme with the page's typeface loaded. ECharts caches text
+ * widths, so a chart drawn before the font arrives would keep the fallback's measurements. It gives
+ * up waiting after 1.5 s, when the fallback is better than a skeleton.
  */
-let ready: Promise<void> | undefined;
-function prepare(): Promise<void> {
+let ready: Promise<typeof import("./echarts")> | undefined;
+function prepare() {
   ready ??= (async () => {
+    // Most of the page's code, so its own script, asked for once the figures and tables are up: they
+    // don't wait for it, and each chart's skeleton holds its place.
+    const echarts = await import("./echarts");
     font = getComputedStyle(document.body).fontFamily;
-    registerTheme();
+    registerTheme(echarts);
     const loaded = document.fonts.load(`${LEGEND.font}px ${font}`).catch(() => {});
     await Promise.race([loaded, new Promise((done) => setTimeout(done, 1500))]);
+    return echarts;
   })();
   return ready;
 }
 
-type Option = echarts.EChartsCoreOption;
+/**
+ * Charts that mount together are drawn a frame apart, in page order: several in one frame would hold
+ * up the page for as long as all of them take. In a background tab, which has no frames, a timer.
+ */
+let line: Promise<unknown> = Promise.resolve();
+function turn(): Promise<unknown> {
+  const mine = line;
+  line = mine.then(
+    () =>
+      new Promise<void>((next) => {
+        const go = () => setTimeout(next);
+        if (document.hidden) go();
+        else requestAnimationFrame(go);
+      }),
+  );
+  return mine;
+}
+
+type Option = EChartsCoreOption;
 
 let measurer: CanvasRenderingContext2D | null = null;
 function textWidth(text: string): number {
@@ -203,17 +206,32 @@ export function legendRows(names: string[], width: number): number {
   return rows;
 }
 
-type Series = { name?: string; type?: string; data?: unknown; top?: number | string };
+type Series = {
+  name?: string;
+  type?: string;
+  data?: unknown;
+  top?: number | string;
+  itemStyle?: Record<string, unknown>;
+};
 type Bar = { value: number; itemStyle?: Record<string, unknown> };
 
 /**
  * Bars wear a one-pixel white edge, which parts the segments of a stack. On a bar too short to see
- * (a $0 day) only that edge would be left, as a white nick in the axis line, so those lose it.
+ * (a $0 day) only that edge would be left, as a white nick in the axis line, so those lose it. So do
+ * all of them when there are so many that the edges would cover the bars (a year of days).
  */
-export function withoutSlivers(option: Option): Option {
+export function withoutSlivers(option: Option, width: number): Option {
   const series = (Array.isArray(option.series) ? option.series : [option.series]) as Series[];
   const bars = series.filter((s) => s?.type === "bar" && Array.isArray(s.data));
   if (!bars.length) return option;
+  const upright = (option.xAxis as { type?: string } | undefined)?.type === "category";
+  if (upright && width / Math.max(...bars.map((s) => (s.data as unknown[]).length)) < 8)
+    return {
+      ...option,
+      series: series.map((s) =>
+        bars.includes(s) ? { ...s, itemStyle: { ...s.itemStyle, borderWidth: 0 } } : s,
+      ),
+    };
   const sizeOf = (d: unknown) => Math.abs(Number((d as Bar | null)?.value ?? d) || 0);
   const totals: number[] = [];
   for (const s of bars)
@@ -283,20 +301,20 @@ export type ClickParams = {
  *  disposed on unmount. The app's only effects live here. */
 function useEChart(option: Option, onClick?: (p: ClickParams) => void) {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
-  const [chart, setChart] = useState<echarts.ECharts | null>(null);
+  const [chart, setChart] = useState<ECharts | null>(null);
   const [width, setWidth] = useState(0);
   const [painted, setPainted] = useState(false);
   const click = useEffectEvent((p: ClickParams) => onClick?.(p));
   useEffect(() => {
     if (!node) return;
     let mounted = true;
-    let instance: echarts.ECharts | undefined;
+    let instance: ECharts | undefined;
     // Resizes the canvas, and re-lays out when the width changes (the legend may wrap differently).
     const resize = new ResizeObserver(([entry]) => {
       instance?.resize();
       setWidth(Math.round(entry?.contentRect.width ?? 0));
     });
-    prepare().then(() => {
+    Promise.all([prepare(), turn()]).then(([echarts]) => {
       if (!mounted) return;
       const created = echarts.init(node, "helias", { renderer: "canvas" });
       instance = created;
@@ -322,7 +340,7 @@ function useEChart(option: Option, onClick?: (p: ClickParams) => void) {
     // Wait for the width: a first draw laid out without it leaves lines at that layout's heights.
     if (!chart || !width) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const shown = laidOut(withoutSlivers(option), width);
+    const shown = laidOut(withoutSlivers(option, width), width);
     chart.setOption(still ? { ...shown, animation: false } : shown, { notMerge: true, lazyUpdate: true });
   }, [chart, option, width]);
   return { ref: setNode, painted };

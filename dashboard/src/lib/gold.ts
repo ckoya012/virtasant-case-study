@@ -14,15 +14,10 @@ import type {
   UsageRow,
 } from "./types";
 
-/**
- * Live data: the gold tables, read whole (aggregates: thousands of rows) and cached per
- * process. Gold changes at most every 5 minutes; after the first load, requests are served
- * from memory while one background refresh runs (stale-while-revalidate).
- */
+/** Live data: the gold tables, read whole (aggregates: tens of thousands of rows). lib/dataset.ts caches them. */
 const LAKE = `"s3tablescatalog/helias-billing"`;
 const GOLD = `${LAKE}.gold`;
 const SILVER = `${LAKE}.silver`;
-const TTL_MS = Number(process.env.GOLD_CACHE_TTL_MS ?? 120_000);
 
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -191,7 +186,19 @@ async function optional(sql: string): Promise<Row[]> {
   }
 }
 
-async function load(): Promise<Dataset> {
+/**
+ * Rows by day, then by their dimensions. The browser reads the first and last day off the ends, and
+ * neighbours that repeat each other compress better.
+ */
+function sorted<T extends { d: string }>(rows: T[], ...then: (keyof T)[]): T[] {
+  const keys: (keyof T)[] = ["d", ...then];
+  return rows.sort((a, b) => {
+    for (const k of keys) if (a[k] !== b[k]) return a[k] < b[k] ? -1 : 1;
+    return 0;
+  });
+}
+
+export async function loadGold(): Promise<Dataset> {
   const g = GOLD;
   const [sp, us, un, mo, bu, re, dqr, he, cl, rs, mk] = await Promise.all([
     query(`SELECT * FROM ${g}.spend_daily`),
@@ -211,14 +218,16 @@ async function load(): Promise<Dataset> {
       `SELECT provider, max(usage_date) AS through FROM ${SILVER}.cost_line WHERE bronze_source LIKE 'backfill/%' GROUP BY 1`,
     ),
   ]);
+  const spendRows = sorted(sp.map(spend), "channel", "teamEnv", "app", "model", "tokenType");
   return {
     loadedAt: new Date().toISOString(),
-    spend: sp.map(spend),
-    usage: us.map(usage),
-    unit: un.map(unit),
+    firstDay: spendRows[0]?.d ?? "",
+    spend: spendRows,
+    usage: sorted(us.map(usage), "channel", "teamEnv", "app", "model"),
+    unit: sorted(un.map(unit), "channel", "model"),
     monthly: mo.map(monthly),
     budget: bu.map(budget),
-    recon: re.map(recon),
+    recon: sorted(re.map(recon), "channel", "teamEnv", "model", "metric"),
     dq: dqr.map(dq),
     health: he.map(health),
     closes: cl.map((r) => ({
@@ -241,51 +250,4 @@ async function load(): Promise<Dataset> {
     })),
     mock: mk.map((r): MockRow => ({ provider: s(r.provider), through: day(r.through) })),
   };
-}
-
-// One cache per process: Next bundles each route separately, so module state would be duplicated
-// per route. globalThis is shared.
-type Cache = { data: Dataset | null; at: number; inflight: Promise<Dataset> | null };
-const shared = globalThis as { __heliasGold?: Cache };
-shared.__heliasGold ??= { data: null, at: 0, inflight: null };
-const cache = shared.__heliasGold;
-
-function refresh(): Promise<Dataset> {
-  cache.inflight ??= load()
-    .then((data) => {
-      cache.data = data;
-      cache.at = Date.now();
-      return data;
-    })
-    .finally(() => {
-      cache.inflight = null;
-    });
-  return cache.inflight;
-}
-
-/** The gold tables; an empty dataset carrying `error` if Athena fails on a cold start. */
-export async function lakeDataset(): Promise<Dataset> {
-  if (cache.data) {
-    if (Date.now() - cache.at > TTL_MS) refresh().catch(() => {});
-    return cache.data;
-  }
-  try {
-    return await refresh();
-  } catch (err) {
-    return {
-      loadedAt: new Date().toISOString(),
-      spend: [],
-      usage: [],
-      unit: [],
-      monthly: [],
-      budget: [],
-      recon: [],
-      dq: [],
-      health: [],
-      closes: [],
-      restatements: [],
-      mock: [],
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
 }

@@ -180,8 +180,14 @@ export interface MockRow {
   through: string;
 }
 
+/** Where the browser gets the dataset (app/api/data). */
+export const DATA_URL = "/api/data";
+
 export interface Dataset {
   loadedAt: string;
+  /** The first day with spend. */
+  firstDay: string;
+  /** Oldest day first (as are usage, unit and recon). */
   spend: SpendRow[];
   usage: UsageRow[];
   unit: UnitRow[];

@@ -509,8 +509,21 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
  * The page while gold loads: the shell (sidebar, title, toolbar) and the view's own blocks. The
  * title is real text, so it doesn't move when the page arrives.
  */
+/** One view's own blocks, at their real sizes. */
+const blocksOf = (view: string) => (
+  <div className="view">{(VIEW_SKELETON[view] ?? (VIEW_SKELETON.overview as () => ReactNode))()}</div>
+);
+
+/** A view that is still loading, inside a dashboard that isn't. */
+export function ViewSkeleton({ view }: { view: string }) {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading" className={pulse}>
+      {blocksOf(view)}
+    </div>
+  );
+}
+
 export function PageSkeleton({ view, title }: { view: string; title: string }) {
-  const body = VIEW_SKELETON[view] ?? (VIEW_SKELETON.overview as () => ReactNode);
   return (
     <div
       role="status"
@@ -542,9 +555,7 @@ export function PageSkeleton({ view, title }: { view: string; title: string }) {
             </div>
           </div>
         )}
-        <main className="page-x pb-20 pt-8">
-          <div className="view">{body()}</div>
-        </main>
+        <main className="page-x pb-20 pt-8">{blocksOf(view)}</main>
       </div>
     </div>
   );

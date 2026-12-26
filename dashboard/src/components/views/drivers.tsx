@@ -107,7 +107,7 @@ export function DriversView({ data, filters, latest, set, pick }: ViewProps) {
     ],
   };
   // Month by month: spend with its tokens and blended price, for the trend behind the bridge.
-  const firstDay = data.spend.map((r) => r.d).sort()[0] ?? "";
+  const firstDay = data.firstDay;
   const partial = (m: string) => firstDay > m && firstDay.slice(0, 7) === m.slice(0, 7);
   const trend = months.map((m) => {
     const r = rows.filter((x) => x.month === m);

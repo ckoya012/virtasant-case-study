@@ -1,15 +1,15 @@
-import { Suspense } from "react";
+import { preload } from "react-dom";
 import { Dashboard } from "@/components/dashboard";
 import { PageSkeleton } from "@/components/skeletons";
 import { configuredProviders } from "@/lib/agent/limits";
-import { payload } from "@/lib/dataset";
 import { VIEWS, type View } from "@/lib/filters";
+import { DATA_URL } from "@/lib/types";
 
-export const dynamic = "force-dynamic"; // from the in-memory gold cache, never the static build
+export const dynamic = "force-dynamic"; // the skeleton follows ?view=, the providers this deployment's keys
 
 /**
- * The shell and the view's skeleton stream at once; the dashboard replaces them when gold has
- * loaded (seconds on a cold start, instant from the cache).
+ * The shell and the view's skeleton, sent at once. The data is a separate download that starts with
+ * the page's scripts (the preload), and the dashboard replaces the skeleton when it is in.
  */
 export default async function Page({
   searchParams,
@@ -18,13 +18,10 @@ export default async function Page({
 }) {
   const v = (await searchParams).view;
   const view: View = typeof v === "string" && v in VIEWS ? (v as View) : "overview";
+  preload(DATA_URL, { as: "fetch", crossOrigin: "anonymous" });
   return (
-    <Suspense fallback={<PageSkeleton view={view} title={VIEWS[view]} />}>
-      <Live />
-    </Suspense>
+    <Dashboard providers={configuredProviders()}>
+      <PageSkeleton view={view} title={VIEWS[view]} />
+    </Dashboard>
   );
-}
-
-async function Live() {
-  return <Dashboard payload={await payload()} providers={configuredProviders()} />;
 }

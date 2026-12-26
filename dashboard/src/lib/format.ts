@@ -67,20 +67,17 @@ export function localDayZone(iso: string): string {
   const zone = d.toLocaleTimeString(undefined, { timeZoneName: "short" }).split(" ").at(-1) ?? "";
   return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${zone}`;
 }
+// Kept, because making a formatter costs far more than using one, and a year of days uses it 365 times.
+const DAY = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const MONTH = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 /** A calendar day ("2026-12-17") as "Dec 17, 2026"; days are UTC in the lake. */
-export const dayLabel = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-export const monthLabel = (m: string) =>
-  new Date(`${m.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+export const dayLabel = (d: string) => DAY.format(new Date(`${d}T00:00:00Z`));
+export const monthLabel = (m: string) => MONTH.format(new Date(`${m.slice(0, 7)}-01T00:00:00Z`));
 
 /** A time bucket's name, in full for a tooltip: "Nov 27, 2026", "Week of Nov 23, 2026" or "Nov 2026". */
 export const bucketLabel = (d: string, grain: "day" | "week" | "month") =>
