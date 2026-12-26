@@ -106,6 +106,7 @@ class _Loader:
             key_rotation=rotation,
             owner_since=since,
             effective_from=_date_or_none(raw, f"{app_id}: effective_from"),
+            dummy_traffic=bool(raw.get("dummy_traffic", True)),
         )
 
     def team(self, raw: Raw, department: str) -> Team:
@@ -121,6 +122,7 @@ class _Loader:
             department=department,
             budgets={k: int(v) for k, v in (raw.get("monthly_budget_usd") or {}).items()},
             finance_budgets={k: int(v) for k, v in (raw.get("finance_budget_usd") or {}).items()},
+            cloud_accounts=bool(raw.get("cloud_accounts", True)),
             apps=tuple(self.app(a) for a in raw.get("apps") or []),
             effective_from=_date_or_none(raw, f"team {raw['slug']}: effective_from"),
         )
@@ -186,6 +188,7 @@ def load(path: Path | None = None) -> Registry:
         finance_email=(raw.get("alerts") or {}).get("finance", ""),
         platforms=raw.get("platforms") or {},
         dummy_traffic=raw.get("dummy_traffic") or {},
+        attribution_scopes=list(raw.get("attribution_scopes") or []),
         protect_resources=bool(raw.get("protect_resources", True)),
         key_spend_limit_usd=int(raw.get("key_spend_limit_usd", 0)),
     )

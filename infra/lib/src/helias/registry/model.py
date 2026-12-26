@@ -75,6 +75,9 @@ class App:
     # When the app's current definition (owner team, name) took effect, if not the day the
     # registry change was deployed: dated attribution applies it from here (silver dim_app).
     effective_from: str | None = None
+    # False for an app whose keys serve real traffic (the dashboard's chat): the scheduled dummy
+    # traffic leaves its keys alone, so it neither spends their caps nor blurs their spend.
+    dummy_traffic: bool = True
 
     def uses(self, channel: Channel) -> bool:
         return channel in self.channels
@@ -95,6 +98,9 @@ class Team:
     # What finance plans the team to spend per env (finance_budget_usd): the budget reports
     # compare against. Separate from the caps, which only stop runaway spend in the sample org.
     finance_budgets: dict[str, int] = field(default_factory=dict)
+    # False for a team that only buys direct vendor APIs (OpenAI, Claude): no AWS account and no
+    # GCP project per env (both are quota-limited); it keeps its OU, folder and management group.
+    cloud_accounts: bool = True
 
     @property
     def node(self) -> str:
@@ -197,6 +203,10 @@ class Registry:
     key_spend_limit_usd: int = 0  # hard monthly cap on every API key that supports one
     departments: list[Department] = field(default_factory=list)
     teams: list[Team] = field(default_factory=list)
+    # Provider containers outside every team env that still belong to an app, e.g. a Claude
+    # org's Default workspace used by the dashboard chat in development (helias.local.yaml only:
+    # they are real IDs): {platform, scope_type, scope_id, team_env, app_id}.
+    attribution_scopes: list[dict[str, str]] = field(default_factory=list)
 
     def global_name(self, name: str) -> str:
         """Only for names unique across every customer of a provider (GCP project

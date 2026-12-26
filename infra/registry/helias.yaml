@@ -334,3 +334,22 @@ departments:
                 owner_since: "2026-01-01"
                 channels: [openai, anthropic, gemini, vertex, azure-openai, bedrock]
                 bedrock_models: [claude-haiku, nova-micro, nova-lite]
+      - slug: information-technology
+        name: Information Technology
+        teams:
+          - slug: info-tech
+            name: Info Tech
+            cost_center: cc-1400
+            owner: info-tech@helias.example
+            monthly_budget_usd: {prod: 10}  # also the chat's hard cap on its OpenAI project and Claude workspace
+            finance_budget_usd: {prod: 20}
+            # Direct vendor APIs only: no AWS account or GCP project (both quota-limited).
+            cloud_accounts: false
+            apps:
+              - id: app1401
+                short_name: spend-chat
+                name: AI Spend Dashboard chat (the data agent)
+                owner_since: "2026-12-26"
+                channels: [openai, anthropic]
+                # Real traffic: the scheduled dummy traffic must not call or spend its keys.
+                dummy_traffic: false

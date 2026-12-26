@@ -191,17 +191,20 @@ def build(reg: Registry, bedrock_apps: list[BedrockApp]) -> None:
     tags = TeamEnv(reg.team(cfg["owner_team"]), "prod").tags | {"app-id": name}
 
     keys = reg.api_keys()
-    secrets = [_secret(key) for key in keys]
+    secrets = [_secret(key) for key in keys]  # every key's secret, dummy traffic or not
+    # Keys of apps that serve real traffic (dummy_traffic: false) aren't called or readable here.
+    called = [k for k, s in zip(keys, secrets, strict=True) if k.app.dummy_traffic]
+    readable = [s for k, s in zip(keys, secrets, strict=True) if k.app.dummy_traffic]
     bedrock = [_bedrock_secret(app) for app in bedrock_apps] + _azure_secrets(reg) + _vertex_secrets(reg)
-    secrets += [secret for secret, _ in bedrock]
+    readable += [secret for secret, _ in bedrock]
     key_specs = pulumi.Output.all(*[spec for _, spec in bedrock]).apply(
         # Sorted: stack output maps don't keep key order, and an unordered list would redeploy every time.
         lambda specs: json.dumps(
-            sorted([_key_spec(k) for k in keys] + list(specs), key=lambda s: (s["provider"], s["key_name"])),
+            sorted([_key_spec(k) for k in called] + list(specs), key=lambda s: (s["provider"], s["key_name"])),
             sort_keys=True,
         )
     )
-    role = _role(name, secrets, tags)
+    role = _role(name, readable, tags)
 
     log_group = aws.cloudwatch.LogGroup(name, name=f"/aws/lambda/{name}", retention_in_days=30, tags=tags)
     fn = aws.lambda_.Function(

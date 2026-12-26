@@ -61,7 +61,7 @@ def build(reg: Registry) -> list[TeamAccount]:
             tags={"cost-center": team.cost_center, "team": team.slug, "managed-by": "pulumi"},
         )
         team_ous[team.node] = team_ou.id
-        if not create_accounts:
+        if not create_accounts or not team.cloud_accounts:
             continue
 
         for env in reg.envs:

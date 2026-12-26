@@ -109,6 +109,7 @@ def _models() -> list[dict[str, Any]]:
 
 def _dims() -> pulumi.Output[str]:
     team_envs, apps, app_team_env = _registry_dims()
+    extra_scopes = load().attribution_scopes
     refs = {
         platform: pulumi.StackReference(f"curated-{platform}", stack_name=stack)
         for platform, (stack, _, _) in TEAM_SCOPES.items()
@@ -141,6 +142,10 @@ def _dims() -> pulumi.Output[str]:
             app_id, env = app_name.split("--")[0], app_name.split("--")[-1]
             scopes.append({"platform": "azure", "scope_type": "foundry-resource", "scope_id": f"hl--{app_name}",
                            "team_env": app_team_env.get((app_id, env)), "app_id": app_id})  # fmt: skip
+        # Containers outside the team envs that belong to an app (registry attribution_scopes).
+        scopes += [
+            {k: s.get(k) for k in ("platform", "scope_type", "scope_id", "team_env", "app_id")} for s in extra_scopes
+        ]
         # Stack output maps don't keep key order: sort so an unchanged org writes an identical document.
         scopes.sort(key=lambda s: (s["platform"], s["scope_type"], s["scope_id"]))
         doc: Doc = {"team_envs": team_envs, "apps": apps, "scopes": scopes, "models": _models()}

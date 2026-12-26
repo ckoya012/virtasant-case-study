@@ -41,3 +41,15 @@ def test_finance_budgets_are_separate_from_the_caps() -> None:
     assert te.finance_budget_usd > te.monthly_budget_usd > 0
     unplanned = replace(te, team=replace(te.team, finance_budgets={}))
     assert unplanned.finance_budget_usd == te.monthly_budget_usd  # no plan: fall back to the cap
+
+
+def test_a_direct_api_only_team_has_keys_but_no_cloud_accounts() -> None:
+    """info-tech buys OpenAI and Claude only: it gets keys, but no AWS account or GCP project,
+    and its app's keys are kept out of the scheduled dummy traffic."""
+    reg = loader.load()
+    team = reg.team("info-tech")
+    assert not team.cloud_accounts
+    assert all(t.cloud_accounts for t in reg.teams if t.slug != "info-tech")  # nobody else loses an account
+    chat = team.apps[0]
+    assert not chat.dummy_traffic
+    assert {k.provider for k in reg.api_keys() if k.app is chat} == {"openai", "anthropic"}

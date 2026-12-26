@@ -74,6 +74,8 @@ def build(reg: Registry, tree: Tree) -> dict[str, gcp.organizations.Project]:
     request_labels: dict[str, dict[str, object]] = {}
 
     for te in reg.team_envs():
+        if not te.team.cloud_accounts:
+            continue  # direct-API-only team: no project (project links are quota-limited)
         created = project(
             tree=tree,
             team=te.team.slug,

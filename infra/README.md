@@ -73,6 +73,8 @@ Switches in `registry/helias.yaml` (each is off until you set it, and the projec
 - `platforms.gcp.org_id`: folders need a Google Cloud Organization. While it's null, `gcp/` and `gemini/` skip Helias entirely. Deploy `gcp/` before `gemini/`. The org (a Cloud Identity domain) and the billing accounts are set in `registry/helias.local.yaml`. The billing account links only 5 projects until Google raises its quota (requested), so `platforms.gcp.billed_projects` lists the 3 Helias projects that get billing; set it to null once the quota is raised. Budgets use the billing account's currency (CAD).
 - `platforms.anthropic.service_account_profile`: run `ant auth login --scope org:admin --profile helias-admin`, then set it to `helias-admin`.
 
+Two registry flags cover teams and apps that don't fit the default. `cloud_accounts: false` on a team gives it no AWS account and no GCP project (both quota-limited), only its OU, folder and management group. info-tech uses it, since its only app calls OpenAI and Claude directly. `dummy_traffic: false` on an app keeps the scheduled dummy traffic away from its keys: info-tech's spend-chat serves real traffic (the dashboard's data agent). Containers outside the team envs that still belong to an app (the Claude org's Default workspace, where the chat ran in development) are listed under `attribution_scopes` in `helias.local.yaml`, since their IDs are real.
+
 ## API keys and dummy traffic
 
 Every direct-API key (OpenAI, Claude, Gemini; one per app per env) has a secret in AWS Secrets Manager named `{provider}/{key-name}`, e.g. `openai/app2101--search--prod--01`, tagged `cost-center` / `app-id` / `env`. Pulumi (`aws/components/dummy_traffic.py`) creates the secrets but never their values, so keys stay out of Pulumi state.

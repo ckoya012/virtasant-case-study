@@ -23,3 +23,7 @@ platforms:
       - serviceAccount:billing-export-bigquery@system.gserviceaccount.com  # Cloud Billing export
 alerts:
   ops: you@example.com   # pipeline alarms (SNS email: confirm the subscription once)
+
+# Provider containers outside the team envs that belong to an app. Real IDs, so only here.
+# attribution_scopes:
+#   - {platform: anthropic, scope_type: workspace, scope_id: wrkspc_..., team_env: info-tech--prod, app_id: app1401}
