@@ -203,17 +203,32 @@ export function legendRows(names: string[], width: number): number {
   return rows;
 }
 
-type Series = { name?: string; type?: string; data?: unknown; top?: number | string };
+type Series = {
+  name?: string;
+  type?: string;
+  data?: unknown;
+  top?: number | string;
+  itemStyle?: Record<string, unknown>;
+};
 type Bar = { value: number; itemStyle?: Record<string, unknown> };
 
 /**
  * Bars wear a one-pixel white edge, which parts the segments of a stack. On a bar too short to see
- * (a $0 day) only that edge would be left, as a white nick in the axis line, so those lose it.
+ * (a $0 day) only that edge would be left, as a white nick in the axis line, so those lose it. So do
+ * all of them when there are so many that the edges would cover the bars (a year of days).
  */
-export function withoutSlivers(option: Option): Option {
+export function withoutSlivers(option: Option, width: number): Option {
   const series = (Array.isArray(option.series) ? option.series : [option.series]) as Series[];
   const bars = series.filter((s) => s?.type === "bar" && Array.isArray(s.data));
   if (!bars.length) return option;
+  const upright = (option.xAxis as { type?: string } | undefined)?.type === "category";
+  if (upright && width / Math.max(...bars.map((s) => (s.data as unknown[]).length)) < 8)
+    return {
+      ...option,
+      series: series.map((s) =>
+        bars.includes(s) ? { ...s, itemStyle: { ...s.itemStyle, borderWidth: 0 } } : s,
+      ),
+    };
   const sizeOf = (d: unknown) => Math.abs(Number((d as Bar | null)?.value ?? d) || 0);
   const totals: number[] = [];
   for (const s of bars)
@@ -322,7 +337,7 @@ function useEChart(option: Option, onClick?: (p: ClickParams) => void) {
     // Wait for the width: a first draw laid out without it leaves lines at that layout's heights.
     if (!chart || !width) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const shown = laidOut(withoutSlivers(option), width);
+    const shown = laidOut(withoutSlivers(option, width), width);
     chart.setOption(still ? { ...shown, animation: false } : shown, { notMerge: true, lazyUpdate: true });
   }, [chart, option, width]);
   return { ref: setNode, painted };
