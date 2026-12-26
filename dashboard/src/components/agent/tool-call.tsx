@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/trace";
 import { useHighlightedCode } from "@/hooks/use-highlighted-code";
 import type { ToolDetails } from "@/lib/agent/catalog";
+import { prettySql } from "@/lib/agent/sql";
 
 export type ToolState = "input-streaming" | "input-available" | "output-available" | "output-error";
 export interface ToolView {
@@ -40,12 +41,23 @@ const KIND: Record<string, { icon: LucideIcon; running: (i: Record<string, unkno
   helias_tables: { icon: LayersIcon, running: () => "Listing the tables" },
 };
 
-/** A SQL statement, highlighted, as it streams and once it runs (Code Block). */
-export function Sql({ code, size = "sm" }: { code: string; size?: "sm" | "default" }) {
-  const lines = useHighlightedCode(code, "sql");
+/**
+ * A SQL statement, highlighted (Code Block). While the model is still writing it, it streams as
+ * written; once complete (`pretty`) it is formatted, so a long one-line query reads clause by clause.
+ */
+export function Sql({
+  code,
+  size = "sm",
+  pretty = true,
+}: {
+  code: string;
+  size?: "sm" | "default";
+  pretty?: boolean;
+}) {
+  const lines = useHighlightedCode(pretty ? prettySql(code) : code, "sql");
   return (
     <CodeBlock size={size}>
-      <CodeBlockContent wrap className="max-h-64">
+      <CodeBlockContent wrap className="max-h-80">
         {lines.map((line, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: lines are positional; the SQL only grows
           <CodeBlockLine key={i}>{line}</CodeBlockLine>
@@ -139,7 +151,7 @@ export function ToolCall({ tool, draft }: { tool: ToolView; draft?: Record<strin
       <TraceCollapsible defaultOpen={tool.name === "helias_sql"}>
         <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
-          {sql && <Sql code={sql} />}
+          {sql && <Sql code={sql} pretty={tool.state !== "input-streaming"} />}
           {tool.name === "helias_sql" && d?.columns && <Result d={d} />}
           {tool.errorText && <p className="mt-1 text-xs text-destructive">{tool.errorText}</p>}
           {d?.matches && d.matches.length > 0 && (
