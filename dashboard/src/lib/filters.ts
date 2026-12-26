@@ -17,6 +17,7 @@ export const VIEWS = {
   attribution: "Attribution",
   trust: "Trust",
   explore: "Explore",
+  ask: "Ask the data",
 } as const;
 export type View = keyof typeof VIEWS;
 

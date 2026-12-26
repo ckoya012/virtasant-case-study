@@ -1,4 +1,4 @@
-# Lint, type-check and test the infrastructure code, and build the dashboard, on every push and pull request.
+# Lint, type-check and test the infrastructure code, build the dashboard and infographic, and check the prose, on every push and pull request.
 # No cloud credentials: deploys stay manual (`pulumi up`), and the tests touch no AWS.
 name: ci
 
@@ -56,6 +56,8 @@ jobs:
         run: bun run lint
       - name: Type-check
         run: bun run typecheck
+      - name: Test the agent's CLI
+        run: bun run test
       - name: Build
         run: bun run build
 
@@ -76,3 +78,20 @@ jobs:
         run: bun run lint
       - name: Type-check and build
         run: bun run build
+
+  prose:
+    runs-on: ubuntu-latest
+    env:
+      PROSEGUARD_SHA: 6ba419cd06d29c4f0dd4b1ca786b0bec63316d61  # v0.0.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ~/.cargo/bin/proseguard
+          key: proseguard-${{ runner.os }}-${{ env.PROSEGUARD_SHA }}
+      - name: Install ProseGuard
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install --locked --git https://github.com/racetozero/proseguard --rev "$PROSEGUARD_SHA" proseguard
+      - name: Check docs and infographic copy
+        run: proseguard check . --format github

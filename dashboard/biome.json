@@ -3,7 +3,10 @@
   "files": {
     "includes": [
       "src/**",
-      "!src/components/ui/**"
+      "agent/**",
+      "!src/components/ui/**",
+      "!src/lib/highlighter.tsx",
+      "!src/hooks/use-highlighted-code.ts"
     ]
   },
   "formatter": {

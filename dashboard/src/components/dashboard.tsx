@@ -6,6 +6,7 @@ import {
   Gauge,
   type LucideIcon,
   Menu,
+  MessageSquareText,
   PieChart,
   Receipt,
   Scale,
@@ -32,6 +33,7 @@ import type { Dataset } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 import { FilterBar } from "./filter-bar";
+import { AskView } from "./views/ask";
 import { AttributionView } from "./views/attribution";
 import { BreakdownView } from "./views/breakdown";
 import { BudgetsView } from "./views/budgets";
@@ -67,6 +69,7 @@ const VIEW_COMPONENT: Record<View, (p: ViewProps) => React.ReactNode> = {
   attribution: AttributionView,
   trust: TrustView,
   explore: ExploreView,
+  ask: AskView,
 };
 
 /** Decoded once per payload: the payload never changes while filters do, and decoding two years
@@ -284,7 +287,7 @@ export function Dashboard({ payload }: { payload: Payload }) {
               <AlertDescription>{data.error}. Nothing is shown rather than zeros.</AlertDescription>
             </Alert>
           )}
-          <FilterBar {...props} />
+          {filters.view !== "ask" && <FilterBar {...props} />}
           <main id="main" className="space-y-5 px-6 pb-16 pt-5">
             <Active {...props} />
           </main>
@@ -298,7 +301,7 @@ const NAV: { name: string; views: View[] }[] = [
   { name: "Spend", views: ["overview", "breakdown", "drivers", "patterns", "budgets"] },
   { name: "Usage & price", views: ["usage", "channels"] },
   { name: "Governance", views: ["waste", "attribution", "trust"] },
-  { name: "Tools", views: ["explore"] },
+  { name: "Tools", views: ["ask", "explore"] },
 ];
 const ICON: Record<View, LucideIcon> = {
   overview: Gauge,
@@ -312,6 +315,7 @@ const ICON: Record<View, LucideIcon> = {
   attribution: Tags,
   trust: ShieldCheck,
   explore: Table2,
+  ask: MessageSquareText,
 };
 /** What each view answers, under its title (wayfinding: where am I, what is this for). */
 const QUESTION: Record<View, string> = {
@@ -326,6 +330,7 @@ const QUESTION: Record<View, string> = {
   attribution: "How every dollar was tied to an app, and what still needs an owner.",
   trust: "Whether the numbers hold: reconciliation, quality checks, freshness.",
   explore: "A free pivot over every line, with CSV export.",
+  ask: "Questions in plain words, answered from the lake with the SQL and sources shown.",
 };
 
 function Status({ tone, text, title }: { tone: "good" | "warn" | "bad"; text: string; title?: string }) {

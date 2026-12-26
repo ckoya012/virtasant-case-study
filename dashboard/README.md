@@ -20,8 +20,13 @@ Environment variables (all optional):
 | `AWS_REGION` | `us-east-1` | Athena region |
 | `ATHENA_WORKGROUP` | `helias-billing` | workgroup (it owns the result location) |
 | `GOLD_CACHE_TTL_MS` | `120000` | how long the server reuses a gold load before refreshing in the background |
+| `OPENAI_API_KEY` | | the data agent's OpenAI models |
+| `HELIAS_AGENT_ANTHROPIC_API_KEY` | | a Claude API key for the data agent; `ANTHROPIC_API_KEY` works too unless it is an Admin key |
+| `HELIAS_ANT_PROFILE` | `helias-admin` | without a Claude key, the agent uses this `ant` CLI profile's Claude Developer Platform login (`ant auth login`, scope `user:inference`), refreshed by `ant auth print-credentials` |
+| `HELIAS_SNAPSHOT_MAX_AGE_S` | `900` | how old the agent's DuckDB snapshot of the lake may get before a question refreshes it in the background |
+| `HELIAS_BUN` | `bun` | the Bun binary the agent's tools run the `helias` CLI with |
 
-Checks: `bun run typecheck`, `bun run lint` (Biome), `bun run build`.
+Checks: `bun run typecheck`, `bun run lint` (Biome), `bun run test` (the agent's CLI), `bun run build`.
 
 ## Views
 
@@ -38,6 +43,7 @@ Checks: `bun run typecheck`, `bun run lint` (Biome), `bun run build`.
 | Attribution | How each cost line was tied to an app, and what still needs an owner | `spend_daily` |
 | Trust | Usage API vs billing API reconciliation, data-quality checks, source freshness, month close and restatements | `reconciliation_daily`, `dq_results`, `pipeline_health`, `month_close`, `restatements` |
 | Explore | Free pivot (up to three row dimensions × one column) with CSV export | `spend_daily` |
+| Ask the data | Questions in plain words, answered by the data agent with the SQL it ran and a source for every number | the lake, through the `helias` CLI |
 
 Every chart has a tooltip; clicking a bar, tile or cell filters by it.
 
@@ -57,21 +63,38 @@ Every chart has a tooltip; clicking a bar, tile or cell filters by it.
 - **Chart types.** Every stacked time series (spend over time, attribution, tokens, requests) has an icon picker: stacked bars, lines, stacked area, share of total (100%) and a donut of the period's totals. Each card's choice is its own URL parameter (`chart-<card id>`). Heatmap cells are the average per day (a cell's total over the calendar days in it), so a team × Monday cell compares with a calendar day; gold is daily, so there is no hour of day.
 - **Charts.** ECharts 6 through one wrapper (`components/echart.tsx`): it registers only the chart types used (tree-shaken), resizes with the container, respects reduced motion, and labels the canvas for screen readers.
 
+## The data agent (Ask the data)
+
+A chat over the lake, for questions the views don't answer directly ("which teams are over budget this month", "why did spend change in November").
+
+- **Harness.** [Pi Durable](https://docs.earendil.com/pi/latest/durable) (`@earendil-works/pi-durable`): every conversation, model turn and tool call is committed to SQLite (`.agent/sessions.sqlite`) before it is shown, so a restart resumes a run where it stopped. `src/lib/agent/harness.ts` opens one harness per server with one extension, `helias-data`: its system prompt is the skill, its tools are the CLI's commands.
+- **Skill.** `agent/skills/helias-data/SKILL.md` (Agent Skills format) steers every answer: ground the names people use (`helias_search`), ground the business terms (`helias_docs`), read the table's schema, query in SQL, check the result, answer in a few sentences with a citation after every figure. Its references (`tables.md`, `glossary.md`, `recipes.md`) are the data dictionary the docs tool retrieves from (BM25 over their sections): the retrieval half of the agentic RAG.
+- **Tools.** One CLI, `agent/helias.ts` (`bun run helias -- <command>`), used by people and by the agent alike: `sync` copies the gold tables and the silver lines and reference tables from Athena into a DuckDB file (`.agent/helias.duckdb`, about 15 s), and `tables`, `schema`, `search`, `docs`, `sql` read it in milliseconds. The agent's tools are thin wrappers that run the CLI with `--json`. DuckDB opens the snapshot read-only, with file and network access off and its settings locked, and the CLI accepts one SELECT/WITH statement at a time, so a generated query can read the snapshot and nothing else. A question refreshes a snapshot older than 15 minutes in the background.
+- **Models.** Claude Opus 5.5 on low thinking by default; the selectors over the chat (AI Elements Model Selector) offer the harness and Claude or OpenAI models, with provider logos from [models.dev](https://models.dev) and Pi's from thesvg, and the thinking level.
+- **Streaming.** `/api/chat` speaks the AI SDK UI message stream. `src/lib/agent/stream.ts` watches the durable conversation and turns its commits into chunks: the throttled partial answer as text and reasoning deltas, each tool call from its first argument to its result (a query's SQL types itself out, then runs, then shows its rows), one step per model turn. The browser renders it with shadcn's AI Elements patterns (Chat on Message Scroller, Tool and Reasoning on Trace, Code Block for SQL, Sources and Inline Citation on Hover Card) and the answer's Markdown with [`@pierre/words`](https://diffs.com/docs#words), which repairs unfinished syntax while it streams. Once the answer is complete, each `[n]` becomes an inline citation that opens its query or passage, and the sources are listed under the answer.
+
 ## Code layout
 
 ```
 src/
-├── app/                 layout, page (loads gold, renders <Dashboard>), api/data route, icon
+agent/
+├── helias.ts            the helias CLI: lake snapshot (DuckDB), tables, schema, search, docs, sql
+├── helias.test.ts       its guardrails and retrieval
+└── skills/helias-data/  the agent's skill (SKILL.md) and its data dictionary (references/)
+src/
+├── app/                 layout, page (loads gold, renders <Dashboard>), api/data and api/chat routes, icon
 ├── components/
 │   ├── dashboard.tsx    shell: sidebar and mobile sheet navigation, header badges, filter state, view switch
 │   ├── filter-bar.tsx   range, grain, comparison, attribution basis, grouped faceted filters
 │   ├── echart.tsx       chart wrapper and palette
 │   ├── blocks.tsx       cards, KPIs, tables, selects, toggle groups, badges (on shadcn/ui)
+│   ├── agent/           the chat's pieces: selectors, tool calls, citations and sources, the answer
 │   ├── ui/              shadcn/ui components (Radix), generated
 │   └── views/           one file per view, plus common.ts (shared series, decomposition, prices)
 └── lib/
     ├── types.ts         gold row shapes and dimensions
-    ├── athena.ts        Athena query runner (server only)
+    ├── athena.ts        Athena query runner (server only; athena-client.ts is shared with the CLI)
+    ├── agent/           the data agent: catalog (models, harnesses), harness (Pi Durable), stream (to AI SDK chunks)
     ├── gold.ts          gold table loading, mapping and cache (server only)
     ├── columnar.ts      column-wise encoding of the payload
     ├── dataset.ts       payload decoding on the client
@@ -81,7 +104,7 @@ src/
     └── use-now.ts       hydration-safe clock for relative times
 ```
 
-React rules: no direct `useEffect` in components (only inside the chart wrapper's hook); the React Compiler is on, so there is no manual `useMemo` or `useCallback`.
+React rules: no direct `useEffect` in components (only inside the chart wrapper's hook and the generated code-highlighting hook); the React Compiler is on, so there is no manual `useMemo` or `useCallback`.
 
 ## Not done yet
 
