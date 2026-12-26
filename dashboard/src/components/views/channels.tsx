@@ -1,14 +1,15 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { slice } from "@/lib/cube";
 import { channelLabel, num, pct, perM, usd } from "@/lib/format";
-import { Badge, Card, Empty, Segmented } from "../blocks";
+import { Card, Empty, Segmented } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, PALETTE, VENDOR_COLOR } from "../echart";
 import { prices, savings } from "./common";
 
-export function ChannelsView({ data, filters, win, set }: ViewProps) {
+export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
   const basis = useSearchParams().get("basis") === "list" ? "list" : "billed";
   const unit = slice(data.unit, win, filters.dims);
   const orgFiltered = (["department", "team", "costCenter", "app", "env", "attribution"] as const).some(
@@ -148,8 +149,7 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
       <div className="grid items-start gap-4 xl:grid-cols-5">
         <Card
           className="xl:col-span-3"
-          title="Price for the same work"
-          subtitle={`USD per 1M tokens (${basis}) by canonical model and channel`}
+          title={`Price per 1M tokens${basis === "list" ? " (list)" : ""}`}
           id="ch-heat"
         >
           {priced.length ? (
@@ -157,52 +157,63 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
               option={heat}
               height={Math.max(260, models.length * 34 + 90)}
               label="Price per million tokens by model and channel"
-              onClick={(p) => p.name && set("model", p.name)}
+              onClick={(p) => p.name && pick({ model: p.name })}
             />
           ) : (
             <Empty>No priced usage</Empty>
           )}
         </Card>
-        <Card
-          className="xl:col-span-2"
-          title="Cheapest channel per model"
-          subtitle="If every channel's tokens had cost the cheapest channel's price"
-          id="ch-save"
-        >
-          <ul className="grid gap-2">
-            {save.length === 0 && <Empty>No model is used through more than one channel here</Empty>}
+        <Card className="xl:col-span-2" title="Cheapest channel per model" id="ch-save">
+          {save.length === 0 && <Empty>No model is bought through more than one channel</Empty>}
+          <ul className="-mx-2 divide-y divide-border/60">
             {save.map((s) => (
-              <li key={s.model} className="rounded-md border border-border p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-foreground">{s.model}</span>
-                  {s.save > 0 ? (
-                    <Badge tone="good">
-                      save {usd(s.save)} ({pct(s.spent ? s.save / s.spent : 0)})
-                    </Badge>
-                  ) : (
-                    <Badge>already cheapest</Badge>
-                  )}
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Cheapest: <b>{channelLabel(s.best.channel)}</b> {perM(s.best.perM)} · priciest{" "}
-                  {channelLabel(s.worst.channel)} {perM(s.worst.perM)} (+{pct(s.premium, 0)})
-                </p>
+              <li key={s.model}>
+                {/* The whole row opens the model: filter the dashboard to it. */}
+                <button
+                  type="button"
+                  onClick={() => pick({ model: s.model })}
+                  className="group/row flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left outline-none hover:bg-black/[0.03] focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-foreground">{s.model}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {channelLabel(s.best.channel)} {perM(s.best.perM)} · {channelLabel(s.worst.channel)}{" "}
+                      {perM(s.worst.perM)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right text-[13px] tabular-nums">
+                    {s.save > 0 ? (
+                      <>
+                        <span className="font-medium text-good">Save {usd(s.save)}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {pct(s.spent ? s.save / s.spent : 0)} of spend
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">Already cheapest</span>
+                    )}
+                  </span>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground/60 group-hover/row:text-foreground"
+                    aria-hidden
+                  />
+                </button>
               </li>
             ))}
           </ul>
         </Card>
       </div>
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <Card title="Same model, different channel" subtitle="Models reachable more than one way" id="ch-cmp">
+        <Card title="Price by channel" id="ch-cmp">
           {multi.length ? (
             <EChart option={compare} height={300} label="Price of the same model on each channel" />
           ) : (
-            <Empty>No model is used through more than one channel here</Empty>
+            <Empty>No model is bought through more than one channel</Empty>
           )}
         </Card>
         <Card
           title="Input vs output price"
-          subtitle="Log scales · bubble = spend · colour = model vendor · hover a bubble to name it"
+          subtitle="Log scales · size = spend · colour = vendor"
           id="ch-scatter"
         >
           {byPair.size ? (

@@ -13,6 +13,10 @@ export const dimLabel = (dim: Dimension, row: SpendRow | MonthlyRow): string => 
   return String((row as unknown as Record<string, unknown>)[dim] ?? "");
 };
 
+/** The stored value of a dimension on a row (what a filter matches), as opposed to its label. */
+export const dimValue = (dim: Dimension, row: SpendRow | MonthlyRow): string =>
+  String((row as unknown as Record<string, unknown>)[dim] ?? "");
+
 /** Tokens for a slice: billed tokens, or usage-API tokens where the bill has none. */
 export function tokensOf(spend: readonly SpendRow[], usage: readonly UsageRow[]): number {
   let t = 0;

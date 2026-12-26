@@ -175,6 +175,8 @@ export type ClickParams = {
   data?: unknown;
   value?: unknown;
   dataIndex?: number;
+  /** Treemap: the clicked node's ancestors, root first, ending with the node. */
+  treePathInfo?: { name: string }[];
 };
 
 /** One chart bound to a DOM node: created on mount, resized with its box, updated per option,

@@ -6,7 +6,7 @@ import { ArrowUpIcon, BrainIcon, MessageSquareDashedIcon, RotateCcwIcon, SquareI
 import { useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import {
   InputGroup,
   InputGroupAddon,
@@ -79,7 +79,7 @@ function Reasoning({ text, streaming }: { text: string; streaming: boolean }) {
             <TraceIcon>
               <BrainIcon />
             </TraceIcon>
-            <TraceTitle>{streaming ? "Thinking…" : "Thought it through"}</TraceTitle>
+            <TraceTitle>{streaming ? "Thinking…" : "Reasoning"}</TraceTitle>
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
@@ -177,13 +177,10 @@ export function AskView(_: ViewProps) {
           <HarnessSelector value={harness} onChange={setHarness} />
           <ModelSelector value={model} onChange={setModel} />
           <EffortSelector value={effort} onChange={setEffort} />
-          <span className="ml-auto hidden text-xs text-muted-foreground md:inline">
-            Answers come from queries on the lake, each cited
-          </span>
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 gap-1.5 text-[13px]"
+            className="ml-auto h-8 gap-1.5 text-[13px]"
             onClick={newChat}
             disabled={!messages.length}
           >
@@ -198,11 +195,7 @@ export function AskView(_: ViewProps) {
                 <EmptyMedia variant="icon">
                   <MessageSquareDashedIcon />
                 </EmptyMedia>
-                <EmptyTitle>Ask about Helias's AI spend</EmptyTitle>
-                <EmptyDescription>
-                  The agent finds the teams, apps and models you name, writes SQL against the lake and cites
-                  every number.
-                </EmptyDescription>
+                <EmptyTitle>Ask about AI spend</EmptyTitle>
               </EmptyHeader>
               <ul className="flex max-w-2xl flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((s) => (
@@ -288,9 +281,6 @@ export function AskView(_: ViewProps) {
               className="max-h-40 min-h-11 p-3 text-[15px]"
             />
             <InputGroupAddon align="block-end">
-              <span className="text-xs text-muted-foreground">
-                Enter to send · Shift+Enter for a new line
-              </span>
               {busy ? (
                 <InputGroupButton
                   type="button"

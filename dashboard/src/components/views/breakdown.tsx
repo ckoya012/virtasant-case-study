@@ -2,20 +2,19 @@
 
 import { useSearchParams } from "next/navigation";
 import { group, slice, sum } from "@/lib/cube";
-import { monthStart } from "@/lib/filters";
 import { channelLabel, monthLabel, pct, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension } from "@/lib/types";
-import { Card, Empty, Select, Td, Th } from "../blocks";
+import { Card, ClickRow, Empty, Select, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, PALETTE } from "../echart";
-import { dimLabel, GROUPS } from "./common";
+import { dimLabel, dimValue, GROUPS } from "./common";
 
 const COLS = { none: "—", month: "Month", channelType: "Channel type", env: "Env" } as const;
 type Col = keyof typeof COLS;
 const MEASURES = { usd: "Billed spend", list: "List spend", share: "Share of spend" } as const;
 type Measure = keyof typeof MEASURES;
 
-export function BreakdownView({ data, filters, win, set }: ViewProps) {
+export function BreakdownView({ data, filters, win, set, pick }: ViewProps) {
   const spend = slice(data.spend, win, filters.dims);
   const total = sum(spend, (r) => r.usd);
   const rowDim = filters.group;
@@ -30,6 +29,7 @@ export function BreakdownView({ data, filters, win, set }: ViewProps) {
     list: (r) => r.listUsd,
   });
   const rows = group(spend, (r) => dimLabel(rowDim, r), { usd: (r) => r.usd, list: (r) => r.listUsd });
+  const rawOf = new Map(spend.map((r) => [dimLabel(rowDim, r), dimValue(rowDim, r)]));
   const sorted = [...rows.entries()].sort((a, b) => b[1].usd - a[1].usd);
   const value = (c: { usd: number; list: number } | undefined) =>
     !c ? null : measure === "usd" ? c.usd : measure === "list" ? c.list : total ? c.usd / total : null;
@@ -82,7 +82,7 @@ export function BreakdownView({ data, filters, win, set }: ViewProps) {
     <div className="grid gap-4">
       <Card
         title="Spend by dimension"
-        subtitle={`${spend.length} gold rows · total ${usd(total)}`}
+        subtitle={`Total ${usd(total)}`}
         id="bd-pivot"
         actions={
           <div className="flex flex-wrap gap-3">
@@ -122,11 +122,16 @@ export function BreakdownView({ data, filters, win, set }: ViewProps) {
                   </Th>
                 ))}
                 {col !== "none" && <Th right>Total</Th>}
+                <ThAction />
               </tr>
             </thead>
             <tbody>
               {sorted.map(([k, tot]) => (
-                <tr key={k} className="hover:bg-muted/50">
+                <ClickRow
+                  key={k}
+                  onSelect={() => pick({ [rowDim]: rawOf.get(k) ?? k })}
+                  label={`Filter to ${k}`}
+                >
                   <td className="relative border-b border-border py-1.5 pr-4 text-sm font-medium text-foreground">
                     <span
                       aria-hidden
@@ -145,42 +150,34 @@ export function BreakdownView({ data, filters, win, set }: ViewProps) {
                       {fmt(value(tot))}
                     </Td>
                   )}
-                </tr>
+                </ClickRow>
               ))}
             </tbody>
           </table>
-          {sorted.length === 0 && <Empty>No spend in this slice</Empty>}
+          {sorted.length === 0 && <Empty>No spend</Empty>}
         </div>
       </Card>
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <Card title="Spend by cost center" subtitle="Monthly, stacked · for finance" id="bd-cc">
+        <Card title="Spend by cost center" id="bd-cc">
           {months.length ? (
             <EChart option={ccChart} height={300} label="Monthly spend by cost center" />
           ) : (
             <Empty>No spend</Empty>
           )}
         </Card>
-        <Card
-          title="Model families by channel"
-          subtitle="The same family bought through different channels"
-          id="bd-fam"
-        >
+        <Card title="Model families by channel" id="bd-fam">
           {fams.length ? (
             <EChart
               option={famChart}
               height={300}
               label="Spend by model family and channel"
-              onClick={(p) => p.name && set("family", p.name)}
+              onClick={(p) => p.name && pick({ family: p.name })}
             />
           ) : (
             <Empty>No spend</Empty>
           )}
         </Card>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Months are calendar months in UTC;{" "}
-        {monthStart(win[0]) !== win[0] && "the first month in the range is partial."}
-      </p>
     </div>
   );
 }

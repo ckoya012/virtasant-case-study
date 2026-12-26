@@ -88,7 +88,7 @@ export function heatmap(points: readonly Point[], win: [string, string], row: He
   return { rows, cols, cells, max, dim };
 }
 
-export function PatternsView({ data, filters, win, set, setMany }: ViewProps) {
+export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
   const { row, col, metric } = filters.heat;
   const spend = slice(data.spend, win, filters.dims);
   const usage = slice(data.usage, win, filters.dims);
@@ -243,7 +243,7 @@ export function PatternsView({ data, filters, win, set, setMany }: ViewProps) {
         <Kpi
           label="Weekend share"
           value={pct(total ? weekend / total : null)}
-          hint="Saturday and Sunday; 2 of 7 days is 28.6%"
+          info="Saturday and Sunday's share of the range; an even week would be 28.6%"
         />
         <Kpi
           label="Peak day"
@@ -257,10 +257,7 @@ export function PatternsView({ data, filters, win, set, setMany }: ViewProps) {
       </KpiRow>
 
       <Card
-        title={`When ${what === "spend" ? "we spend" : `${what} are used`}`}
-        subtitle={`${HEAT_METRICS[metric]} per day by ${HEAT_ROWS[row].toLowerCase()} and ${HEAT_COLS[col].toLowerCase()}${
-          h.dim ? " · click a row to filter" : ""
-        }`}
+        title={`${HEAT_METRICS[metric]} by day`}
         id="pt-heat"
         actions={
           <>
@@ -295,23 +292,19 @@ export function PatternsView({ data, filters, win, set, setMany }: ViewProps) {
               const name = y === undefined ? undefined : h.rows[y];
               if (!h.dim || !name || name === "Other") return;
               const hit = points.find((pt) => pt.key(h.dim as Dimension) === name);
-              if (hit) set(h.dim, hit.raw(h.dim));
+              if (hit) pick({ [h.dim as Dimension]: hit.raw(h.dim as Dimension) });
             }}
           />
         ) : (
-          <Empty>No {what} in this slice</Empty>
+          <Empty>No {what}</Empty>
         )}
       </Card>
 
-      <Card
-        title="Average day of the week"
-        subtitle={`${HEAT_METRICS[metric]} per day, over every week in the range; weekends lighter`}
-        id="pt-weekday"
-      >
+      <Card title="Average day of the week" id="pt-weekday">
         {total ? (
           <EChart option={weekdayOption} height={240} label={`Average ${what} by day of the week`} />
         ) : (
-          <Empty>No {what} in this slice</Empty>
+          <Empty>No {what}</Empty>
         )}
       </Card>
     </div>

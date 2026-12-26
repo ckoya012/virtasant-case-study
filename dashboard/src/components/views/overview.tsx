@@ -2,25 +2,34 @@
 
 import { change, group, slice, sum } from "@/lib/cube";
 import { CHART_KINDS } from "@/lib/filters";
-import { ago, channelLabel, localClock, localDayZone, pct, perM, signedPct, usd } from "@/lib/format";
+import { channelLabel, pct, perM, signedPct, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension } from "@/lib/types";
-import { useNow } from "@/lib/use-now";
-import { Card, ChartPicker, DataTable, Empty, Kpi, KpiRow, Select, Td, Th } from "../blocks";
+import {
+  Card,
+  ChartPicker,
+  ClickRow,
+  DataTable,
+  Empty,
+  Kpi,
+  KpiRow,
+  Select,
+  Td,
+  Th,
+  ThAction,
+} from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, PALETTE } from "../echart";
-import { dimLabel, GROUPS, series, stackedOption, tokensOf } from "./common";
+import { dimLabel, dimValue, GROUPS, series, stackedOption, tokensOf } from "./common";
 
 const OWNED = (a: string) => a !== "unattributed" && a !== "team-scope";
 
-export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps) {
-  const clock = useNow();
+export function OverviewView({ data, filters, win, cmp, latest, set, pick }: ViewProps) {
   const spend = slice(data.spend, win, filters.dims);
   const spend0 = slice(data.spend, cmp, filters.dims);
   const usage = slice(data.usage, win, filters.dims);
   const usage0 = slice(data.usage, cmp, filters.dims);
   const total = sum(spend, (r) => r.usd);
   const total0 = sum(spend0, (r) => r.usd);
-  const list = sum(spend, (r) => r.listUsd);
   const tokens = tokensOf(spend, usage);
   const tokens0 = tokensOf(spend0, usage0);
   const blended = tokens ? (total / tokens) * 1e6 : null;
@@ -33,12 +42,6 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
   const budgets = data.budget.filter((b) => b.month === month && b.budget > 0);
   const forecast = sum(budgets, (b) => b.forecast);
   const budget = sum(budgets, (b) => b.budget);
-  const freshest = data.health
-    .filter((h) => h.kind === "data")
-    .map((h) => h.lastAt)
-    .filter(Boolean)
-    .sort()
-    .at(-1);
 
   const by = filters.group;
   const trendKind = filters.charts["ov-trend"] ?? "bar";
@@ -172,6 +175,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
 
   const now = group(spend, (r) => dimLabel(by, r), { usd: (r) => r.usd });
   const before = group(spend0, (r) => dimLabel(by, r), { usd: (r) => r.usd });
+  const rawOf = new Map([...spend, ...spend0].map((r) => [dimLabel(by, r), dimValue(by, r)]));
   const movers = [...new Set([...now.keys(), ...before.keys()])]
     .map((k) => ({ k, a: before.get(k)?.usd ?? 0, b: now.get(k)?.usd ?? 0 }))
     .sort((x, y) => Math.abs(y.b - y.a) - Math.abs(x.b - x.a))
@@ -210,23 +214,10 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
           tone={total && owned / total < 0.9 ? "warn" : "good"}
           hint={`${usd(total - owned)} team-only or unowned`}
         />
-        <Kpi
-          label="Discount vs list"
-          value={usd(list - total)}
-          hint={list ? `${pct((list - total) / list)} of list price` : undefined}
-          info="Free tiers, credits and complimentary tokens"
-        />
-        <Kpi
-          label="Data freshness"
-          value={freshest && clock ? localClock(freshest) : "—"}
-          hint={freshest && clock ? `${localDayZone(freshest)} · ${ago(freshest, clock)}` : undefined}
-          info="When the latest provider data landed, in your time zone"
-        />
       </KpiRow>
 
       <Card
         title="Spend over time"
-        subtitle={`Billed USD by ${DIMENSIONS[by].toLowerCase()}`}
         id="ov-trend"
         actions={
           <>
@@ -247,42 +238,33 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
             label={`Spend over time by ${DIMENSIONS[by]}, ${CHART_KINDS[trendKind].toLowerCase()}`}
           />
         ) : (
-          <Empty>No spend in this slice</Empty>
+          <Empty>No spend</Empty>
         )}
       </Card>
 
       <div className="grid items-start gap-4 xl:grid-cols-5">
-        <Card
-          className="xl:col-span-3"
-          title="Where it goes"
-          subtitle="Department › team › app · click to filter"
-          id="ov-tree"
-        >
+        <Card className="xl:col-span-3" title="Spend by team and app" id="ov-tree">
           {spend.length ? (
             <EChart
               option={treemap}
               height={340}
               label="Spend by department, team and app"
               onClick={(p) => {
-                const n = p.name ?? "";
-                if (data.spend.some((r) => r.team === n)) set("team", n);
-                else if (data.spend.some((r) => r.department === n)) set("department", n);
-                else {
-                  const a = data.spend.find((r) => r.appName === n)?.app;
-                  if (a) set("app", a);
-                }
+                // The tile's level comes from its path (root › department › team › app), not its
+                // name: an app and a team can share one ("search").
+                const [, dept, team, app] = (p.treePathInfo ?? []).map((x) => x.name);
+                if (app) {
+                  const id = data.spend.find((r) => r.appName === app && r.team === team)?.app;
+                  if (id) pick({ app: id });
+                } else if (team) pick({ team });
+                else if (dept) pick({ department: dept });
               }}
             />
           ) : (
             <Empty>No spend</Empty>
           )}
         </Card>
-        <Card
-          className="xl:col-span-2"
-          title="Cloud vs direct"
-          subtitle="Which channel the money flows through"
-          id="ov-sun"
-        >
+        <Card className="xl:col-span-2" title="Direct and cloud spend" id="ov-sun">
           {spend.length ? (
             <EChart option={donut} height={340} label="Spend by channel type and channel" />
           ) : (
@@ -291,11 +273,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
         </Card>
       </div>
 
-      <Card
-        title={`Biggest movers by ${DIMENSIONS[by].toLowerCase()}`}
-        subtitle={`${win[0]} → ${win[1]} vs ${cmp[0]} → ${cmp[1]}`}
-        id="ov-movers"
-      >
+      <Card title={`Largest changes by ${DIMENSIONS[by].toLowerCase()}`} id="ov-movers">
         <DataTable>
           <thead>
             <tr>
@@ -304,11 +282,16 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
               <Th right>Now</Th>
               <Th right>Change</Th>
               <Th right>%</Th>
+              <ThAction />
             </tr>
           </thead>
           <tbody>
             {movers.map((m) => (
-              <tr key={m.k}>
+              <ClickRow
+                key={m.k}
+                onSelect={() => pick({ [by]: rawOf.get(m.k) ?? m.k })}
+                label={`Filter to ${m.k}`}
+              >
                 <Td strong>{m.k}</Td>
                 <Td right>{usd(m.a)}</Td>
                 <Td right>{usd(m.b)}</Td>
@@ -316,7 +299,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
                   <span className={m.b - m.a > 0 ? "text-bad" : "text-good"}>{usd(m.b - m.a)}</span>
                 </Td>
                 <Td right>{m.a ? signedPct(m.b / m.a - 1) : "new"}</Td>
-              </tr>
+              </ClickRow>
             ))}
           </tbody>
         </DataTable>

@@ -2,7 +2,7 @@
 
 import { slice } from "@/lib/cube";
 import { days } from "@/lib/filters";
-import { ago, channelLabel, dayLabel, localTime, monthLabel, num, pct, signedPct, usd } from "@/lib/format";
+import { ago, channelLabel, localTime, monthLabel, num, pct, signedPct, usd } from "@/lib/format";
 import type { DqRow, ReconRow } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { Badge, Card, DataTable, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
@@ -97,7 +97,8 @@ export function TrustView({ data, filters, win }: ViewProps) {
     <div className="grid gap-4">
       <KpiRow>
         <Kpi
-          label="Usage API = billing API"
+          label="Reconciled days"
+          info="Settled days where each vendor's usage API and billing API agree within 2%"
           value={pct(settled.length ? matched / settled.length : null)}
           tone={matched === settled.length ? "good" : "warn"}
           hint={`${matched} of ${settled.length} settled checks`}
@@ -106,7 +107,13 @@ export function TrustView({ data, filters, win }: ViewProps) {
           label="Data-quality checks"
           value={failing.length ? `${failing.length} failing` : "All pass"}
           tone={failing.length ? "bad" : "good"}
-          hint={`latest run ${now ? ago(data.dq[0]?.runAt ?? null, now) : "…"}`}
+          hint={
+            now ? (
+              `Latest run ${ago(data.dq[0]?.runAt ?? null, now)}`
+            ) : (
+              <span className="invisible">Latest run 00m ago</span>
+            )
+          }
         />
         <Kpi
           label="Stale sources"
@@ -118,14 +125,9 @@ export function TrustView({ data, filters, win }: ViewProps) {
           label="Restatements"
           value={String(data.restatements.length)}
           tone={data.restatements.length ? "warn" : "good"}
-          hint="closed months changed after reporting"
         />
       </KpiRow>
-      <Card
-        title="Reconciliation"
-        subtitle="Each vendor's usage API against its billing API per day and model (OpenAI: tokens · Claude: requests)"
-        id="tr-recon"
-      >
+      <Card title="Reconciliation" id="tr-recon">
         {recon.length ? (
           <EChart
             option={calendar}
@@ -137,11 +139,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
         )}
       </Card>
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <Card
-          title="Data-quality checks"
-          subtitle="Latest refresh (gold.dq_results) · worst scope per check · hover a detail for all of it"
-          id="tr-dq"
-        >
+        <Card title="Data-quality checks" id="tr-dq">
           <DataTable>
             <thead>
               <tr>
@@ -157,12 +155,14 @@ export function TrustView({ data, filters, win }: ViewProps) {
                   <Td strong>{c.check}</Td>
                   <Td right>{c.scopes}</Td>
                   <Td>
-                    <Badge tone={c.status === "pass" ? "good" : c.status === "warn" ? "warn" : "bad"}>
-                      {c.status}
-                    </Badge>
+                    {c.status === "pass" ? (
+                      <span className="text-muted-foreground">pass</span>
+                    ) : (
+                      <Badge tone={c.status === "warn" ? "warn" : "bad"}>{c.status}</Badge>
+                    )}
                   </Td>
                   <td
-                    className="max-w-72 truncate border-b border-border py-1.5 pl-4 text-sm text-foreground/80"
+                    className="max-w-72 truncate border-b border-border py-1.5 pl-4 text-[13px] text-muted-foreground"
                     title={c.detail}
                   >
                     {c.detail || "—"}
@@ -173,11 +173,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
           </DataTable>
           {data.dq.length === 0 && <Empty>No checks yet</Empty>}
         </Card>
-        <Card
-          title="Source health"
-          subtitle="Bronze freshness against each source's SLA, and collector heartbeats"
-          id="tr-health"
-        >
+        <Card title="Source health" id="tr-health">
           <DataTable>
             <thead>
               <tr>
@@ -199,37 +195,27 @@ export function TrustView({ data, filters, win }: ViewProps) {
                     ) : now ? (
                       <span title={localTime(h.lastAt)}>{ago(h.lastAt, now)}</span>
                     ) : (
-                      "…"
+                      <span className="invisible">00m ago</span>
                     )}
                   </Td>
                   <Td right>
                     {h.slaHours >= 1 ? `${num(h.slaHours)} h` : `${Math.round(h.slaHours * 60)} min`}
                   </Td>
                   <Td>
-                    <Badge tone={h.status === "ok" ? "good" : "warn"}>{h.status}</Badge>
+                    {h.status === "ok" ? (
+                      <span className="text-muted-foreground">ok</span>
+                    ) : (
+                      <Badge tone="warn">{h.status}</Badge>
+                    )}
                   </Td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
-          {data.mock.length > 0 && (
-            <p className="mt-3 text-[13px] text-muted-foreground">
-              History is backfilled mock data, through the real pipeline, up to each channel's first real day:{" "}
-              {[...data.mock]
-                .sort((x, y) => x.provider.localeCompare(y.provider))
-                .map((m) => `${channelLabel(m.provider)} through ${dayLabel(m.through)}`)
-                .join(" · ")}
-              .
-            </p>
-          )}
         </Card>
       </div>
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <Card
-          title="Disagreements"
-          subtitle="Settled days where the two sources differ by more than 2%"
-          id="tr-issues"
-        >
+        <Card title="Mismatched days" id="tr-issues">
           <div
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
             tabIndex={0}
@@ -262,14 +248,9 @@ export function TrustView({ data, filters, win }: ViewProps) {
             {issues.length === 0 && <Empty>Every settled day reconciles</Empty>}
           </div>
         </Card>
-        <Card
-          title="Month close and restatements"
-          subtitle="Months freeze once settled (day 10 of the next month); later changes are logged"
-          id="tr-close"
-        >
-          <p className="mb-2 text-xs text-muted-foreground">
-            Closed months:{" "}
-            {[...new Set(data.closes.map((c) => c.month))].sort().map(monthLabel).join(", ") || "none yet"}
+        <Card title="Month close and restatements" id="tr-close">
+          <p className="mb-2 text-[13px] text-muted-foreground">
+            {closedLine(data.closes.map((c) => c.month))}
           </p>
           <DataTable>
             <thead>
@@ -302,4 +283,13 @@ export function TrustView({ data, filters, win }: ViewProps) {
       </div>
     </div>
   );
+}
+
+/** "23 months closed, Jan 2025 to Nov 2026": the closed months as one line, not a list of each. */
+function closedLine(months: string[]): string {
+  const ms = [...new Set(months)].sort();
+  if (!ms.length) return "No month closed yet";
+  const first = monthLabel(ms[0] as string);
+  const last = monthLabel(ms.at(-1) as string);
+  return ms.length === 1 ? `1 month closed, ${first}` : `${ms.length} months closed, ${first} to ${last}`;
 }

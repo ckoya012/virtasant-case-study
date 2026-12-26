@@ -1,10 +1,11 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { group, slice, sum } from "@/lib/cube";
 import { bucket, buckets } from "@/lib/filters";
 import { channelLabel, pct, usd } from "@/lib/format";
 import type { SpendRow } from "@/lib/types";
-import { Badge, Card, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
+import { Card, ClickRow, Empty, Kpi, KpiRow, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, STATUS } from "../echart";
 import { prices, savings } from "./common";
@@ -42,7 +43,7 @@ const CATEGORIES = {
 type Cat = keyof typeof CATEGORIES;
 const CATS = Object.keys(CATEGORIES) as Cat[];
 
-export function WasteView({ data, filters, win, set }: ViewProps) {
+export function WasteView({ data, filters, win, pick }: ViewProps) {
   const spend = slice(data.spend, win, filters.dims);
   const usage = slice(data.usage, win, filters.dims);
   const total = sum(spend, (r) => r.usd);
@@ -109,51 +110,44 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
       { usd: (r) => r.usd },
     ).entries(),
   ]
+    .filter(([, v]) => v.usd >= 0.005) // a $0 line is nothing to act on
     .sort((a, b) => b[1].usd - a[1].usd)
     .slice(0, 20);
+  const appIdOf = new Map(spend.map((r) => [r.appName, r.app]));
   const opportunities = savings(prices(slice(data.unit, win, filters.dims))).filter((s) => s.save > 0);
 
   return (
     <div className="grid gap-4">
       <KpiRow>
         <Kpi
-          label="Needs an owner or a decision"
+          label="Flagged spend"
           value={usd(wasteTotal)}
           tone={wasteTotal ? "warn" : "good"}
           hint={`${pct(total ? wasteTotal / total : null)} of spend`}
+          info="Spend with no owner, on a team but no app, through a retired key, or in non-production"
         />
-        {CATS.map((c) => {
-          const v = sum(spend.filter(CATEGORIES[c].test), (r) => r.usd);
-          return (
+        {/* Only the categories that hold spend: a $0 category is not something to look at. */}
+        {CATS.map((c) => ({ c, v: sum(spend.filter(CATEGORIES[c].test), (r) => r.usd) }))
+          .filter(({ v }) => v >= 0.005)
+          .map(({ c, v }) => (
             <Kpi
               key={c}
               label={CATEGORIES[c].name}
               value={usd(v)}
-              tone={v ? (c === "unowned" ? "bad" : "warn") : "good"}
-              hint={CATEGORIES[c].why}
+              tone={c === "unowned" ? "bad" : "warn"}
+              info={CATEGORIES[c].why}
             />
-          );
-        })}
+          ))}
       </KpiRow>
       <div className="grid items-start gap-4 xl:grid-cols-5">
-        <Card
-          className="xl:col-span-3"
-          title="Waste signals over time"
-          subtitle="Each line counted once, under its first category"
-          id="wa-trend"
-        >
+        <Card className="xl:col-span-3" title="Flagged spend over time" id="wa-trend">
           {flagged.length ? (
             <EChart option={trend} height={300} label="Waste categories over time" />
           ) : (
-            <Empty>No waste signals in this slice</Empty>
+            <Empty>Nothing flagged</Empty>
           )}
         </Card>
-        <Card
-          className="xl:col-span-2"
-          title="Prompt caching"
-          subtitle="Share of input tokens served from cache · red under 10%"
-          id="wa-cache"
-        >
+        <Card className="xl:col-span-2" title="Prompt caching" subtitle="Red under 10%" id="wa-cache">
           {cache.length ? (
             <EChart
               option={cacheChart}
@@ -161,7 +155,7 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
               label="Cache hit rate by app"
               onClick={(p) => {
                 const a = data.spend.find((r) => r.appName === p.name)?.app;
-                if (a) set("app", a);
+                if (a) pick({ app: a });
               }}
             />
           ) : (
@@ -170,11 +164,7 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
         </Card>
       </div>
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <Card
-          title="What to look at"
-          subtitle="Largest lines in a waste category, with every signal"
-          id="wa-items"
-        >
+        <Card title="Flagged lines" id="wa-items">
           <div
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
             tabIndex={0}
@@ -188,6 +178,7 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
                   <Th>Channel · model</Th>
                   <Th>Signals</Th>
                   <Th right>Spend</Th>
+                  <ThAction />
                 </tr>
               </thead>
               <tbody>
@@ -195,25 +186,25 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
                   const [teamEnv, app, channel = "", model, attribution, retired, env] = k.split("|");
                   const row = { attribution, retired: retired === "true", env } as SpendRow;
                   return (
-                    <tr key={k}>
+                    <ClickRow
+                      key={k}
+                      onSelect={() => pick({ teamEnv: teamEnv || null, app: appIdOf.get(app ?? "") || null })}
+                      label={`Filter to ${teamEnv} ${app}`}
+                    >
                       <Td strong>{teamEnv}</Td>
                       <Td>{app}</Td>
                       <Td>
                         {channelLabel(channel)} · {model}
                       </Td>
                       <Td>
-                        <span className="flex flex-wrap gap-1">
-                          {CATS.filter((c) => CATEGORIES[c].test(row)).map((c) => (
-                            <Badge key={c} tone={CATEGORIES[c].tone}>
-                              {CATEGORIES[c].name}
-                            </Badge>
-                          ))}
-                        </span>
+                        {CATS.filter((c) => CATEGORIES[c].test(row))
+                          .map((c) => CATEGORIES[c].name)
+                          .join(" · ")}
                       </Td>
                       <Td right strong>
                         {usd(v.usd)}
                       </Td>
-                    </tr>
+                    </ClickRow>
                   );
                 })}
               </tbody>
@@ -221,20 +212,28 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
             {items.length === 0 && <Empty>Nothing to flag</Empty>}
           </div>
         </Card>
-        <Card title="Savings opportunities" subtitle="Same model, cheaper channel" id="wa-save">
-          <ul className="grid gap-2">
+        <Card title="Cheaper channels" id="wa-save">
+          {opportunities.length === 0 && <Empty>No cheaper channel for the models used here</Empty>}
+          <ul className="-mx-2 divide-y divide-border/60">
             {opportunities.map((s) => (
-              <li
-                key={s.model}
-                className="flex items-center justify-between rounded-md border border-border p-3 text-sm"
-              >
-                <span>
-                  <b className="text-foreground">{s.model}</b>: move to {channelLabel(s.best.channel)}
-                </span>
-                <Badge tone="good">save {usd(s.save)}</Badge>
+              <li key={s.model}>
+                <button
+                  type="button"
+                  onClick={() => pick({ model: s.model })}
+                  className="group/row flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-sm outline-none hover:bg-black/[0.03] focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="font-medium text-foreground">{s.model}</span>
+                    <span className="text-muted-foreground"> on {channelLabel(s.best.channel)}</span>
+                  </span>
+                  <span className="shrink-0 font-medium text-good tabular-nums">Save {usd(s.save)}</span>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground/60 group-hover/row:text-foreground"
+                    aria-hidden
+                  />
+                </button>
               </li>
             ))}
-            {opportunities.length === 0 && <Empty>No cheaper channel for the models used here</Empty>}
           </ul>
         </Card>
       </div>

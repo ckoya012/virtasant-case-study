@@ -2,12 +2,12 @@
 
 import { matches } from "@/lib/cube";
 import { monthLabel, pct, usd } from "@/lib/format";
-import { Card, DataTable, Empty, Kpi, KpiRow, Select, Td, Th } from "../blocks";
+import { Card, ClickRow, DataTable, Empty, Kpi, KpiRow, Select, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, PALETTE, STATUS } from "../echart";
 import { pickMonth } from "./common";
 
-export function BudgetsView({ data, filters, latest, set }: ViewProps) {
+export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
   const rows = data.budget.filter((b) => matches(b, filters.dims));
   const months = [...new Set(rows.map((b) => b.month))].sort();
   const month = pickMonth(filters, months, latest);
@@ -118,11 +118,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
         />
       </div>
       <KpiRow>
-        <Kpi
-          label={`Budget · ${monthLabel(month)}`}
-          value={usd(budget)}
-          hint={`${now.filter((b) => b.budget > 0).length} team envs with a budget`}
-        />
+        <Kpi label={`Budget · ${monthLabel(month)}`} value={usd(budget)} />
         <Kpi
           label="Spend so far"
           value={usd(spent)}
@@ -156,7 +152,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
             option={bullet}
             height={Math.max(220, now.length * 34)}
             label="Budget against spend and forecast per team env"
-            onClick={(p) => p.name && set("teamEnv", p.name)}
+            onClick={(p) => p.name && pick({ teamEnv: p.name })}
           />
         ) : (
           <Empty>No budgets for {monthLabel(month)}</Empty>
@@ -171,12 +167,8 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
           )}
         </Card>
         <Card
-          title="Budget runway"
-          subtitle={
-            isCurrent
-              ? "Days until each budget runs out at the current daily rate"
-              : "Runway applies to the current month"
-          }
+          title="Days of budget left"
+          subtitle={isCurrent ? undefined : "For the current month only"}
           id="bu-runway"
         >
           {runway.length ? (
@@ -187,11 +179,16 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
                   <Th right>Per day</Th>
                   <Th right>Left</Th>
                   <Th right>Runs out in</Th>
+                  <ThAction />
                 </tr>
               </thead>
               <tbody>
                 {runway.map((r) => (
-                  <tr key={r.teamEnv}>
+                  <ClickRow
+                    key={r.teamEnv}
+                    onSelect={() => pick({ teamEnv: r.teamEnv })}
+                    label={`Filter to ${r.teamEnv}`}
+                  >
                     <Td strong>{r.teamEnv}</Td>
                     <Td right>{usd(r.daily)}</Td>
                     <Td right>{usd(r.budget - r.spend)}</Td>
@@ -204,7 +201,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
                           : "—"}
                       </span>
                     </Td>
-                  </tr>
+                  </ClickRow>
                 ))}
               </tbody>
             </DataTable>

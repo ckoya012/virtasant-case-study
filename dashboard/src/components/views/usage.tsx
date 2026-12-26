@@ -2,7 +2,7 @@
 
 import { change, group, slice, sum } from "@/lib/cube";
 import { num, pct } from "@/lib/format";
-import { Card, ChartPicker, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
+import { Card, ChartPicker, ClickRow, Empty, Kpi, KpiRow, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart } from "../echart";
 import { series, stackedOption, tokensOf } from "./common";
@@ -15,7 +15,7 @@ const TOKEN_TYPE = {
   other: "Other",
 } as const;
 
-export function UsageView({ data, filters, win, cmp, set }: ViewProps) {
+export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
   const typesKind = filters.charts["us-types"] ?? "area";
   const reqKind = filters.charts["us-req"] ?? "bar";
   const usage = slice(data.usage, win, filters.dims);
@@ -73,6 +73,7 @@ export function UsageView({ data, filters, win, cmp, set }: ViewProps) {
       total: (r) => r.input + r.cached + r.cacheWrite + r.output,
     }).entries(),
   ].sort((a, b) => b[1].total - a[1].total);
+  const appId = new Map(usage.map((r) => [r.appName, r.app]));
 
   return (
     <div className="grid gap-4">
@@ -87,7 +88,7 @@ export function UsageView({ data, filters, win, cmp, set }: ViewProps) {
           label="Requests"
           value={num(requests)}
           delta={change(requests, requests0)}
-          hint="direct vendors (usage APIs)"
+          hint="OpenAI and Claude only"
         />
         <Kpi
           label="Tokens per request"
@@ -98,12 +99,11 @@ export function UsageView({ data, filters, win, cmp, set }: ViewProps) {
         <Kpi
           label="Cache hit rate"
           value={pct(input + cached ? cached / (input + cached) : null)}
-          hint="cached ÷ all input tokens (usage APIs)"
+          info="Cached input tokens as a share of all input tokens, from the usage APIs"
         />
       </KpiRow>
       <Card
         title="Tokens by type"
-        subtitle="Uncached input, cached input, cache writes and output"
         id="us-types"
         actions={
           <ChartPicker value={typesKind} onChange={(v) => set("chart-us-types", v === "area" ? null : v)} />
@@ -122,7 +122,6 @@ export function UsageView({ data, filters, win, cmp, set }: ViewProps) {
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card
           title="Requests by app"
-          subtitle="Usage APIs (OpenAI, Claude); cloud channels don't report requests yet"
           id="us-req"
           actions={
             <ChartPicker value={reqKind} onChange={(v) => set("chart-us-req", v === "bar" ? null : v)} />
@@ -138,7 +137,7 @@ export function UsageView({ data, filters, win, cmp, set }: ViewProps) {
             <Empty>No request data</Empty>
           )}
         </Card>
-        <Card title="Efficiency by app" subtitle="Verbose prompts or answers show up here" id="us-eff">
+        <Card title="Tokens per request by app" id="us-eff">
           <div
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
             tabIndex={0}
@@ -152,21 +151,26 @@ export function UsageView({ data, filters, win, cmp, set }: ViewProps) {
                   <Th right>Tokens / request</Th>
                   <Th right>Output ÷ input</Th>
                   <Th right>Cache hit</Th>
+                  <ThAction />
                 </tr>
               </thead>
               <tbody>
                 {apps.map(([a, v]) => (
-                  <tr key={a}>
+                  <ClickRow
+                    key={a}
+                    onSelect={() => pick({ app: appId.get(a) ?? a })}
+                    label={`Filter to ${a}`}
+                  >
                     <Td strong>{a}</Td>
                     <Td right>{num(v.requests)}</Td>
                     <Td right>{v.requests ? num(v.total / v.requests) : "—"}</Td>
                     <Td right>{v.input + v.cached ? (v.output / (v.input + v.cached)).toFixed(2) : "—"}</Td>
                     <Td right>{pct(v.input + v.cached ? v.cached / (v.input + v.cached) : null, 0)}</Td>
-                  </tr>
+                  </ClickRow>
                 ))}
               </tbody>
             </table>
-            {apps.length === 0 && <Empty>No usage-API data in this slice</Empty>}
+            {apps.length === 0 && <Empty>No usage data</Empty>}
           </div>
         </Card>
       </div>

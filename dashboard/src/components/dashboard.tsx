@@ -28,8 +28,8 @@ import { decode } from "@/lib/columnar";
 import { withAttribution } from "@/lib/cube";
 import type { Payload } from "@/lib/dataset";
 import { comparison, type Filters, readFilters, VIEWS, type View, window } from "@/lib/filters";
-import { ago, channelLabel, dayLabel, localTime } from "@/lib/format";
-import type { Dataset } from "@/lib/types";
+import { ago, channelLabel, dayLabel, localClock, localDayZone, localTime } from "@/lib/format";
+import type { Dataset, Dimension } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 import { FilterBar } from "./filter-bar";
@@ -55,6 +55,8 @@ export interface ViewProps {
   latest: string;
   set: (key: string, value: string | null) => void;
   setMany: (changes: Record<string, string | null>) => void;
+  /** Filter to these values, or clear them when they are already the filter (click again to undo). */
+  pick: (changes: Partial<Record<Dimension, string | null>>) => void;
 }
 
 const VIEW_COMPONENT: Record<View, (p: ViewProps) => React.ReactNode> = {
@@ -133,7 +135,22 @@ export function Dashboard({ payload }: { payload: Payload }) {
     globalThis.history.replaceState(null, "", `${pathname}?${next.toString()}`);
   };
   const set = (k: string, v: string | null) => setMany({ [k]: v });
-  const props: ViewProps = { data, filters, win, cmp, latest, set, setMany };
+  /**
+   * Click-to-filter from a chart, row or list: filters to the clicked values, and clicking the same
+   * thing again (every one of its dimensions already filtered to exactly that value) removes them.
+   */
+  const pick = (changes: Partial<Record<Dimension, string | null>>) => {
+    const entries = Object.entries(changes) as [Dimension, string | null][];
+    const set_ = entries.filter(([, v]) => v);
+    const already =
+      set_.length > 0 &&
+      set_.every(([d, v]) => {
+        const cur = filters.dims[d];
+        return cur?.length === 1 && cur[0] === v;
+      });
+    setMany(Object.fromEntries(entries.map(([d, v]) => [d, already ? null : v])));
+  };
+  const props: ViewProps = { data, filters, win, cmp, latest, set, setMany, pick };
   const Active = VIEW_COMPONENT[filters.view];
 
   const failing = raw.dq.filter((c) => c.status === "fail").length;
@@ -199,34 +216,28 @@ export function Dashboard({ payload }: { payload: Payload }) {
   const brand = (
     <div className="flex items-center gap-2.5">
       <Mark />
-      <div className="leading-tight">
-        <div className="text-[13px] font-semibold">Helias AI spend</div>
-        <div className="text-[11px] text-muted-foreground">Six channels, one ledger</div>
-      </div>
+      <div className="text-[13px] font-semibold leading-tight">Helias AI spend</div>
     </div>
   );
-  const dataStatus = {
-    tone: "good" as const,
-    text: `Live · updated ${now ? ago(freshest, now) : "…"}`,
-    title: freshest && now ? `Latest provider data landed ${localTime(freshest)}` : undefined,
-  };
+  // Freshness in the viewer's own clock and zone. Until the clock is known (server render and
+  // hydration) the same text is laid out invisibly, so nothing moves when it fills in.
+  const updated =
+    freshest && now
+      ? `Updated ${localClock(freshest)} ${localDayZone(freshest).split(", ")[1] ?? ""} · ${ago(freshest, now)}`
+      : null;
   // Backfilled mock history ends on a different day per provider (the day before its first real line).
   const mockThrough = raw.mock.map((m) => m.through).sort();
-  const mockStatus = mockThrough.length
-    ? {
-        tone: "warn" as const,
-        text: `Mock history through ${dayLabel(mockThrough.at(-1) as string)}`,
-        title: `Days up to these dates are backfilled mock data, real data after: ${raw.mock
-          .map((m) => `${channelLabel(m.provider)} ${dayLabel(m.through)}`)
-          .join(", ")}`,
-      }
-    : null;
+  // Checks show only when something needs attention (badges are for exceptions).
   const checks = failing
     ? { tone: "bad" as const, text: `${failing} quality check${failing > 1 ? "s" : ""} failing` }
-    : {
-        tone: warning || stale ? ("warn" as const) : ("good" as const),
-        text: `Checks pass${warning ? ` · ${warning} warning${warning > 1 ? "s" : ""}` : ""}${stale ? ` · ${stale} stale` : ""}`,
-      };
+    : warning || stale
+      ? {
+          tone: "warn" as const,
+          text: [warning && `${warning} check warning${warning > 1 ? "s" : ""}`, stale && `${stale} stale`]
+            .filter(Boolean)
+            .join(" · "),
+        }
+      : null;
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -240,11 +251,7 @@ export function Dashboard({ payload }: { payload: Payload }) {
         <aside className="hidden border-r border-border/70 bg-sidebar lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
           <div className="px-5 pb-6 pt-5">{brand}</div>
           {nav}
-          <div className="mt-auto px-5 pb-5 text-[11px] leading-relaxed text-muted-foreground">
-            All amounts in US dollars, billed.
-            <br />
-            List prices shown for context.
-          </div>
+          <div className="mt-auto px-5 pb-5 text-[11px] text-muted-foreground">Billed US dollars</div>
         </aside>
 
         <div className="min-w-0">
@@ -269,15 +276,24 @@ export function Dashboard({ payload }: { payload: Payload }) {
                   {nav}
                 </SheetContent>
               </Sheet>
-              <div>
-                <h1 className="text-display">{VIEWS[filters.view]}</h1>
-                <p className="mt-1 text-[13px] text-muted-foreground">{QUESTION[filters.view]}</p>
-              </div>
+              <h1 className="text-display">{VIEWS[filters.view]}</h1>
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <Status {...dataStatus} />
-              {mockStatus && <Status {...mockStatus} />}
-              <Status {...checks} />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground">
+              <span
+                title={freshest && now ? `Latest provider data landed ${localTime(freshest)}` : undefined}
+              >
+                {updated ?? <span className="invisible">Updated 00:00 AM EST · 00m ago</span>}
+              </span>
+              {mockThrough.length > 0 && (
+                <span
+                  title={`Days up to these dates are backfilled mock data, real data after: ${raw.mock
+                    .map((m) => `${channelLabel(m.provider)} ${dayLabel(m.through)}`)
+                    .join(", ")}`}
+                >
+                  Mock history through {dayLabel(mockThrough.at(-1) as string)}
+                </span>
+              )}
+              {checks && <Status {...checks} />}
             </div>
           </header>
           {data.error && (
@@ -317,32 +333,10 @@ const ICON: Record<View, LucideIcon> = {
   explore: Table2,
   ask: MessageSquareText,
 };
-/** What each view answers, under its title (wayfinding: where am I, what is this for). */
-const QUESTION: Record<View, string> = {
-  overview: "What we spend on AI, against budget, and who owns it.",
-  breakdown: "Spend by any team, app, model or channel, month by month.",
-  drivers: "Why spend moved: volume, mix, price, new and stopped.",
-  patterns: "When spend happens: by day of the week, day of the month and month.",
-  budgets: "Each team's month against its budget, and when it runs out.",
-  usage: "Tokens and requests, and how efficiently each app uses them.",
-  channels: "The same model through different channels, priced per million tokens.",
-  waste: "Spend with no owner, on retired keys or in non-prod, and cheaper channels.",
-  attribution: "How every dollar was tied to an app, and what still needs an owner.",
-  trust: "Whether the numbers hold: reconciliation, quality checks, freshness.",
-  explore: "A free pivot over every line, with CSV export.",
-  ask: "Questions in plain words, answered from the lake with the SQL and sources shown.",
-};
-
-function Status({ tone, text, title }: { tone: "good" | "warn" | "bad"; text: string; title?: string }) {
+function Status({ tone, text, title }: { tone: "warn" | "bad"; text: string; title?: string }) {
   return (
     <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground" title={title}>
-      <span
-        aria-hidden
-        className={cn(
-          "size-2 rounded-full",
-          tone === "good" ? "bg-good" : tone === "warn" ? "bg-warn" : "bg-bad",
-        )}
-      />
+      <span aria-hidden className={cn("size-2 rounded-full", tone === "warn" ? "bg-warn" : "bg-bad")} />
       {text}
     </span>
   );

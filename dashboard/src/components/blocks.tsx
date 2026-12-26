@@ -8,6 +8,7 @@ import {
   ChartColumnStacked,
   ChartLine,
   ChartPie,
+  ChevronRight,
   Info,
   type LucideIcon,
   Percent,
@@ -152,7 +153,8 @@ export function Kpi({
   return (
     <div className="flex min-w-0 flex-[1_1_11rem] flex-col gap-1 bg-card px-5 py-4">
       <div className="flex items-start gap-1.5 text-[13px] leading-snug text-muted-foreground">
-        {tone !== "neutral" && (
+        {/* A dot only when the figure needs attention: good is the normal state, not an exception. */}
+        {(tone === "warn" || tone === "bad") && (
           <span aria-hidden className={cn("mt-[0.45em] size-1.5 shrink-0 rounded-full", DOT[tone])} />
         )}
         {/* Wraps rather than truncates: a label is the figure's meaning. */}
@@ -305,6 +307,53 @@ export function Th({ children, right = false }: { children: ReactNode; right?: b
     >
       {children}
     </TableHead>
+  );
+}
+
+/**
+ * A table row that opens something (usually: filter the dashboard to it). The whole row is the
+ * mouse target, with a hover tint and a trailing chevron; the chevron is a real button, so the
+ * row is reachable by keyboard and named for screen readers. Tables with these rows end their
+ * header with <ThAction />.
+ */
+export function ClickRow({
+  onSelect,
+  label,
+  children,
+}: {
+  onSelect: () => void;
+  /** What selecting does, e.g. "Filter to care-bot". */
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <tr onClick={onSelect} className="group/row cursor-pointer hover:bg-black/[0.03]">
+      {children}
+      <td className="w-8 border-b border-border/60 py-2 pl-2 text-right">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect();
+          }}
+          aria-label={label}
+          className="inline-grid size-6 place-items-center rounded-md text-muted-foreground/60 outline-none group-hover/row:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ChevronRight className="size-4" aria-hidden />
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+/** The empty header cell above ClickRow's chevrons. */
+export function ThAction() {
+  return (
+    // relative: the sr-only label is absolutely positioned and must stay inside the table's
+    // scroll box, or it widens the page.
+    <th scope="col" className="relative w-8">
+      <span className="sr-only">Open</span>
+    </th>
   );
 }
 

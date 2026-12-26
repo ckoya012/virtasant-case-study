@@ -3,7 +3,7 @@
 import { matches } from "@/lib/cube";
 import { channelLabel, monthLabel, num, perM, usd } from "@/lib/format";
 import type { MonthlyRow } from "@/lib/types";
-import { Badge, Card, Empty, Select, Td, Th } from "../blocks";
+import { Card, ClickRow, Empty, Select, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, STATUS } from "../echart";
 import { decomposition, pickMonth, verdict } from "./common";
@@ -14,7 +14,7 @@ const driverOf = (r: MonthlyRow) => {
   return Math.abs(r.price) > Math.abs(r.volume) ? "price" : "volume";
 };
 
-export function DriversView({ data, filters, latest, set }: ViewProps) {
+export function DriversView({ data, filters, latest, set, pick }: ViewProps) {
   const rows = data.monthly.filter((r) => matches(r, filters.dims));
   const months = [...new Set(data.monthly.map((r) => r.month))].sort();
   const month = pickMonth(filters, months, latest);
@@ -151,8 +151,7 @@ export function DriversView({ data, filters, latest, set }: ViewProps) {
   return (
     <div className="grid gap-4">
       <Card
-        title="Why did spend change?"
-        subtitle="Exact month-over-month bridge from gold.spend_monthly: the bars add up to the change"
+        title="Change from last month"
         id="dr-bridge"
         actions={
           <Select
@@ -172,39 +171,17 @@ export function DriversView({ data, filters, latest, set }: ViewProps) {
         {these.length ? (
           <EChart option={waterfall} height={320} label="Spend bridge from previous month to this month" />
         ) : (
-          <Empty>No monthly data for this slice</Empty>
+          <Empty>No monthly data</Empty>
         )}
-        <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-muted-foreground md:grid-cols-3">
-          <div>
-            <dt className="inline font-medium text-foreground">Volume</dt>{" "}
-            <dd className="inline">more or fewer tokens at last month's blended price</dd>
-          </div>
-          <div>
-            <dt className="inline font-medium text-foreground">Mix</dt>{" "}
-            <dd className="inline">the same work moved between cheaper and pricier models</dd>
-          </div>
-          <div>
-            <dt className="inline font-medium text-foreground">Price</dt>{" "}
-            <dd className="inline">the same model cost more or less per token</dd>
-          </div>
-          <div>
-            <dt className="inline font-medium text-foreground">New / Stopped</dt>{" "}
-            <dd className="inline">model-channel-app combinations that started or ended</dd>
-          </div>
-        </dl>
       </Card>
-      <Card title="Monthly trend" subtitle="Spend against tokens and blended price" id="dr-trend">
+      <Card title="Spend, tokens and price by month" id="dr-trend">
         {trend.length ? (
           <EChart option={trendChart} height={280} label="Monthly spend, tokens and price" />
         ) : (
           <Empty>No months</Empty>
         )}
       </Card>
-      <Card
-        title={`Biggest movers in ${monthLabel(month)}`}
-        subtitle="Per channel × team env × app × model, against the previous month"
-        id="dr-movers"
-      >
+      <Card title={`Largest changes in ${monthLabel(month)}`} id="dr-movers">
         <div
           // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
           tabIndex={0}
@@ -221,36 +198,27 @@ export function DriversView({ data, filters, latest, set }: ViewProps) {
                 <Th right>Volume</Th>
                 <Th right>Price</Th>
                 <Th>Driver</Th>
+                <ThAction />
               </tr>
             </thead>
             <tbody>
               {movers.map((r) => {
                 const drv = driverOf(r);
                 return (
-                  <tr key={`${r.channel}|${r.teamEnv}|${r.app}|${r.model}`}>
+                  <ClickRow
+                    key={`${r.channel}|${r.teamEnv}|${r.app}|${r.model}`}
+                    onSelect={() => pick({ app: r.app || null, model: r.model })}
+                    label={`Filter to ${r.appName} on ${r.model}`}
+                  >
                     <Td strong>{r.appName}</Td>
                     <Td>{r.model}</Td>
                     <Td>{channelLabel(r.channel)}</Td>
                     <Td right>{usd(r.prevUsd)}</Td>
                     <Td right>{usd(r.usd)}</Td>
-                    <Td right>{usd(r.volume)}</Td>
-                    <Td right>{usd(r.price)}</Td>
-                    <Td>
-                      <Badge
-                        tone={
-                          drv === "new"
-                            ? "info"
-                            : drv === "stopped"
-                              ? "neutral"
-                              : drv === "price"
-                                ? "warn"
-                                : "good"
-                        }
-                      >
-                        {drv}
-                      </Badge>
-                    </Td>
-                  </tr>
+                    <Td right>{usd(cents(r.volume))}</Td>
+                    <Td right>{usd(cents(r.price))}</Td>
+                    <Td>{drv}</Td>
+                  </ClickRow>
                 );
               })}
             </tbody>
@@ -261,6 +229,9 @@ export function DriversView({ data, filters, latest, set }: ViewProps) {
     </div>
   );
 }
+
+/** A driver under half a cent is rounding left over from the split: show it as zero. */
+const cents = (v: number) => (Math.abs(v) < 0.005 ? 0 : v);
 
 /** The running month is compared with a whole one: say so, or a falling bar reads as a real drop. */
 function partialNote(month: string, latest: string): string | null {

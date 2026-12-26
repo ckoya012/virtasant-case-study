@@ -201,7 +201,6 @@ export function FilterBar({ data, filters, set, setMany, win, cmp }: ViewProps) 
       <span aria-hidden className="mx-1 hidden h-5 w-px bg-border sm:block" />
 
       <AddFilter
-        activeCount={active.length}
         optionsFor={optionsFor}
         selected={(dim) => filters.dims[dim] ?? []}
         label={label}
@@ -240,14 +239,12 @@ export function FilterBar({ data, filters, set, setMany, win, cmp }: ViewProps) 
 
 /** "+ Filter": pick a dimension (grouped, searchable), then its values, in one popover. */
 function AddFilter({
-  activeCount,
   optionsFor,
   selected,
   label,
   hint,
   onChange,
 }: {
-  activeCount: number;
   optionsFor: (dim: Dimension) => () => FacetOption[];
   selected: (dim: Dimension) => string[];
   label: (dim: Dimension, v: string) => string;
@@ -272,7 +269,6 @@ function AddFilter({
         >
           <ListFilter className="text-muted-foreground" aria-hidden />
           Filter
-          {activeCount === 0 && <span className="text-muted-foreground">by team, app, model…</span>}
         </Button>
       </PopoverTrigger>
       <PopoverContent

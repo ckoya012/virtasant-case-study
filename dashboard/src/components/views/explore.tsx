@@ -109,7 +109,7 @@ export function ExploreView({ data, filters, win }: ViewProps) {
     <Card
       id="ex-pivot"
       title="Explore"
-      subtitle={`${sorted.length} rows from ${spend.length} gold rows · total ${usd(grand)}`}
+      subtitle={`Total ${usd(grand)}`}
       actions={
         <Button variant="outline" size="sm" onClick={exportCsv}>
           <Download aria-hidden /> Export CSV
