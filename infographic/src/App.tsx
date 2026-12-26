@@ -1,56 +1,42 @@
-import { useState } from "react";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { Architecture } from "@/sections/architecture";
-import { Attribution } from "@/sections/attribution";
-import { Decisions } from "@/sections/decisions";
-import { Drivers } from "@/sections/drivers";
-import { Gallery } from "@/sections/gallery";
-import { Growth } from "@/sections/growth";
-import { Hero } from "@/sections/hero";
+import { AS_OF } from "@/data/lake";
+import { Answers } from "@/sections/answers";
+import { Problem, Proposal } from "@/sections/hero";
+import { Live } from "@/sections/live";
 import { DataModel } from "@/sections/model";
-import { Models } from "@/sections/models";
-import { Org } from "@/sections/org";
+import { Decisions, Watch } from "@/sections/next";
+import { Owners } from "@/sections/owners";
 import { Sources } from "@/sections/sources";
 import { Trust } from "@/sections/trust";
-import { Watchouts } from "@/sections/watchouts";
 
+/** In the order of the talk: the problem, the design from data to tables, the answers, then why to believe them. */
 const NAV = [
-  ["sources", "Sources"],
+  ["top", "Problem"],
   ["architecture", "Architecture"],
+  ["live", "In AWS"],
+  ["sources", "Sources"],
   ["model", "Data model"],
-  ["org", "Org & naming"],
-  ["attribution", "Attribution"],
-  ["same-model", "Same model"],
-  ["trust", "Trust"],
-  ["drivers", "Drivers"],
-  ["dashboard", "Dashboard"],
+  ["owners", "Attribution"],
+  ["answers", "Answers"],
+  ["trust", "Data checks"],
+  ["watch", "Risks"],
   ["decisions", "Decisions"],
-  ["watchouts", "Watch-outs"],
-  ["growth", "Growth"],
 ] as const;
 
 export default function App() {
-  const [active, setActive] = useState<string>("");
   return (
-    <TooltipProvider delayDuration={150}>
-      <a href="#sources" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-hm-red focus:px-3 focus:py-2 focus:text-white">
+    <>
+      <a href="#top" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-full focus:bg-hm-red focus:px-4 focus:py-2 focus:text-white">
         Skip to content
       </a>
-      <nav aria-label="Sections" className="no-print sticky top-0 z-40 border-b border-border bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1280px] items-center gap-6 px-6">
-          <a href="#top" className="flex shrink-0 items-center gap-2 py-3 font-bold tracking-tight">
-            <span className="grid size-6 place-items-center bg-hm-red font-mono text-[11px] text-white">AI</span>
+      <nav aria-label="Sections" className="no-print sticky top-0 z-40 bg-white">
+        <div className="wrap flex h-14 items-center gap-8">
+          <a href="#top" className="text-xl font-bold tracking-tight text-hm-red">
             Helias
           </a>
-          <ul className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+          <ul className="flex gap-6 overflow-x-auto [scrollbar-width:none]">
             {NAV.map(([id, label]) => (
               <li key={id}>
-                <a
-                  href={`#${id}`}
-                  onClick={() => setActive(id)}
-                  aria-current={active === id ? "true" : undefined}
-                  className="block whitespace-nowrap border-b-2 border-transparent px-2 py-3.5 text-sm text-muted-foreground transition-colors hover:text-hm-ink aria-[current=true]:border-hm-red aria-[current=true]:text-hm-ink"
-                >
+                <a href={`#${id}`} className="block whitespace-nowrap py-4 text-[15px] font-medium hover:text-hm-red">
                   {label}
                 </a>
               </li>
@@ -58,32 +44,26 @@ export default function App() {
           </ul>
         </div>
       </nav>
-      <Hero />
       <main>
+        <Problem />
+        <Proposal />
+        <Live />
         <Sources />
-        <Architecture />
         <DataModel />
-        <Org />
-        <Attribution />
-        <Models />
+        <Owners />
+        <Answers />
         <Trust />
-        <Drivers />
-        <Gallery />
+        <Watch />
         <Decisions />
-        <Watchouts />
-        <Growth />
       </main>
-      <footer className="bg-hm-ink py-12 text-white">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-end justify-between gap-6 px-6">
-          <div>
-            <p className="text-3xl font-bold">
-              Helias AI spend<span className="text-hm-red">.</span>
-            </p>
-            <p className="mt-1 text-sm text-white/60">Virtasant case study · Charita Koya · December 2026</p>
-          </div>
-          <p className="max-w-md text-sm text-white/60">Helias is fictional. The clouds, bills, names and pipeline are real. No account identifiers in this page.</p>
+      <footer className="bg-hm-red py-16 text-white">
+        <div className="wrap flex flex-wrap items-end justify-between gap-8">
+          <p className="display text-5xl md:text-7xl">Helias AI spend</p>
+          <p className="max-w-sm">
+            Virtasant case study by Charita Koya. Helias is a fictional retailer. Figures were read from the lake on {AS_OF}. Nearly all are mock history; real spend so far is under $1.
+          </p>
         </div>
       </footer>
-    </TooltipProvider>
+    </>
   );
 }

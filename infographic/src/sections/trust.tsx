@@ -1,131 +1,75 @@
-import { ArrowRight, CalendarCheck, FileClock, History } from "lucide-react";
+import { Equal } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Section } from "@/components/section";
-import { CHANNELS, GX_FRAMES, SOURCES } from "@/data/content";
+import { CHECKS } from "@/data/content";
+import { RECONCILED } from "@/data/lake";
 
-const STATUSES = [
-  { s: "match", c: "bg-white text-hm-ink" },
-  { s: "mismatch", c: "bg-hm-red text-white" },
-  { s: "one-sided", c: "border border-hm-red text-hm-red" },
-  { s: "provisional", c: "bg-hm-sand text-hm-grey" },
-];
+const n = (v: number) => v.toLocaleString("en-US");
 
 export function Trust() {
-  const total = GX_FRAMES.reduce((n, f) => n + f.count, 0);
   return (
-    <Section id="trust" index="07 · TRUST" title="Checked before anyone reads it" lede="Great Expectations validates every refresh. Billing stays the record; usage cross-checks." tone="ink">
-      <div className="grid gap-10 lg:grid-cols-[0.9fr_2fr]">
-        <div className="flex flex-col justify-between border border-white/15 p-6">
-          <div className="flex items-center gap-3">
-            <span className="grid size-12 place-items-center bg-hm-red font-mono text-lg font-bold">GX</span>
-            <span className="text-lg font-semibold leading-tight">Great Expectations (GX) 1.25</span>
+    <Section id="trust" title="How the numbers are checked" lede="If usage and the bill disagree, the bill stands and the gap is flagged." tone="ink">
+      <div className="grid gap-5 lg:grid-cols-2">
+        <article className="flex min-w-0 flex-col rounded-3xl bg-white p-6 text-hm-ink md:p-9">
+          <h3 className="text-2xl font-semibold tracking-tight">Usage against the bill, daily</h3>
+          <div className="my-8 grid flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-center md:gap-4 [&>*]:self-center">
+            {["Usage API", "Bill"].map((s, i) => (
+              <div key={s} className={`rounded-2xl px-2 py-8 ${i ? "order-3 bg-hm-ink text-white" : "bg-hm-sand"}`}>
+                <span className="flex justify-center gap-1.5 md:gap-3">
+                  {(["logos:openai-icon", "logos:claude-icon"] as const).map((l) => (
+                    <span key={l} className="grid size-10 place-items-center rounded-full bg-white">
+                      <Logo name={l} className="size-6" />
+                    </span>
+                  ))}
+                </span>
+                <span className="mt-3 block text-lg font-semibold">{s}</span>
+              </div>
+            ))}
+            <div className="order-2">
+              <Equal className="mx-auto size-10 text-hm-red" strokeWidth={3} aria-hidden />
+              <span className="font-semibold">within 2%</span>
+            </div>
           </div>
-          <p className="mt-8 text-8xl font-bold tabular-nums">{total}</p>
-          <p className="font-mono text-xs uppercase tracking-widest text-white/60">expectations · 10 checks · 8 frames</p>
-          <p className="mt-6 text-sm text-white/70">All passing in production. A failure fails the refresh and alarms.</p>
-        </div>
-        <div className="grid gap-px bg-white/15 sm:grid-cols-2 xl:grid-cols-4">
-          {GX_FRAMES.map((f) => (
-            <div key={f.frame} className="flex flex-col bg-hm-ink p-4">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase tracking-widest text-white/50">{f.kind}</span>
-                <span className={`font-mono text-[10px] uppercase ${f.warn ? "text-hm-red" : "text-white/50"}`}>{f.warn ? "warn" : "fail"}</span>
-              </div>
-              <p className="mt-2 font-mono text-sm font-semibold">{f.frame}</p>
-              <div className="mt-3 flex flex-wrap gap-1" aria-label={`${f.count} expectations`}>
-                {Array.from({ length: f.count }, (_, i) => (
-                  <span key={i} className={`size-2.5 ${f.warn ? "bg-hm-red" : "bg-white"}`} />
-                ))}
-              </div>
-              <ul className="mt-auto space-y-0.5 pt-4">
-                {f.checks.map((c) => (
-                  <li key={c} className="truncate font-mono text-[10.5px] text-white/60">
-                    {c}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </div>
+          <p className="mt-auto text-4xl font-semibold tracking-tight md:text-5xl">
+            {n(RECONCILED.match)} of {n(RECONCILED.settled)} agree
+          </p>
+          <p className="mt-2">The other {RECONCILED.settled - RECONCILED.match} are errors I planted in the mock history.</p>
+        </article>
 
-      <h3 className="mt-16 text-2xl font-bold">When two sources disagree</h3>
-      <div className="mt-6 grid items-center gap-4 md:grid-cols-[1fr_auto_1fr_auto_2fr]">
-        <div className="flex flex-col gap-2">
-          {[
-            ["Usage application programming interface (API)", "tokens · requests"],
-            ["Billing API", "money of record"],
-          ].map(([h, d]) => (
-            <div key={h} className="flex items-center gap-3 border border-white/20 p-3">
-              <Logo name="logos:openai-icon" className="size-6 rounded-full bg-white p-0.5" />
-              <Logo name="logos:claude-icon" className="size-6 rounded-full bg-white p-0.5" />
-              <span>
-                <span className="block font-semibold">{h}</span>
-                <span className="text-xs text-white/60">{d}</span>
-              </span>
-            </div>
-          ))}
-        </div>
-        <ArrowRight className="mx-auto size-8 text-hm-red" aria-hidden />
-        <div className="border-2 border-hm-red p-5 text-center">
-          <p className="font-mono text-3xl font-bold">±2%</p>
-          <p className="text-xs text-white/60">per day × team env × model</p>
-        </div>
-        <ArrowRight className="mx-auto size-8 text-hm-red" aria-hidden />
-        <div className="flex flex-wrap gap-2">
-          {STATUSES.map(({ s, c }) => (
-            <span key={s} className={`px-3 py-2 font-mono text-sm ${c}`}>
-              {s}
-            </span>
-          ))}
-          <p className="w-full text-sm text-white/60">Billing is never replaced by usage.</p>
-        </div>
-      </div>
-
-      <div className="mt-16 grid gap-10 lg:grid-cols-2">
-        <div>
-          <h3 className="text-2xl font-bold">Freshness service-level agreement (SLA)</h3>
-          <div className="mt-5 space-y-3">
-            {CHANNELS.map((c) => (
-              <div key={c.id} className="grid grid-cols-[130px_1fr_48px] items-center gap-3 text-sm">
-                <span className="flex items-center gap-2">
-                  <span className="grid size-6 place-items-center rounded-full bg-white">
-                    <Logo name={c.logo} className="size-4" />
-                  </span>
+        <article className="flex min-w-0 flex-col rounded-3xl bg-white p-6 text-hm-ink md:p-9">
+          <h3 className="text-2xl font-semibold tracking-tight">29 checks after every refresh</h3>
+          <ul className="mt-8 space-y-4">
+            {CHECKS.map((c) => (
+              <li key={c.name} className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-5 gap-y-1.5 sm:grid-cols-[250px_1fr]">
+                <span className="flex flex-wrap gap-1" aria-hidden>
+                  {Array.from({ length: c.n }, (_, i) => (
+                    <span key={i} className="size-3 rounded-full bg-hm-ink" />
+                  ))}
+                </span>
+                <span className="font-medium">
+                  <span className="sr-only">{c.n}: </span>
                   {c.name}
                 </span>
-                <div className="h-3 bg-white/10">
-                  <div className="h-full bg-white" style={{ width: `${(SOURCES[c.id].sla / 100) * 100}%` }} />
-                </div>
-                <span className="text-right font-mono text-xs">{SOURCES[c.id].sla} h</span>
-              </div>
-            ))}
-            <div className="grid grid-cols-[130px_1fr_48px] items-center gap-3 text-sm">
-              <span>Foreign exchange (FX) rates</span>
-              <div className="h-3 bg-white/10">
-                <div className="h-full bg-hm-red" style={{ width: "100%" }} />
-              </div>
-              <span className="text-right font-mono text-xs">100 h</span>
-            </div>
-          </div>
-        </div>
-        <div>
-          <h3 className="text-2xl font-bold">Month close</h3>
-          <ol className="mt-5 grid grid-cols-3 gap-px bg-white/15">
-            {[
-              { icon: FileClock, t: "Month ends", d: "provisional" },
-              { icon: CalendarCheck, t: "Day 10", d: "closed, frozen" },
-              { icon: History, t: "Later change", d: "restatement logged + alarm" },
-            ].map(({ icon: Icon, t, d }) => (
-              <li key={t} className="bg-hm-ink p-4">
-                <Icon className="size-7 text-hm-red" aria-hidden />
-                <p className="mt-3 font-semibold">{t}</p>
-                <p className="text-xs text-white/60">{d}</p>
               </li>
             ))}
-          </ol>
-        </div>
+          </ul>
+          <p className="mt-auto pt-8">Run with Great Expectations. A failure raises an alarm but does not hold back the dashboard yet.</p>
+        </article>
       </div>
+
+      <h3 className="mt-20 text-2xl font-semibold tracking-tight md:text-3xl">How a month closes</h3>
+      <ol className="mt-8 grid gap-8 md:grid-cols-3">
+        {[
+          ["Month ends", "Bills are still settling"],
+          ["Day 10", "The month is frozen"],
+          ["Later corrections", "Logged beside the frozen number, with an alarm"],
+        ].map(([t, d]) => (
+          <li key={t}>
+            <span className="block text-xl font-semibold">{t}</span>
+            {d}
+          </li>
+        ))}
+      </ol>
     </Section>
   );
 }

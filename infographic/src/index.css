@@ -3,8 +3,6 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 
-@custom-variant dark (&:is(.dark *));
-
 @theme inline {
     --color-hm-red: #e50010;
     --color-hm-ink: #222222;
@@ -12,12 +10,8 @@
     --color-hm-sand: #f4f1ec;
     --color-hm-stone: #d6cfc6;
     --color-hm-grey: #6b6560;
-    --color-tier-landing: #d6cfc6;
-    --color-tier-bronze: #a9764f;
-    --color-tier-silver: #9aa0a6;
-    --color-tier-gold: #c9a227;
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: 'Geist Variable', 'Helvetica Neue', Arial, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -94,40 +88,6 @@
     --sidebar-ring: #e50010;
 }
 
-.dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -143,9 +103,28 @@
     }
 }
 @layer base {
-  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body { font-size: 1.0625rem; line-height: 1.5; -webkit-font-smoothing: antialiased; }
   ::selection { background: #e50010; color: #fff; }
+  :focus-visible { outline: 3px solid #e50010; outline-offset: 3px; }
+}
+
+@layer components {
+  .wrap { margin-inline: auto; width: 100%; max-width: 1720px; padding-inline: 20px; }
+  @media (min-width: 768px) { .wrap { padding-inline: 32px; } }
+  .display { font-weight: 650; letter-spacing: -0.035em; line-height: 1.02; text-wrap: balance; }
+  .press { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .press:active { transform: scale(0.985); }
+  .fade { transition: opacity 220ms ease-out; }
+}
+
+/* Data moving along the architecture's lines. */
+.flow { stroke-dasharray: 0.1 22; animation: flow 1.6s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -44.2; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .flow { animation: none; }
+  .press:active { transform: none; }
 }
 @media print {
   .no-print { display: none !important; }

@@ -1,72 +1,76 @@
-import { Scale, Search, TrendingUp, Wallet } from "lucide-react";
+import { ArrowRight, ReceiptText } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { APPS, CHANNELS, TEAMS } from "@/data/content";
+import { CHANNELS } from "@/data/content";
+import { Architecture } from "@/sections/architecture";
 
-const QUESTIONS = [
-  { icon: Wallet, q: "What do we spend?", a: "by team, app, model", href: "#model" },
-  { icon: TrendingUp, q: "Why did it move?", a: "volume · mix · price", href: "#drivers" },
-  { icon: Scale, q: "Which channel is cheapest?", a: "$ / 1M tokens, same model", href: "#same-model" },
-  { icon: Search, q: "Where is the waste?", a: "no owner · retired keys", href: "#attribution" },
-];
+/** Leadership's questions from the brief, in the order sections/answers.tsx answers them. */
+const QUESTIONS = ["What are we spending?", "Is usage driving it up?", "Which channel has the best price?", "Where is the waste?"];
 
-export function Hero() {
-  const stats = [
-    ["6", "channels"],
-    [String(TEAMS.length), "teams"],
-    [String(APPS.length), "apps"],
-    ["4", "lake layers"],
-    ["29", "Great Expectations (GX) checks"],
-    ["5 min", "refresh"],
-  ];
+function Next() {
   return (
-    <header id="top" className="border-b border-border bg-white">
-      <div className="mx-auto grid max-w-[1280px] gap-12 px-6 pb-16 pt-20 lg:grid-cols-[1.25fr_1fr]">
-        <div>
-          <p className="font-mono text-xs font-semibold tracking-[0.2em] text-hm-red">VIRTASANT CASE STUDY · HELIAS</p>
-          <h1 className="mt-4 text-6xl font-bold leading-[0.95] tracking-tight md:text-8xl">
-            AI spend.
-            <br />
-            One view<span className="text-hm-red">.</span>
-          </h1>
-          <p className="mt-6 max-w-lg text-lg text-muted-foreground">
-            Every provider's own bill for artificial intelligence (AI), conformed into one model, checked on every refresh. Built and running.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            {CHANNELS.map((c) => (
-              <span key={c.id} className="flex items-center gap-2 border border-border bg-white px-3 py-2 text-sm font-medium">
-                <Logo name={c.logo} className="size-5" />
-                {c.name}
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-px self-end bg-border">
-          {QUESTIONS.map(({ icon: Icon, q, a, href }) => (
-            <a
-              key={q}
-              href={href}
-              className="group flex min-h-40 flex-col justify-between bg-white p-5 transition-colors hover:bg-hm-red hover:text-white focus-visible:bg-hm-red focus-visible:text-white focus-visible:outline-none"
-            >
-              <Icon className="size-7 text-hm-red group-hover:text-white group-focus-visible:text-white" aria-hidden />
-              <span>
-                <span className="block text-lg font-semibold leading-tight">{q}</span>
-                <span className="mt-1 block font-mono text-xs opacity-70">{a}</span>
-              </span>
-            </a>
-          ))}
-        </div>
-      </div>
-      <div className="border-t border-border bg-hm-ink text-white">
-        <dl className="mx-auto grid max-w-[1280px] grid-cols-3 px-6 md:grid-cols-6">
-          {stats.map(([v, l]) => (
-            <div key={l} className="border-white/10 py-5 md:border-l md:pl-5 md:first:border-l-0 md:first:pl-0">
-              <dt className="sr-only">{l}</dt>
-              <dd className="text-3xl font-bold tabular-nums">{v}</dd>
-              <dd className="font-mono text-[11px] uppercase tracking-widest text-white/60">{l}</dd>
+    <span className="absolute -bottom-7 left-1/2 z-10 grid size-10 -translate-x-1/2 place-items-center rounded-full bg-hm-red text-white lg:-right-7 lg:bottom-auto lg:left-auto lg:top-1/2 lg:-translate-y-1/2 lg:translate-x-0" aria-hidden>
+      <ArrowRight className="size-5 rotate-90 lg:rotate-0" />
+    </span>
+  );
+}
+
+/** The talk opens here: what is wrong at Helias today. Kept short so the architecture follows quickly. */
+export function Problem() {
+  return (
+    <header id="top" className="pb-20 pt-6 md:pb-24">
+      <div className="wrap">
+        <h1 className="display text-[2.75rem] md:text-6xl">Helias can't see its AI spend</h1>
+        <ol className="mt-8 grid gap-4 lg:grid-cols-[1.25fr_1fr_1.25fr]">
+          <li className="relative rounded-3xl bg-hm-sand p-6 md:p-8">
+            <h2 className="text-2xl font-semibold tracking-tight">Teams buy AI six ways</h2>
+            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4">
+              {CHANNELS.map((c) => (
+                <li key={c.id} className="flex items-center gap-3 font-medium">
+                  <Logo name={c.logo} className="size-8" /> {c.name}
+                </li>
+              ))}
+            </ul>
+            <Next />
+          </li>
+          <li className="relative rounded-3xl bg-hm-sand p-6 md:p-8">
+            <h2 className="text-2xl font-semibold tracking-tight">Finance gets monthly totals</h2>
+            <div className="mt-6 flex items-end gap-3" aria-hidden>
+              <ReceiptText className="size-14" strokeWidth={1.5} />
+              <ReceiptText className="size-24" strokeWidth={1.25} />
+              <ReceiptText className="size-16" strokeWidth={1.5} />
             </div>
-          ))}
-        </dl>
+            <Next />
+          </li>
+          <li className="rounded-3xl bg-hm-ink p-6 text-white md:p-8">
+            <h2 className="text-2xl font-semibold tracking-tight">Nobody can answer leadership</h2>
+            <ul className="mt-6 space-y-3.5">
+              {QUESTIONS.map((q) => (
+                <li key={q} className="text-lg font-medium">
+                  {q}
+                </li>
+              ))}
+            </ul>
+          </li>
+        </ol>
       </div>
     </header>
+  );
+}
+
+export function Proposal() {
+  return (
+    <section id="architecture" aria-labelledby="architecture-title" className="pb-24 pt-6 md:pb-32">
+      <div className="wrap">
+        <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-3">
+          <h2 id="architecture-title" className="display text-4xl md:text-[3.25rem]">
+            Proposed architecture
+          </h2>
+          <p className="max-w-md text-lg leading-snug">All six cost and usage reports land in AWS and feed one dashboard.</p>
+        </div>
+        <div className="mt-3">
+          <Architecture />
+        </div>
+      </div>
+    </section>
   );
 }

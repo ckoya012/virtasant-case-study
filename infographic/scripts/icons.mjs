@@ -5,11 +5,10 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const sets = { logos: require("@iconify-json/logos/icons.json"), si: require("@iconify-json/simple-icons/icons.json") };
 const wanted = {
-  logos: ["aws", "aws-bedrock", "aws-lambda", "aws-s3", "aws-athena", "aws-glue", "aws-cloudwatch", "aws-sns",
-    "aws-eventbridge", "aws-secrets-manager", "aws-iam", "microsoft-azure", "azure-icon", "google-cloud",
-    "google-gemini-icon", "openai-icon", "anthropic-icon", "claude-icon", "pulumi-icon", "python", "nextjs-icon",
-    "react", "github-actions", "bun", "typescript-icon", "tailwindcss-icon"],
-  si: ["googlebigquery", "openai", "anthropic"],
+  logos: ["aws", "aws-bedrock", "aws-lambda", "aws-s3", "aws-athena", "aws-glue", "aws-cloudwatch", "aws-sns", "aws-sqs",
+    "aws-kms", "aws-iam", "aws-eventbridge", "aws-secrets-manager", "azure-icon", "google-cloud", "google-gemini-icon", "openai-icon",
+    "claude-icon", "pulumi-icon", "python", "nextjs-icon", "react", "github-actions", "airflow-icon"],
+  si: ["googlebigquery"],
 };
 const out = {};
 for (const [set, names] of Object.entries(wanted)) {

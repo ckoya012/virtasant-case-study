@@ -1,66 +1,125 @@
 import type { LogoName } from "@/components/logo";
-import live from "./live.json";
 
-export type ChannelId = "openai" | "anthropic" | "gemini" | "bedrock" | "azure-openai" | "vertex";
+/*
+ * Acronyms. Used bare because both readers know them: AI, API, AWS, CSV, JSON, S3, SQL, USD.
+ * Everything else is written out the first time a section uses it: Cost and Usage Report (CUR),
+ * FinOps Open Cost and Usage Specification (FOCUS). Terms with a plain name use that name
+ * ("exchange rates", "alarm after"), so the reader never meets FX, SLA, WIF or GX.
+ */
 
-export const CHANNELS: { id: ChannelId; name: string; logo: LogoName; via: "direct" | "cloud" }[] = [
-  { id: "openai", name: "OpenAI", logo: "logos:openai-icon", via: "direct" },
-  { id: "anthropic", name: "Claude", logo: "logos:claude-icon", via: "direct" },
-  { id: "gemini", name: "AI Studio", logo: "logos:google-gemini-icon", via: "direct" },
-  { id: "bedrock", name: "Bedrock", logo: "logos:aws-bedrock", via: "cloud" },
-  { id: "azure-openai", name: "Azure OpenAI", logo: "logos:azure-icon", via: "cloud" },
-  { id: "vertex", name: "Vertex AI", logo: "logos:google-cloud", via: "cloud" },
+export type ChannelId = "openai" | "anthropic" | "gemini" | "vertex" | "azure-openai" | "bedrock";
+
+export interface Channel {
+  id: ChannelId;
+  name: string;
+  logo: LogoName;
+  direct: boolean;
+}
+
+/** Top to bottom in the order the architecture draws them: direct vendors, then clouds. */
+export const CHANNELS: Channel[] = [
+  { id: "openai", name: "OpenAI", logo: "logos:openai-icon", direct: true },
+  { id: "anthropic", name: "Claude", logo: "logos:claude-icon", direct: true },
+  { id: "gemini", name: "Google AI Studio", logo: "logos:google-gemini-icon", direct: true },
+  { id: "vertex", name: "GCP Vertex AI", logo: "logos:google-cloud", direct: false },
+  { id: "azure-openai", name: "Azure Foundry", logo: "logos:azure-icon", direct: false },
+  { id: "bedrock", name: "AWS Bedrock", logo: "logos:aws-bedrock", direct: false },
 ];
-export const channel = (id: string) => CHANNELS.find((c) => c.id === id) ?? CHANNELS[0];
+export const channel = (id: ChannelId) => CHANNELS.find((c) => c.id === id) ?? CHANNELS[0];
 
-export const SOURCES: Record<
-  ChannelId,
-  { spend: string; spendLogo: LogoName; usage: boolean; sla: number; team: string; app: string; gap: string }
-> = {
-  openai: { spend: "Costs API", spendLogo: "logos:openai-icon", usage: true, sla: 26, team: "project", app: "API key", gap: "No tags. Costs are daily." },
-  anthropic: { spend: "Cost report", spendLogo: "logos:anthropic-icon", usage: true, sla: 26, team: "workspace", app: "API key", gap: "Amounts in cents. No token split in cost." },
-  gemini: { spend: "Billing export", spendLogo: "si:googlebigquery", usage: false, sla: 48, team: "folder", app: "app project", gap: "No key split. Free tier hides cost." },
-  bedrock: { spend: "Cost and Usage Report (CUR) 2.0", spendLogo: "logos:aws-s3", usage: false, sla: 48, team: "account", app: "profile tag", gap: "Tags only after activation, not retroactive." },
-  "azure-openai": { spend: "FinOps Open Cost and Usage Specification (FOCUS) export", spendLogo: "logos:microsoft-azure", usage: false, sla: 50, team: "subscription", app: "Foundry resource", gap: "Keys can't be named (key1/key2)." },
-  vertex: { spend: "Billing export", spendLogo: "si:googlebigquery", usage: false, sla: 48, team: "project", app: "request labels", gap: "Unlabelled calls stop at the team." },
+/** What one click on a provider says under the architecture (infra/billing/components/collectors.py). */
+export const TRACES: Record<ChannelId, string> = {
+  openai: "collect-openai calls the Costs and Usage APIs every 5 minutes with an admin key from Secrets Manager.",
+  anthropic: "collect-anthropic calls the Cost and Usage APIs every 5 minutes with an admin key from Secrets Manager.",
+  gemini: "Google exports billing to BigQuery. collect-gcp reads it every 5 minutes, signed in by its AWS role, with no Google key stored.",
+  vertex: "Vertex AI shares Google's billing export with AI Studio. Request labels tell the two apart by app.",
+  "azure-openai": "Azure writes a daily cost file. Event Grid calls load-azure-focus as soon as it lands.",
+  bedrock: "AWS writes the Cost and Usage Report straight to Landing. The new file starts load-aws-cur, which fills Bronze.",
 };
 
-export type Team = (typeof live.departments)[number]["subs"][number]["teams"][number];
-export type App = Team["apps"][number];
-const ORDER = ["ecommerce", "design", "supply-chain", "stores", "marketing", "corporate", "technology"]; // registry order
-export const DEPARTMENTS = [...live.departments].sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug));
-export const TEAMS = DEPARTMENTS.flatMap((d) => d.subs.flatMap((s) => s.teams.map((t) => ({ ...t, dept: d, sub: s }))));
-export const APPS = TEAMS.flatMap((t) => t.apps.map((a) => ({ ...a, team: t })));
-export const CHECKED_AT = live.checkedAt;
-export const DEFERRED_AZURE = live.deferred["azure-openai"];
-
-/** Apps the registry assigns to Azure whose team env waits for an Azure subscription. */
-export const AZURE_WAITING: Record<string, string> = { app2101: "storefront--prod", app5101: "store-ops--prod" };
-
-export const DECISIONS: { chose: string; over: string; why: string; icon: string }[] = [
-  { icon: "receipt", chose: "Billing is the number of record", over: "usage × list price", why: "Only billed cost carries discounts, credits and Marketplace pricing." },
-  { icon: "plug", chose: "Native exports and admin APIs", over: "a FinOps tool or gateway-only metering", why: "They see every call, including teams that skip the gateway." },
-  { icon: "database", chose: "Amazon Simple Storage Service (S3) Tables, Iceberg + Athena", over: "a warehouse", why: "Small data, bursty reads, next to the Cost and Usage Report (CUR); open format, no idle cost." },
-  { icon: "layers", chose: "Medallion with contracts", over: "one big transform", why: "Bronze never interprets; every rule lives once in silver." },
-  { icon: "grid", chose: "Daily grain", over: "hourly or per request", why: "Finest grain every bill shares; no bill prices a request." },
-  { icon: "split", chose: "Two facts: cost and usage", over: "one wide table", why: "Different sources and grains; joining rows invents precision." },
-  { icon: "box", chose: "A container per team env, a key per app", over: "tags only", why: "Direct vendors have no tags; every bill names its container." },
-  { icon: "history", chose: "Dated attribution", over: "rebuilding history", why: "Reported months never shift; the current view is one toggle." },
-  { icon: "tag", chose: "Ids in names, cost center as a tag", over: "free-form names", why: "Accounts can't be renamed; cost centers change." },
-  { icon: "check", chose: "Great Expectations (GX) on every refresh", over: "hand-written asserts", why: "Declarative suites, per-expectation results, tested invariants." },
-  { icon: "lock", chose: "Month close + logged restatements", over: "frozen or silently changing numbers", why: "Providers correct old months; every change is explained." },
-  { icon: "code", chose: "Everything in Pulumi from one registry", over: "click-ops", why: "Names, tags, keys and lake dimensions can't drift apart." },
+/* --- Sources (sources.py, sql/silver/*.sql) --- */
+export type Has = "yes" | "no";
+export interface SourceRow {
+  id: ChannelId;
+  bill: string;
+  usage: string | null;
+  tokenCost: Has;
+  requests: Has;
+  detail: "Hour" | "Day";
+  names: string;
+  every: string;
+  alarmHours: number;
+  live: boolean;
+}
+export const SOURCES: SourceRow[] = [
+  { id: "openai", bill: "Costs API", usage: "Usage API", tokenCost: "yes", requests: "yes", detail: "Day", names: "API key", every: "Every 5 minutes", alarmHours: 26, live: true },
+  { id: "anthropic", bill: "Cost API", usage: "Usage API", tokenCost: "no", requests: "yes", detail: "Hour", names: "API key", every: "Every 5 minutes", alarmHours: 26, live: true },
+  { id: "gemini", bill: "Billing export", usage: null, tokenCost: "yes", requests: "no", detail: "Hour", names: "Project per app", every: "Every 5 minutes", alarmHours: 48, live: false },
+  { id: "vertex", bill: "Billing export", usage: null, tokenCost: "yes", requests: "no", detail: "Hour", names: "Request label", every: "Every 5 minutes", alarmHours: 48, live: false },
+  { id: "azure-openai", bill: "FinOps Open Cost and Usage Specification (FOCUS) export", usage: null, tokenCost: "yes", requests: "no", detail: "Day", names: "Resource tag", every: "Daily file", alarmHours: 50, live: true },
+  { id: "bedrock", bill: "Cost and Usage Report (CUR) 2.0", usage: null, tokenCost: "yes", requests: "no", detail: "Hour", names: "Profile and tag", every: "Up to 3 files a day", alarmHours: 48, live: true },
 ];
 
-export const NOT_YET = ["Invoice reconciliation", "Dedicated data account", "Cloud usage metrics", "Gateway request metadata", "Provisioned throughput", "Write-audit-publish"];
+/* --- Data model (information_schema of the live lake, medallion.py) --- */
+export type Tier = "dim" | "fact" | "gold";
+export interface Table {
+  id: string;
+  tier: Tier;
+  row: string;
+  key: string;
+}
+export const TABLES: Table[] = [
+  { id: "dim_team_env", tier: "dim", row: "a team, by date", key: "team_env + valid_from" },
+  { id: "dim_app", tier: "dim", row: "an app and its owner, by date", key: "app_id + valid_from" },
+  { id: "dim_scope", tier: "dim", row: "a cloud account or resource, by date", key: "platform + scope_id + valid_from" },
+  { id: "dim_key", tier: "dim", row: "an API key", key: "provider + key_id" },
+  { id: "dim_model", tier: "dim", row: "one spelling of a model", key: "alias" },
+  { id: "fx_daily", tier: "dim", row: "a currency's rate for a day", key: "currency + rate_date" },
+  { id: "cost_line", tier: "fact", row: "one line on a bill", key: "line_id" },
+  { id: "usage_line", tier: "fact", row: "one line from a usage API", key: "line_id" },
+  { id: "spend_daily", tier: "gold", row: "a day of spend for one app, model and token type", key: "grain_key" },
+  { id: "usage_daily", tier: "gold", row: "a day of tokens and requests for one app", key: "grain_key" },
+  { id: "spend_monthly", tier: "gold", row: "a month's change, split by cause", key: "grain_key" },
+  { id: "model_unit_cost_daily", tier: "gold", row: "a model's price on one channel", key: "grain_key" },
+  { id: "budget_monthly", tier: "gold", row: "a team's budget and spend", key: "grain_key" },
+  { id: "reconciliation_daily", tier: "gold", row: "usage API against the bill", key: "grain_key" },
+];
+const DIMS = ["dim_team_env", "dim_app", "dim_scope", "dim_key", "dim_model"];
+export const EDGES: [string, string][] = [
+  ...[...DIMS, "fx_daily"].map((d): [string, string] => [d, "cost_line"]),
+  ...DIMS.map((d): [string, string] => [d, "usage_line"]),
+  ...["spend_daily", "spend_monthly", "model_unit_cost_daily", "budget_monthly", "reconciliation_daily"].map((g): [string, string] => ["cost_line", g]),
+  ...["usage_daily", "spend_monthly", "model_unit_cost_daily", "reconciliation_daily"].map((g): [string, string] => ["usage_line", g]),
+];
 
-export const GX_FRAMES: { frame: string; kind: "aggregate" | "rows"; checks: string[]; count: number; warn?: boolean }[] = [
-  { frame: "staging_vs_silver", kind: "aggregate", checks: ["enrichment_conservation"], count: 3 },
-  { frame: "silver_vs_gold", kind: "aggregate", checks: ["silver_gold_conservation"], count: 4 },
-  { frame: "monthly_vs_daily", kind: "aggregate", checks: ["monthly_daily_conservation"], count: 1 },
-  { frame: "cost_line", kind: "rows", checks: ["line_id_unique", "fx_coverage", "valid_values", "unmapped_models"], count: 9 },
-  { frame: "usage_line", kind: "rows", checks: ["line_id_unique", "valid_values", "unmapped_models"], count: 9 },
-  { frame: "spend_monthly", kind: "rows", checks: ["drivers_exact"], count: 1 },
-  { frame: "attribution", kind: "aggregate", checks: ["attribution_coverage"], count: 1, warn: true },
-  { frame: "reconciliation", kind: "rows", checks: ["reconciliation"], count: 1, warn: true },
+/* --- Attribution --- */
+export const CONTAINERS: Record<ChannelId, { team: string; app: string }> = {
+  openai: { team: "Project", app: "Service account" },
+  anthropic: { team: "Workspace", app: "Service account" },
+  gemini: { team: "Folder", app: "Project" },
+  vertex: { team: "Project", app: "Label" },
+  "azure-openai": { team: "Subscription", app: "Foundry resource" },
+  bedrock: { team: "Account", app: "Inference profile" },
+};
+
+/* --- Trust: the 29 Great Expectations checks (quality.py), grouped by what they prove --- */
+export const CHECKS: { n: number; name: string }[] = [
+  { n: 8, name: "Nothing lost between layers" },
+  { n: 2, name: "No line counted twice" },
+  { n: 1, name: "Every line in US dollars" },
+  { n: 15, name: "Only known teams, apps and models" },
+  { n: 1, name: "Reasons add up to the change" },
+  { n: 1, name: "At least 90% tied to an app" },
+  { n: 1, name: "Usage agrees with the bill" },
+];
+
+/* --- Decisions. --- */
+export const DECISIONS: { pick: string; pass: string; why: string; pickLogo?: LogoName; passLogo?: LogoName }[] = [
+  { pick: "EventBridge and Lambda", pass: "Airflow, on Amazon Managed Workflows (MWAA) or Astronomer", why: "Keeps everything AWS-native. Airflow is also a strong option as steps grow.", pickLogo: "logos:aws-eventbridge", passLogo: "logos:airflow-icon" },
+  { pick: "Iceberg on S3 Tables", pass: "A data warehouse", why: "Open format, no idle cost. Athena reads it with SQL.", pickLogo: "logos:aws-s3" },
+  { pick: "Each provider's own bill", pass: "A cost tool or gateway", why: "Sees every call, even from teams that skip the gateway." },
+  { pick: "What was billed", pass: "Usage × list price", why: "Includes discounts and credits." },
+  { pick: "One row per day", pass: "Per hour or request", why: "Two of the six bills stop at the day." },
+  { pick: "A container per team", pass: "Tags alone", why: "OpenAI and Claude bills carry no tags." },
+  { pick: "Pulumi in Python", pass: "Console clicks", why: "One registry names everything.", pickLogo: "logos:pulumi-icon" },
 ];
