@@ -1,19 +1,6 @@
 "use client";
 
-import {
-  Building2,
-  CalendarDays,
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Cpu,
-  ListFilter,
-  type LucideIcon,
-  Plug,
-  Tag,
-  X,
-} from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,20 +21,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { type FacetOption, facet } from "@/lib/cube";
 import { COMPARES, type Compare, comparison, GRAINS, type Grain, RANGES, type Range } from "@/lib/filters";
 import { ATTRIBUTION_LABEL, channelLabel, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension, type SpendRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Segmented } from "./blocks";
 import type { ViewProps } from "./dashboard";
 
 /** Filters grouped the way people think about the question: who, through what, which model, how owned. */
-const GROUPS: { name: string; icon: LucideIcon; dims: Dimension[] }[] = [
-  { name: "Organisation", icon: Building2, dims: ["department", "team", "costCenter", "app", "env"] },
-  { name: "Provider", icon: Plug, dims: ["channel", "channelType"] },
-  { name: "Model", icon: Cpu, dims: ["vendor", "family", "model"] },
-  { name: "Ownership", icon: Tag, dims: ["attribution"] },
+const GROUPS: { name: string; dims: Dimension[] }[] = [
+  { name: "Organisation", dims: ["department", "team", "costCenter", "app", "env"] },
+  { name: "Provider", dims: ["channel", "channelType"] },
+  { name: "Model", dims: ["vendor", "family", "model"] },
+  { name: "Ownership", dims: ["attribution"] },
 ];
 const FILTERABLE = GROUPS.flatMap((g) => g.dims);
 
@@ -82,62 +69,65 @@ function describe(rows: readonly SpendRow[]) {
  * with it, shrink and shift the viewport the menu was placed in.
  */
 const MENU = {
-  align: "start",
   side: "bottom",
   avoidCollisions: false,
   collisionPadding: 8,
   className:
-    "w-[min(20rem,calc(100vw-1.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden rounded-xl p-0 shadow-[0_0_0_0.5px_rgb(0_0_0/0.08),0_12px_32px_rgb(0_0_0/0.14)]",
+    "w-[min(20rem,calc(100vw-1.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden rounded-xl p-0",
   onOpenAutoFocus: (e: Event) => {
     if (window.matchMedia("(pointer: coarse)").matches) e.preventDefault();
   },
 } as const;
 
-/** A quiet toolbar menu: a label-free button that names its current choice, opening radio items. */
-function MenuButton<T extends string>({
+/** One cell of the toolbar's capsule: what it sets over its current value. */
+const CELL =
+  "flex min-w-0 flex-col justify-center rounded-xl px-3.5 py-1.5 text-left md:rounded-full xl:px-5";
+const CELL_LABEL = "flex items-center gap-1 text-[13px] leading-5 font-semibold text-foreground";
+
+/** A cell that opens a menu of radio items. */
+function MenuCell<T extends string>({
   label,
+  title,
   value,
   options,
   onChange,
-  icon: Icon,
   children,
-  quiet = false,
 }: {
+  /** The menu's name; `title` is what the cell shows over its value. */
   label: string;
+  title: string;
   value: T;
   options: { value: T; name: string; detail?: string }[];
   onChange: (v: T) => void;
-  icon?: LucideIcon;
   children: ReactNode;
-  quiet?: boolean;
 }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant={quiet ? "ghost" : "outline"}
-          size="sm"
-          className={cn(
-            "h-8 gap-1.5 rounded-lg px-2.5 text-[13px] font-normal",
-            quiet
-              ? "text-muted-foreground hover:text-foreground"
-              : "bg-card shadow-[0_0.5px_1px_rgb(0_0_0/0.06)]",
-          )}
-        >
-          {Icon && <Icon className="text-muted-foreground" aria-hidden />}
-          <span className="sr-only">{label}: </span>
-          {children}
-          <ChevronDown className="text-muted-foreground" aria-hidden />
-        </Button>
+      <DropdownMenuTrigger
+        className={cn(
+          CELL,
+          "outline-none transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-secondary",
+        )}
+      >
+        {title !== label && <span className="sr-only">{label}: </span>}
+        <span className={CELL_LABEL}>
+          {title}
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        </span>
+        <span className="max-w-full truncate text-[13px] leading-5 text-muted-foreground">{children}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-56 rounded-xl">
-        <DropdownMenuLabel className="text-xs text-muted-foreground">{label}</DropdownMenuLabel>
+      <DropdownMenuContent align="start" sideOffset={10} className="min-w-64 rounded-xl p-1.5">
+        <DropdownMenuLabel className="px-2.5 text-[12px] font-normal">{label}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={value} onValueChange={(v) => onChange(v as T)}>
           {options.map((o) => (
-            <DropdownMenuRadioItem key={o.value} value={o.value} className="items-start text-[13px]">
+            <DropdownMenuRadioItem
+              key={o.value}
+              value={o.value}
+              className="items-start py-1.5 pl-2.5 text-[14px]"
+            >
               <span className="flex flex-col">
                 <span>{o.name}</span>
-                {o.detail && <span className="max-w-64 text-xs text-muted-foreground">{o.detail}</span>}
+                {o.detail && <span className="max-w-64 text-[13px] text-muted-foreground">{o.detail}</span>}
               </span>
             </DropdownMenuRadioItem>
           ))}
@@ -146,6 +136,26 @@ function MenuButton<T extends string>({
     </DropdownMenu>
   );
 }
+
+/**
+ * A span of days. Where the capsule is tight (tablets, small laptops) it leaves out the year, unless
+ * that is not the year the page is showing.
+ */
+function Period({ span: text, thisYear }: { span: string; thisYear?: string }) {
+  const [, dates = text, year = ""] = /^([^,]*)(, \d{4})$/.exec(text) ?? [];
+  const plain = year !== "" && (thisYear === undefined || year.endsWith(thisYear));
+  return (
+    <>
+      {dates}
+      <span className={plain ? "md:max-xl:hidden" : undefined}>{year}</span>
+    </>
+  );
+}
+
+/** The hairline between two cells once they sit in one row. */
+const Divider = () => (
+  <span aria-hidden className="hidden h-8 w-px shrink-0 self-center bg-border md:block" />
+);
 
 const BASIS = [
   {
@@ -161,8 +171,9 @@ const BASIS = [
 ];
 
 /**
- * One toolbar: when (range, comparison, grain), what (a Filter button, then one chip per active
- * dimension) and whose org (as of usage day or current). Dimensions stay out of sight until used.
+ * One toolbar, as a single capsule: when (range, comparison, grain), whose org (as of usage day or
+ * current) and the Filter button, then a chip under it per active dimension. On phones the
+ * capsule folds into a two-column card.
  */
 export function FilterBar({ data, filters, set, setMany, win, cmp }: ViewProps) {
   const active = FILTERABLE.filter((d) => filters.dims[d]?.length);
@@ -172,86 +183,103 @@ export function FilterBar({ data, filters, set, setMany, win, cmp }: ViewProps) 
   const optionsFor = (dim: Dimension) => () => facet(data.spend, win, filters.dims, dim);
 
   return (
-    <section
-      aria-label="Filters"
-      className="material z-20 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-black/[0.06] px-6 py-2.5 lg:sticky lg:top-0"
-    >
-      <MenuButton<Range>
-        label="Range"
-        icon={CalendarDays}
-        value={filters.range}
-        options={(Object.entries(RANGES) as [Range, string][]).map(([value, name]) => ({ value, name }))}
-        onChange={(v) => set("range", v === "30d" ? null : v)}
-      >
-        <span>{RANGES[filters.range]}</span>
-        <span className="text-muted-foreground tabular-nums">{span(win)}</span>
-      </MenuButton>
-      <MenuButton<Compare>
-        quiet
-        label="Compare with"
-        value={filters.compare}
-        options={(Object.entries(COMPARES) as [Compare, string][]).map(([value, name]) => ({
-          value,
-          name,
-          detail: span(comparison(win, value)),
-        }))}
-        onChange={(v) => set("compare", v === "prev" ? null : v)}
-      >
-        <span className="tabular-nums">vs {span(cmp)}</span>
-      </MenuButton>
-      <Segmented<Grain>
-        label="Time grain"
-        value={filters.grain}
-        options={GRAINS}
-        onChange={(v) => set("grain", v === "day" ? null : v)}
-      />
-
-      <MenuButton<"asof" | "current">
-        quiet
-        label="Attribute spend to the org"
-        icon={Building2}
-        value={filters.attr}
-        options={BASIS}
-        onChange={(v) => set("attr", v === "asof" ? null : v)}
-      >
-        {filters.attr === "asof" ? "Org as of usage day" : "Current org"}
-      </MenuButton>
-
-      <span aria-hidden className="mx-1 hidden h-5 w-px bg-border sm:block" />
-
-      <AddFilter
-        optionsFor={optionsFor}
-        selected={(dim) => filters.dims[dim] ?? []}
-        label={label}
-        hint={hint}
-        onChange={setDim}
-      />
-      {active.length > 0 && (
-        <ul aria-label="Active filters" className="contents">
-          {active.map((dim) => (
-            <li key={dim}>
-              <FilterChip
-                dim={dim}
-                options={optionsFor(dim)}
-                selected={filters.dims[dim] ?? []}
-                label={(v) => label(dim, v)}
-                hint={(v) => hint(dim, v)}
-                onChange={(next) => setDim(dim, next)}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-      {active.length > 1 && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={clearAll}
-          className="h-7 rounded-full px-2.5 text-[12px] text-muted-foreground hover:text-foreground"
-        >
-          Clear all
-        </Button>
-      )}
+    <section aria-label="Filters" className="material z-20 border-b border-border lg:sticky lg:top-0">
+      <div className="page-x py-3">
+        <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card p-1.5 shadow-[0_2px_12px_rgb(34_34_34/0.07)] md:flex md:w-fit md:max-w-full md:gap-0.5 md:rounded-full">
+          <MenuCell<Range>
+            label="Range"
+            title={RANGES[filters.range]}
+            value={filters.range}
+            options={(Object.entries(RANGES) as [Range, string][]).map(([value, name]) => ({ value, name }))}
+            onChange={(v) => set("range", v === "30d" ? null : v)}
+          >
+            <Period span={span(win)} />
+          </MenuCell>
+          <Divider />
+          <MenuCell<Compare>
+            label="Compare with"
+            title="Compare with"
+            value={filters.compare}
+            options={(Object.entries(COMPARES) as [Compare, string][]).map(([value, name]) => ({
+              value,
+              name,
+              detail: span(comparison(win, value)),
+            }))}
+            onChange={(v) => set("compare", v === "prev" ? null : v)}
+          >
+            <Period span={span(cmp)} thisYear={win[1].slice(0, 4)} />
+          </MenuCell>
+          <Divider />
+          <div className={CELL}>
+            <span className={CELL_LABEL} id="grain-label">
+              Show
+            </span>
+            <ToggleGroup
+              type="single"
+              value={filters.grain}
+              onValueChange={(v) => v && set("grain", v === "day" ? null : v)}
+              aria-labelledby="grain-label"
+              className="h-5 gap-3 rounded-none"
+            >
+              {(Object.entries(GRAINS) as [Grain, string][]).map(([k, name]) => (
+                <ToggleGroupItem
+                  key={k}
+                  value={k}
+                  // The ::after makes the tap target taller than the line of text.
+                  className="relative h-5 min-w-0 rounded-sm px-0 text-[13px] font-normal text-muted-foreground after:absolute after:-inset-x-1.5 after:-inset-y-1.5 hover:bg-transparent hover:text-foreground data-[state=on]:bg-transparent aria-checked:font-semibold aria-checked:text-foreground aria-checked:underline aria-checked:decoration-brand aria-checked:decoration-2 aria-checked:underline-offset-4"
+                >
+                  {name}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+          <Divider />
+          <MenuCell<"asof" | "current">
+            label="Attribute spend to the org"
+            title="Organisation"
+            value={filters.attr}
+            options={BASIS}
+            onChange={(v) => set("attr", v === "asof" ? null : v)}
+          >
+            {BASIS.find((b) => b.value === filters.attr)?.name}
+          </MenuCell>
+          <AddFilter
+            optionsFor={optionsFor}
+            selected={(dim) => filters.dims[dim] ?? []}
+            label={label}
+            hint={hint}
+            onChange={setDim}
+          />
+        </div>
+        {active.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-3">
+            <ul aria-label="Active filters" className="contents">
+              {active.map((dim) => (
+                <li key={dim}>
+                  <FilterChip
+                    dim={dim}
+                    options={optionsFor(dim)}
+                    selected={filters.dims[dim] ?? []}
+                    label={(v) => label(dim, v)}
+                    hint={(v) => hint(dim, v)}
+                    onChange={(next) => setDim(dim, next)}
+                  />
+                </li>
+              ))}
+            </ul>
+            {active.length > 1 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearAll}
+                className="h-8 rounded-full px-2.5 text-[13px] underline underline-offset-4 hover:bg-transparent"
+              >
+                Clear all
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -267,11 +295,14 @@ function FilterSurface({
   trigger,
   children,
   onClose,
+  align = "start",
 }: {
   title: string;
   trigger: ReactNode;
   children: ReactNode;
   onClose?: () => void;
+  /** The edge the popover shares with its trigger. */
+  align?: "start" | "end";
 }) {
   const [sheet, setSheet] = useState(false);
   const [pop, setPop] = useState(false);
@@ -290,7 +321,7 @@ function FilterSurface({
             className="max-h-[85dvh] gap-0 rounded-t-2xl p-0 pb-[env(safe-area-inset-bottom)]"
           >
             <SheetHeader className="px-4 pb-1 pt-4">
-              <SheetTitle className="text-[15px]">{title}</SheetTitle>
+              <SheetTitle className="text-[17px] font-semibold">{title}</SheetTitle>
             </SheetHeader>
             {/* The lists size themselves to this, as they do to a popover's available height. */}
             <div
@@ -305,7 +336,9 @@ function FilterSurface({
       <span className="hidden sm:contents">
         <Popover open={pop} onOpenChange={change(setPop)}>
           <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-          <PopoverContent {...MENU}>{children}</PopoverContent>
+          <PopoverContent {...MENU} align={align} sideOffset={10}>
+            {children}
+          </PopoverContent>
         </Popover>
       </span>
     </>
@@ -330,14 +363,11 @@ function AddFilter({
   return (
     <FilterSurface
       title={dim ? DIMENSIONS[dim] : "Filter by"}
+      align="end"
       onClose={() => setDim(null)}
       trigger={
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 gap-1.5 rounded-lg bg-card px-2.5 text-[13px] font-normal shadow-[0_0.5px_1px_rgb(0_0_0/0.06)]"
-        >
-          <ListFilter className="text-muted-foreground" aria-hidden />
+        <Button className="col-span-2 h-11 gap-2 rounded-xl bg-brand px-4 text-[14px] font-semibold text-brand-foreground hover:bg-brand/90 aria-expanded:bg-brand/90 md:ml-1.5 md:self-center md:rounded-full xl:px-5">
+          <ListFilter aria-hidden />
           Filter
         </Button>
       }
@@ -347,7 +377,7 @@ function AddFilter({
           <button
             type="button"
             onClick={() => setDim(null)}
-            className="flex w-full items-center gap-1 px-3 pt-2.5 text-xs text-muted-foreground hover:text-foreground"
+            className="flex w-full items-center gap-1 px-3 pt-3 text-[13px] text-muted-foreground hover:text-foreground"
           >
             <ChevronLeft className="size-3.5" aria-hidden /> All filters
           </button>
@@ -362,7 +392,7 @@ function AddFilter({
         </>
       ) : (
         <Command>
-          <CommandInput placeholder="Filter by…" className="text-xs" />
+          <CommandInput placeholder="Filter by…" className="text-[14px]" />
           <CommandList className="max-h-[min(20rem,calc(var(--radix-popover-content-available-height)-3rem))]">
             <CommandEmpty className="py-4 text-xs">No such filter</CommandEmpty>
             {GROUPS.map((g) => (
@@ -374,11 +404,10 @@ function AddFilter({
                       key={d}
                       value={DIMENSIONS[d]}
                       onSelect={() => setDim(d)}
-                      className="text-[13px]"
+                      className="py-2 text-[14px] [&>svg:last-child]:hidden" // shadcn's own check mark
                     >
-                      <g.icon className="text-muted-foreground" aria-hidden />
                       <span className="flex-1">{DIMENSIONS[d]}</span>
-                      {n > 0 && <span className="text-xs text-primary tabular-nums">{n} selected</span>}
+                      {n > 0 && <span className="text-xs font-medium tabular-nums">{n} selected</span>}
                       <ChevronRight className="text-muted-foreground" aria-hidden />
                     </CommandItem>
                   );
@@ -411,17 +440,17 @@ function FilterChip({
   const name = DIMENSIONS[dim];
   const text = selected.length > 2 ? `${selected.length} selected` : selected.map(label).join(", ");
   return (
-    <span className="flex h-7 items-center rounded-full bg-primary/[0.08] text-[12px] text-primary">
+    <span className="flex h-8 items-center rounded-full border border-foreground bg-card text-[13px]">
       <FilterSurface
         title={name}
         trigger={
           <button
             type="button"
-            className="flex h-full max-w-64 items-center gap-1 rounded-l-full pl-2.5 pr-1 outline-none hover:bg-primary/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-full max-w-64 items-center gap-1 rounded-l-full pl-3 pr-1 outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={`${name}: ${selected.map(label).join(", ")}. Change`}
           >
-            <span className="text-primary/70">{name}</span>
-            <span className="truncate font-medium">{text}</span>
+            <span className="text-muted-foreground">{name}</span>
+            <span className="truncate font-semibold">{text}</span>
           </button>
         }
       >
@@ -437,7 +466,7 @@ function FilterChip({
       <button
         type="button"
         onClick={() => onChange([])}
-        className="grid size-7 place-items-center rounded-r-full outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring"
+        className="grid h-full w-8 place-items-center rounded-r-full outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`Remove the ${name} filter`}
       >
         <X className="size-3.5" aria-hidden />
@@ -486,13 +515,13 @@ function FilterOptions({
       <Command
         filter={(value, search) => (value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}
       >
-        <div className="flex items-baseline justify-between px-3 pt-2.5 text-xs">
-          <span className="font-medium">{name}</span>
+        <div className="flex items-baseline justify-between px-3 pt-3 text-[13px]">
+          <span className="font-semibold">{name}</span>
           <span className="text-muted-foreground tabular-nums">
             {selected.length ? `${selected.length} of ${options.length} selected` : `${available} with spend`}
           </span>
         </div>
-        <CommandInput placeholder={`Search ${name.toLowerCase()}…`} className="text-xs" />
+        <CommandInput placeholder={`Search ${name.toLowerCase()}…`} className="text-[14px]" />
         <CommandList className="max-h-[min(18rem,calc(var(--radix-popover-content-available-height)-7rem))]">
           <CommandEmpty className="py-4 text-xs">No {name.toLowerCase()} matches</CommandEmpty>
           <CommandGroup>
@@ -505,20 +534,20 @@ function FilterOptions({
                   key={o.value}
                   value={`${label(o.value)} ${o.value} ${h ?? ""}`}
                   onSelect={() => toggle(o.value)}
-                  className="items-start gap-2 text-xs"
+                  className="items-start gap-2.5 py-2 text-[13px] [&>svg:last-child]:hidden"
                 >
                   <span
                     aria-hidden
                     className={cn(
-                      "mt-0.5 grid size-3.5 shrink-0 place-items-center rounded-[3px] border",
+                      "mt-0.5 grid size-4 shrink-0 place-items-center rounded-[4px] border",
                       on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card",
                     )}
                   >
-                    {on && <Check className="size-2.5" strokeWidth={3} />}
+                    {on && <Check className="size-3 text-primary-foreground" strokeWidth={3} />}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{label(o.value)}</span>
-                    {h && <span className="block truncate text-[11px] text-muted-foreground">{h}</span>}
+                    {h && <span className="block truncate text-[12px] text-muted-foreground">{h}</span>}
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-0.5 pt-0.5">
                     <span className="text-muted-foreground tabular-nums">
@@ -541,7 +570,7 @@ function FilterOptions({
           <Button
             variant="ghost"
             size="sm"
-            className="flex-1 text-xs"
+            className="h-9 flex-1 text-[13px]"
             disabled={available === 0}
             onClick={() => onChange(options.filter((o) => !o.empty).map((o) => o.value))}
           >
@@ -550,7 +579,7 @@ function FilterOptions({
           <Button
             variant="ghost"
             size="sm"
-            className="flex-1 text-xs"
+            className="h-9 flex-1 text-[13px]"
             disabled={!selected.length}
             onClick={() => onChange([])}
           >

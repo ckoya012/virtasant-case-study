@@ -3,39 +3,39 @@
 import { ChevronRight } from "lucide-react";
 import { group, slice, sum } from "@/lib/cube";
 import { bucket, buckets } from "@/lib/filters";
-import { channelLabel, pct, usd } from "@/lib/format";
+import { channelLabel, pct, usd, usdTick } from "@/lib/format";
 import type { SpendRow } from "@/lib/types";
-import { Card, ClickRow, Empty, Kpi, KpiRow, Td, Th, ThAction } from "../blocks";
+import { Card, ClickRow, DataTable, Empty, Kpi, KpiRow, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
-import { EChart, STATUS } from "../echart";
-import { prices, savings } from "./common";
+import { EChart, INK, STATUS } from "../echart";
+import { prices, savings, timeAxis } from "./common";
 
 const CATEGORIES = {
   unowned: {
     name: "No owner",
     tone: "bad",
-    color: "#D70015",
+    color: STATUS.bad,
     test: (r: SpendRow) => r.attribution === "unattributed",
     why: "Nothing ties it to a team.",
   },
   teamOnly: {
     name: "Team, no app",
     tone: "warn",
-    color: "#B25000",
+    color: STATUS.warn,
     test: (r: SpendRow) => r.attribution === "team-scope",
     why: "Billed to a team but no app (e.g. a shared profile called directly).",
   },
   retired: {
     name: "Retired key",
     tone: "warn",
-    color: "#32ADE6",
+    color: STATUS.info,
     test: (r: SpendRow) => r.retired,
     why: "A key past its end date is still spending.",
   },
   nonProd: {
     name: "Non-prod",
     tone: "info",
-    color: "#0071E3",
+    color: STATUS.neutral,
     test: (r: SpendRow) => r.env !== "prod" && r.env !== "(none)",
     why: "Dev and test environments.",
   },
@@ -55,9 +55,9 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
   const trend = {
     tooltip: { trigger: "axis", valueFormatter: (v: number) => usd(v) },
     legend: { top: 0 },
-    grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
-    xAxis: { type: "category", data: x },
-    yAxis: { type: "value", axisLabel: { formatter: (v: number) => usd(v) } },
+    grid: { left: 0, right: 0, top: 32, bottom: 0, containLabel: true },
+    xAxis: timeAxis(x, filters.grain),
+    yAxis: { type: "value", axisLabel: { formatter: usdTick } },
     series: CATS.map((c) => {
       const v = new Array<number>(x.length).fill(0);
       for (const r of flagged)
@@ -69,7 +69,7 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
         name: CATEGORIES[c].name,
         type: "bar",
         stack: "w",
-        barMaxWidth: 18,
+        barMaxWidth: 26,
         color: CATEGORIES[c].color,
         data: v,
       };
@@ -83,7 +83,7 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
     .sort((a, b) => a.hit - b.hit);
   const cacheChart = {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (v: number) => pct(v) },
-    grid: { left: 8, right: 40, top: 4, bottom: 4, containLabel: true },
+    grid: { left: 0, right: 40, top: 0, bottom: 0, containLabel: true },
     xAxis: { type: "value", max: 1, show: false },
     yAxis: { type: "category", data: cache.map((c) => c.app) },
     series: [
@@ -94,11 +94,12 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
           show: true,
           position: "right",
           formatter: (p: { value: number }) => pct(p.value, 0),
-          fontSize: 11,
+          fontSize: 12,
+          color: INK,
         },
         data: cache.map((c) => ({
           value: c.hit,
-          itemStyle: { color: c.hit < 0.1 ? STATUS.bad : c.hit < 0.25 ? STATUS.warn : STATUS.good },
+          itemStyle: { color: c.hit < 0.1 ? STATUS.bad : c.hit < 0.25 ? STATUS.warn : INK },
         })),
       },
     ],
@@ -117,7 +118,7 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
   const opportunities = savings(prices(slice(data.unit, win, filters.dims))).filter((s) => s.save > 0);
 
   return (
-    <div className="grid gap-4">
+    <div className="view">
       <KpiRow>
         <Kpi
           label="Flagged spend"
@@ -139,7 +140,7 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
             />
           ))}
       </KpiRow>
-      <div className="grid items-start gap-4 xl:grid-cols-5">
+      <div className="view-pair xl:grid-cols-5">
         <Card className="xl:col-span-3" title="Flagged spend over time" id="wa-trend">
           {flagged.length ? (
             <EChart option={trend} height={300} label="Waste categories over time" />
@@ -163,72 +164,66 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
           )}
         </Card>
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        <Card title="Flagged lines" id="wa-items">
-          <div
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
-            tabIndex={0}
-            className="max-h-96 overflow-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <table className="w-full">
-              <thead className="sticky top-0 z-10 bg-card">
-                <tr>
-                  <Th>Team env</Th>
-                  <Th>App</Th>
-                  <Th>Channel · model</Th>
-                  <Th>Signals</Th>
-                  <Th right>Spend</Th>
-                  <ThAction />
-                </tr>
-              </thead>
-              <tbody>
-                {items.map(([k, v]) => {
-                  const [teamEnv, app, channel = "", model, attribution, retired, env] = k.split("|");
-                  const row = { attribution, retired: retired === "true", env } as SpendRow;
-                  return (
-                    <ClickRow
-                      key={k}
-                      onSelect={() => pick({ teamEnv: teamEnv || null, app: appIdOf.get(app ?? "") || null })}
-                      label={`Filter to ${teamEnv} ${app}`}
-                    >
-                      <Td strong>{teamEnv}</Td>
-                      <Td>{app}</Td>
-                      <Td>
-                        {channelLabel(channel)} · {model}
-                      </Td>
-                      <Td>
-                        {CATS.filter((c) => CATEGORIES[c].test(row))
-                          .map((c) => CATEGORIES[c].name)
-                          .join(" · ")}
-                      </Td>
-                      <Td right strong>
-                        {usd(v.usd)}
-                      </Td>
-                    </ClickRow>
-                  );
-                })}
-              </tbody>
-            </table>
-            {items.length === 0 && <Empty>Nothing to flag</Empty>}
-          </div>
+      <div className="view-pair xl:grid-cols-5">
+        <Card className="xl:col-span-3" title="Flagged lines" id="wa-items">
+          <DataTable className="max-h-96">
+            <thead>
+              <tr>
+                <Th>Team env</Th>
+                <Th>App</Th>
+                <Th>Channel · model</Th>
+                <Th>Signals</Th>
+                <Th right>Spend</Th>
+                <ThAction />
+              </tr>
+            </thead>
+            <tbody>
+              {items.map(([k, v]) => {
+                const [teamEnv, app, channel = "", model, attribution, retired, env] = k.split("|");
+                const row = { attribution, retired: retired === "true", env } as SpendRow;
+                return (
+                  <ClickRow
+                    key={k}
+                    onSelect={() => pick({ teamEnv: teamEnv || null, app: appIdOf.get(app ?? "") || null })}
+                    label={`Filter to ${teamEnv} ${app}`}
+                  >
+                    <Td strong>{teamEnv}</Td>
+                    <Td>{app}</Td>
+                    <Td>
+                      {channelLabel(channel)} · {model}
+                    </Td>
+                    <Td>
+                      {CATS.filter((c) => CATEGORIES[c].test(row))
+                        .map((c) => CATEGORIES[c].name)
+                        .join(" · ")}
+                    </Td>
+                    <Td right strong>
+                      {usd(v.usd)}
+                    </Td>
+                  </ClickRow>
+                );
+              })}
+            </tbody>
+          </DataTable>
+          {items.length === 0 && <Empty>Nothing to flag</Empty>}
         </Card>
-        <Card title="Cheaper channels" id="wa-save">
+        <Card className="xl:col-span-2" title="Cheaper channels" id="wa-save">
           {opportunities.length === 0 && <Empty>No cheaper channel for the models used here</Empty>}
-          <ul className="-mx-2 divide-y divide-border/60">
+          <ul className="-mx-3">
             {opportunities.map((s) => (
               <li key={s.model}>
                 <button
                   type="button"
                   onClick={() => pick({ model: s.model })}
-                  className="group/row flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-sm outline-none hover:bg-black/[0.03] focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group/row flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[14px] outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="font-medium text-foreground">{s.model}</span>
+                    <span className="font-semibold">{s.model}</span>
                     <span className="text-muted-foreground"> on {channelLabel(s.best.channel)}</span>
                   </span>
-                  <span className="shrink-0 font-medium text-good tabular-nums">Save {usd(s.save)}</span>
+                  <span className="shrink-0 font-semibold text-good tabular-nums">Save {usd(s.save)}</span>
                   <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground/60 group-hover/row:text-foreground"
+                    className="size-4 shrink-0 text-muted-foreground group-hover/row:text-foreground"
                     aria-hidden
                   />
                 </button>

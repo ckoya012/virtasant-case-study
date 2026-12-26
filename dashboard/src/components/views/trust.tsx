@@ -2,12 +2,13 @@
 
 import { slice } from "@/lib/cube";
 import { days } from "@/lib/filters";
-import { ago, channelLabel, localTime, monthLabel, num, pct, signedPct, usd } from "@/lib/format";
+import { ago, channelLabel, dayLabel, localTime, monthLabel, num, pct, signedPct, usd } from "@/lib/format";
 import type { DqRow, ReconRow } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { Badge, Card, DataTable, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
-import { EChart, STATUS } from "../echart";
+import { EChart, STATUS, STONE, SURFACE } from "../echart";
+import { timeAxis } from "./common";
 
 const ORDER: ReconRow["status"][] = ["mismatch", "billing_only", "usage_only", "match", "provisional"];
 const LABEL: Record<ReconRow["status"], string> = {
@@ -20,9 +21,9 @@ const LABEL: Record<ReconRow["status"], string> = {
 const COLOR: Record<ReconRow["status"], string> = {
   mismatch: STATUS.bad,
   billing_only: STATUS.warn,
-  usage_only: "#32ADE6",
-  match: STATUS.good,
-  provisional: "#D2D2D7",
+  usage_only: STATUS.info,
+  match: "#C5D2C4", // agreement is the normal state: a quiet sage, so the exceptions stand out
+  provisional: STONE.grid,
 };
 
 const DQ_RANK = { fail: 0, warn: 1, pass: 2 } as const;
@@ -63,22 +64,20 @@ export function TrustView({ data, filters, win }: ViewProps) {
   const calendar = {
     tooltip: {
       formatter: (p: { data: [number, number, number] }) =>
-        `${x[p.data[0]]} · ${channelLabel(channels[p.data[1]] ?? "")}<br/><b>${LABEL[ORDER[p.data[2]] as ReconRow["status"]]}</b>`,
+        `${dayLabel(x[p.data[0]] ?? "")} · ${channelLabel(channels[p.data[1]] ?? "")}<br/><b>${LABEL[ORDER[p.data[2]] as ReconRow["status"]]}</b>`,
     },
-    grid: { left: 8, right: 8, top: 8, bottom: 40, containLabel: true },
-    xAxis: { type: "category", data: x },
-    yAxis: { type: "category", data: channels.map(channelLabel) },
+    grid: { left: 0, right: 0, top: 0, bottom: 0, containLabel: true },
+    xAxis: { ...timeAxis(x, "day"), axisLine: { show: false } },
+    yAxis: { type: "category", data: channels.map(channelLabel), axisLine: { show: false } },
     visualMap: {
       type: "piecewise",
-      orient: "horizontal",
-      left: "center",
-      bottom: 0,
+      show: false, // the key is the list under the chart, which wraps on a phone
       pieces: ORDER.map((s, i) => ({ value: i, label: LABEL[s], color: COLOR[s] })),
     },
     series: [
       {
         type: "heatmap",
-        itemStyle: { borderColor: "#fff", borderWidth: 2 },
+        itemStyle: { borderColor: SURFACE, borderWidth: 2, borderRadius: 4 },
         data: [...worst.entries()].map(([k, s]) => {
           const [d, c] = k.split("|");
           return [x.indexOf(d ?? ""), channels.indexOf(c ?? ""), ORDER.indexOf(s)];
@@ -94,7 +93,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
   const now = useNow();
 
   return (
-    <div className="grid gap-4">
+    <div className="view">
       <KpiRow>
         <Kpi
           label="Reconciled days"
@@ -129,16 +128,26 @@ export function TrustView({ data, filters, win }: ViewProps) {
       </KpiRow>
       <Card title="Reconciliation" id="tr-recon">
         {recon.length ? (
-          <EChart
-            option={calendar}
-            height={Math.max(160, channels.length * 44 + 70)}
-            label="Reconciliation status by day and channel"
-          />
+          <>
+            <EChart
+              option={calendar}
+              height={Math.max(120, channels.length * 52 + 22)}
+              label="Reconciliation status by day and channel"
+            />
+            <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
+              {ORDER.map((s) => (
+                <li key={s} className="flex items-center gap-1.5">
+                  <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: COLOR[s] }} />
+                  {LABEL[s]}
+                </li>
+              ))}
+            </ul>
+          </>
         ) : (
           <Empty>No reconciliation data</Empty>
         )}
       </Card>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="view-pair xl:grid-cols-2">
         <Card title="Data-quality checks" id="tr-dq">
           <DataTable>
             <thead>
@@ -162,7 +171,8 @@ export function TrustView({ data, filters, win }: ViewProps) {
                     )}
                   </Td>
                   <td
-                    className="max-w-72 truncate border-b border-border py-1.5 pl-4 text-[13px] text-muted-foreground"
+                    // Beside the other table it takes the width that is left; on a phone it scrolls.
+                    className="max-w-72 truncate border-b xl:w-full xl:max-w-0 border-border py-2 pl-5 text-[14px] text-muted-foreground"
                     title={c.detail}
                   >
                     {c.detail || "—"}
@@ -214,42 +224,36 @@ export function TrustView({ data, filters, win }: ViewProps) {
           </DataTable>
         </Card>
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="view-pair xl:grid-cols-2">
         <Card title="Mismatched days" id="tr-issues">
-          <div
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
-            tabIndex={0}
-            className="max-h-80 overflow-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <table className="w-full">
-              <thead className="sticky top-0 z-10 bg-card">
-                <tr>
-                  <Th>Day</Th>
-                  <Th>Channel · model</Th>
-                  <Th right>Usage</Th>
-                  <Th right>Billing</Th>
-                  <Th right>Δ</Th>
+          <DataTable className="max-h-80">
+            <thead>
+              <tr>
+                <Th>Day</Th>
+                <Th>Channel · model</Th>
+                <Th right>Usage</Th>
+                <Th right>Billing</Th>
+                <Th right>Δ</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {issues.slice(0, 50).map((r) => (
+                <tr key={`${r.d}|${r.channel}|${r.teamEnv}|${r.model}`}>
+                  <Td>{dayLabel(r.d)}</Td>
+                  <Td>
+                    {channelLabel(r.channel)} · {r.model}
+                  </Td>
+                  <Td right>{num(r.usageApi)}</Td>
+                  <Td right>{num(r.billing)}</Td>
+                  <Td right>{signedPct(r.deltaPct)}</Td>
                 </tr>
-              </thead>
-              <tbody>
-                {issues.slice(0, 50).map((r) => (
-                  <tr key={`${r.d}|${r.channel}|${r.teamEnv}|${r.model}`}>
-                    <Td>{r.d}</Td>
-                    <Td>
-                      {channelLabel(r.channel)} · {r.model}
-                    </Td>
-                    <Td right>{num(r.usageApi)}</Td>
-                    <Td right>{num(r.billing)}</Td>
-                    <Td right>{signedPct(r.deltaPct)}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {issues.length === 0 && <Empty>Every settled day reconciles</Empty>}
-          </div>
+              ))}
+            </tbody>
+          </DataTable>
+          {issues.length === 0 && <Empty>Every settled day reconciles</Empty>}
         </Card>
         <Card title="Month close and restatements" id="tr-close">
-          <p className="mb-2 text-[13px] text-muted-foreground">
+          <p className="mb-2 text-[14px] text-muted-foreground">
             {closedLine(data.closes.map((c) => c.month))}
           </p>
           <DataTable>

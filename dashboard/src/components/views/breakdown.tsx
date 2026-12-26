@@ -2,11 +2,11 @@
 
 import { useSearchParams } from "next/navigation";
 import { group, slice, sum } from "@/lib/cube";
-import { channelLabel, monthLabel, pct, usd } from "@/lib/format";
+import { channelLabel, monthLabel, pct, usd, usdTick } from "@/lib/format";
 import { DIMENSIONS, type Dimension } from "@/lib/types";
-import { Card, ClickRow, Empty, Select, Td, Th, ThAction } from "../blocks";
+import { BarCell, Card, ClickRow, DataTable, Empty, Select, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
-import { EChart, PALETTE } from "../echart";
+import { CHANNEL_COLOR, EChart, OTHER, PALETTE } from "../echart";
 import { dimLabel, dimValue, GROUPS } from "./common";
 
 const COLS = { none: "—", month: "Month", channelType: "Channel type", env: "Env" } as const;
@@ -44,9 +44,9 @@ export function BreakdownView({ data, filters, win, set, pick }: ViewProps) {
   const ccChart = {
     tooltip: { trigger: "axis", valueFormatter: (v: number) => usd(v) },
     legend: { top: 0, type: "scroll" },
-    grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
+    grid: { left: 0, right: 0, top: 32, bottom: 0, containLabel: true },
     xAxis: { type: "category", data: months.map(monthLabel) },
-    yAxis: { type: "value", axisLabel: { formatter: (v: number) => usd(v) } },
+    yAxis: { type: "value", axisLabel: { formatter: usdTick } },
     series: ccs.slice(0, 10).map((cc, i) => ({
       name: cc,
       type: "bar",
@@ -65,21 +65,21 @@ export function BreakdownView({ data, filters, win, set, pick }: ViewProps) {
   const famChart = {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (v: number) => usd(v) },
     legend: { top: 0 },
-    grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
-    xAxis: { type: "value", axisLabel: { formatter: (v: number) => usd(v) } },
+    grid: { left: 0, right: 0, top: 32, bottom: 0, containLabel: true },
+    xAxis: { type: "value", axisLabel: { formatter: usdTick } },
     yAxis: { type: "category", data: [...fams].reverse() },
-    series: chans.map((c, i) => ({
+    series: chans.map((c) => ({
       name: channelLabel(c),
       type: "bar",
       stack: "s",
-      color: PALETTE[i % PALETTE.length],
+      color: CHANNEL_COLOR[c] ?? OTHER,
       data: [...fams].reverse().map((f) => famChan.get(`${f}|${c}`)?.usd ?? 0),
     })),
   };
 
   const replaceParam = (k: string, v: string) => set(k, v);
   return (
-    <div className="grid gap-4">
+    <div className="view">
       <Card
         title="Spend by dimension"
         subtitle={`Total ${usd(total)}`}
@@ -107,57 +107,44 @@ export function BreakdownView({ data, filters, win, set, pick }: ViewProps) {
           </div>
         }
       >
-        <div
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
-          tabIndex={0}
-          className="max-h-[480px] overflow-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <table className="w-full">
-            <thead className="sticky top-0 z-10 bg-card">
-              <tr>
-                <Th>{DIMENSIONS[rowDim]}</Th>
-                {cols.map((c) => (
-                  <Th key={c} right>
-                    {col === "month" ? monthLabel(c) : c}
-                  </Th>
-                ))}
-                {col !== "none" && <Th right>Total</Th>}
-                <ThAction />
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map(([k, tot]) => (
-                <ClickRow
-                  key={k}
-                  onSelect={() => pick({ [rowDim]: rawOf.get(k) ?? k })}
-                  label={`Filter to ${k}`}
-                >
-                  <td className="relative border-b border-border py-1.5 pr-4 text-sm font-medium text-foreground">
-                    <span
-                      aria-hidden
-                      className="absolute inset-y-1 left-0 rounded bg-chart-1/15"
-                      style={{ width: `${(tot.usd / max) * 100}%` }}
-                    />
-                    <span className="relative">{k}</span>
-                  </td>
-                  {cols.map((c) => (
-                    <Td key={c} right>
-                      {fmt(value(cells.get(`${k}|${c}`)))}
-                    </Td>
-                  ))}
-                  {col !== "none" && (
-                    <Td right strong>
-                      {fmt(value(tot))}
-                    </Td>
-                  )}
-                </ClickRow>
+        <DataTable className="max-h-[480px]">
+          <thead>
+            <tr>
+              <Th>{DIMENSIONS[rowDim]}</Th>
+              {cols.map((c) => (
+                <Th key={c} right>
+                  {col === "month" ? monthLabel(c) : c}
+                </Th>
               ))}
-            </tbody>
-          </table>
-          {sorted.length === 0 && <Empty>No spend</Empty>}
-        </div>
+              {col !== "none" && <Th right>Total</Th>}
+              <ThAction />
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map(([k, tot]) => (
+              <ClickRow
+                key={k}
+                onSelect={() => pick({ [rowDim]: rawOf.get(k) ?? k })}
+                label={`Filter to ${k}`}
+              >
+                <BarCell share={tot.usd / max}>{k}</BarCell>
+                {cols.map((c) => (
+                  <Td key={c} right>
+                    {fmt(value(cells.get(`${k}|${c}`)))}
+                  </Td>
+                ))}
+                {col !== "none" && (
+                  <Td right strong>
+                    {fmt(value(tot))}
+                  </Td>
+                )}
+              </ClickRow>
+            ))}
+          </tbody>
+        </DataTable>
+        {sorted.length === 0 && <Empty>No spend</Empty>}
       </Card>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="view-pair xl:grid-cols-2">
         <Card title="Spend by cost center" id="bd-cc">
           {months.length ? (
             <EChart option={ccChart} height={300} label="Monthly spend by cost center" />

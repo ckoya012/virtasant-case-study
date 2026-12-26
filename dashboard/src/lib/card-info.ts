@@ -7,7 +7,7 @@ export const CARD_INFO: Record<string, { what: string; read: string }> = {
   // Overview
   "ov-trend": {
     what: "Billed spend in US dollars for each day, week or month of the range, split by the group you pick (channel by default).",
-    read: "Each colour is one group; the top 8 are named and the rest are Other. Switch to lines to compare groups, or 100% share to see the mix shift. Drag the slider below to zoom.",
+    read: "Each colour is one group; the top 8 are named and the rest are Other. Switch to lines to compare groups, or 100% share to see the mix shift. On long ranges, drag the slider below to zoom.",
   },
   "ov-tree": {
     what: "Where the range's spend lands in the org: departments, split into their teams, split into the apps those teams own.",
@@ -15,7 +15,7 @@ export const CARD_INFO: Record<string, { what: string; read: string }> = {
   },
   "ov-sun": {
     what: "How the money reaches the model vendors: bought direct (OpenAI, Anthropic) or through a cloud (AWS Bedrock, Azure OpenAI, Google Vertex AI and AI Studio).",
-    read: "The inner ring is direct against cloud; the outer ring splits each into its channels. A segment's angle is its share of spend.",
+    read: "The bar is all the spend in the range, cut into channels by share. Under it, each channel's amount and share, direct ones first. Click a channel to filter the dashboard to it.",
   },
   "ov-movers": {
     what: "The groups whose spend changed most between the range and the comparison window.",
@@ -53,7 +53,7 @@ export const CARD_INFO: Record<string, { what: string; read: string }> = {
     read: "Volume is using more or fewer tokens; mix is shifting between cheaper and dearer models; price is paying a different rate per token; new and stopped are spend that started or ended. Green bars lower spend, red raise it, and they add up exactly to the change.",
   },
   "dr-trend": {
-    what: "Monthly billed spend (bars) against tokens used and the blended price per million tokens (lines).",
+    what: "Monthly billed spend, tokens used and the blended price per million tokens, one above the other over the same months.",
     read: "When spend rises with tokens, usage drove it. When spend rises faster than tokens, the price went up: dearer models or fewer discounts.",
   },
   "dr-movers": {
@@ -72,7 +72,7 @@ export const CARD_INFO: Record<string, { what: string; read: string }> = {
   // Channels & price
   "ch-heat": {
     what: "The price paid for the same work: US dollars per million tokens for each model on each channel it was bought through.",
-    read: "Read across a row to compare channels for one model. Darker is dearer; an empty cell means the model isn't bought there.",
+    read: "Read across a row to compare channels for one model. Darker is dearer; an empty cell means the model isn't bought there. The models with the most spend come first.",
   },
   "ch-save": {
     what: "For each model, the cheapest channel and what the range would have cost if every channel's tokens had been bought at that price.",

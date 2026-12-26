@@ -12,7 +12,7 @@ export type ChartKind =
   "bar" | "hbar" | "line" | "area" | "pie" | "treemap" | "heatmap" | "scatter" | "strip";
 
 const pulse = "animate-pulse motion-reduce:animate-none";
-const ink = "bg-black/[0.06]";
+const ink = "bg-foreground/[0.07]";
 
 /** How many rows and columns a chart draws (its category axes), so its skeleton has the same rhythm. */
 export type ChartShape = { rows?: number; cols?: number };
@@ -70,7 +70,7 @@ export function ChartSkeleton({
   return (
     <div aria-hidden className={cn("flex flex-col gap-3", pulse, className)} style={{ height }}>
       {legend && (
-        <div className="flex justify-center gap-4">
+        <div className="flex flex-wrap gap-4">
           {[64, 72, 56, 80, 60].map((w, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
             <span key={i} className={cn("h-3 rounded-full", ink)} style={{ width: w }} />
@@ -122,12 +122,12 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
             {kind === "area" && (
               <path
                 d="M0 30 L10 26 L20 28 L30 21 L40 23 L50 16 L60 19 L70 12 L80 15 L90 9 L100 11 L100 40 L0 40 Z"
-                className="fill-black/[0.05]"
+                className="fill-foreground/[0.06]"
               />
             )}
             <path
               d="M0 30 L10 26 L20 28 L30 21 L40 23 L50 16 L60 19 L70 12 L80 15 L90 9 L100 11"
-              className="fill-none stroke-black/[0.1]"
+              className="fill-none stroke-foreground/[0.12]"
               strokeWidth="1.2"
               vectorEffect="non-scaling-stroke"
               style={{ strokeWidth: 2.5 }}
@@ -139,7 +139,7 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
       return (
         <div className="grid h-full place-items-center">
           <svg viewBox="0 0 100 100" className="h-[85%] max-h-full" aria-hidden>
-            <circle cx="50" cy="50" r="34" className="fill-none stroke-black/[0.06]" strokeWidth="18" />
+            <circle cx="50" cy="50" r="34" className="fill-none stroke-foreground/[0.07]" strokeWidth="18" />
           </svg>
         </div>
       );
@@ -174,7 +174,7 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
               <span
                 // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
                 key={i}
-                className="rounded-[3px] bg-black/[0.06]"
+                className="rounded-[3px] bg-foreground/[0.07]"
                 style={{ opacity: 0.45 + ((i * 37) % 11) / 20 }}
               />
             ))}
@@ -229,7 +229,7 @@ function Axes({ children }: { children: ReactNode }) {
         ))}
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="relative min-h-0 flex-1 border-b border-black/[0.08]">{children}</div>
+        <div className="relative min-h-0 flex-1 border-b border-border">{children}</div>
         <div className="flex h-5 items-end justify-between">
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <span key={i} className={cn("h-2 w-12 rounded-full", ink)} />
@@ -258,35 +258,41 @@ function CardSkeleton({
 }) {
   return (
     <div
-      className={cn("flex min-w-0 flex-col gap-4 rounded-xl border border-border/80 bg-card py-5", className)}
+      data-slot="card"
+      className={cn("flex min-w-0 flex-col gap-5 border-t border-border pt-6", className)}
     >
-      <div className="flex items-center justify-between gap-4 px-5">
-        <Bar className="h-4 w-40" />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Bar className="my-1 h-5 w-44" />
         {actions > 0 && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-3">
             {Array.from({ length: actions }, (_, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-              <Bar key={i} className="h-8 w-24 rounded-lg" />
+              <Bar key={i} className="h-9 w-28 rounded-lg" />
             ))}
           </div>
         )}
       </div>
-      <div className="px-5">{children}</div>
+      <div>{children}</div>
     </div>
   );
 }
 
 function KpisSkeleton({ count }: { count: number }) {
   return (
-    <div className="flex flex-wrap gap-px overflow-hidden rounded-xl border border-border/80 bg-border/80">
-      {Array.from({ length: count }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-        <div key={i} className="flex min-w-0 flex-[1_1_11rem] flex-col gap-2 bg-card px-5 py-4">
-          <Bar className="h-3 w-24" />
-          <Bar className="h-7 w-28" />
-          <Bar className="h-3 w-20" />
-        </div>
-      ))}
+    <div className={cn("overflow-hidden", count <= 4 ? "[--kpi:10rem]" : "[--kpi:10rem] sm:[--kpi:12rem]")}>
+      <div className="-ml-[25px] flex flex-wrap gap-y-8">
+        {Array.from({ length: count }, (_, i) => (
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+            key={i}
+            className="flex min-w-0 flex-[1_1_var(--kpi)] flex-col border-l border-border px-6"
+          >
+            <Bar className="my-1 h-3 w-24" />
+            <Bar className="mt-2.5 h-7 w-28" />
+            <Bar className="mt-3 mb-1 h-3 w-32" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -294,7 +300,7 @@ function KpisSkeleton({ count }: { count: number }) {
 function TableSkeleton({ rows, cols = 4 }: { rows: number; cols?: number }) {
   return (
     <div className="flex flex-col">
-      <div className="flex gap-6 pb-3">
+      <div className="flex h-10 items-center gap-6">
         {Array.from({ length: cols }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
           <Bar key={i} className={cn("h-2.5", i === 0 ? "w-28" : "ml-auto w-14")} />
@@ -302,7 +308,7 @@ function TableSkeleton({ rows, cols = 4 }: { rows: number; cols?: number }) {
       </div>
       {Array.from({ length: rows }, (_, r) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-        <div key={r} className="flex h-[37px] items-center gap-6 border-t border-border/60">
+        <div key={r} className="flex h-11 items-center gap-6 border-t border-border">
           {Array.from({ length: cols }, (_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
             <Bar key={i} className={cn("h-3", i === 0 ? "w-32" : "ml-auto w-16")} />
@@ -315,7 +321,7 @@ function TableSkeleton({ rows, cols = 4 }: { rows: number; cols?: number }) {
 
 function ListSkeleton({ rows }: { rows: number }) {
   return (
-    <div className="flex flex-col divide-y divide-border/60">
+    <div className="flex flex-col">
       {Array.from({ length: rows }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
         <div key={i} className="flex items-center gap-3 py-3">
@@ -334,7 +340,7 @@ const chart = (kind: ChartKind, height: number, legend = false) => (
   <ChartSkeleton kind={kind} height={height} legend={legend} className="animate-none" />
 );
 const two = (a: ReactNode, b: ReactNode, wide = false) => (
-  <div className={cn("grid items-start gap-4", wide ? "xl:grid-cols-5" : "xl:grid-cols-2")}>
+  <div className={cn("view-pair", wide ? "xl:grid-cols-5" : "xl:grid-cols-2")}>
     {a}
     {b}
   </div>
@@ -345,10 +351,13 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
   overview: () => (
     <>
       <KpisSkeleton count={5} />
-      <CardSkeleton actions={2}>{chart("bar", 320, true)}</CardSkeleton>
+      <CardSkeleton actions={2}>{chart("bar", 340, true)}</CardSkeleton>
       {two(
         <CardSkeleton className="xl:col-span-3">{chart("treemap", 340)}</CardSkeleton>,
-        <CardSkeleton className="xl:col-span-2">{chart("pie", 340, true)}</CardSkeleton>,
+        <CardSkeleton className="xl:col-span-2">
+          <Bar className="mb-4 h-10 w-full rounded-lg" />
+          <ListSkeleton rows={6} />
+        </CardSkeleton>,
         true,
       )}
       <CardSkeleton>
@@ -382,10 +391,10 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
   drivers: () => (
     <>
       <CardSkeleton actions={1}>
-        <Bar className="mb-4 h-3.5 w-96 max-w-full" />
+        <Bar className="mb-7 mt-1 h-4 w-96 max-w-full" />
         {chart("bar", 320)}
       </CardSkeleton>
-      <CardSkeleton>{chart("bar", 280, true)}</CardSkeleton>
+      <CardSkeleton>{chart("bar", 470)}</CardSkeleton>
       <CardSkeleton>
         <TableSkeleton rows={8} cols={8} />
       </CardSkeleton>
@@ -400,8 +409,8 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
   ),
   channels: () => (
     <>
-      <div className="flex justify-end">
-        <Bar className="h-8 w-44 rounded-lg" />
+      <div>
+        <Bar className="h-9 w-48 rounded-full" />
       </div>
       {two(
         <CardSkeleton className="xl:col-span-3">{chart("heatmap", 520)}</CardSkeleton>,
@@ -418,13 +427,13 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
   ),
   budgets: () => (
     <>
-      <div className="flex justify-end">
-        <Bar className="h-8 w-40 rounded-lg" />
+      <div>
+        <Bar className="h-9 w-44 rounded-lg" />
       </div>
       <KpisSkeleton count={4} />
       <CardSkeleton>{chart("hbar", 340)}</CardSkeleton>
       {two(
-        <CardSkeleton>{chart("bar", 300, true)}</CardSkeleton>,
+        <CardSkeleton>{chart("bar", 360, true)}</CardSkeleton>,
         <CardSkeleton>
           <TableSkeleton rows={8} cols={4} />
         </CardSkeleton>,
@@ -440,12 +449,13 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
         true,
       )}
       {two(
-        <CardSkeleton>
+        <CardSkeleton className="xl:col-span-3">
           <TableSkeleton rows={4} cols={5} />
         </CardSkeleton>,
-        <CardSkeleton>
+        <CardSkeleton className="xl:col-span-2">
           <ListSkeleton rows={5} />
         </CardSkeleton>,
+        true,
       )}
     </>
   ),
@@ -466,7 +476,7 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
   trust: () => (
     <>
       <KpisSkeleton count={4} />
-      <CardSkeleton>{chart("strip", 160)}</CardSkeleton>
+      <CardSkeleton>{chart("strip", 156)}</CardSkeleton>
       {two(
         <CardSkeleton>
           <TableSkeleton rows={10} cols={4} />
@@ -483,16 +493,14 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
     </CardSkeleton>
   ),
   ask: () => (
-    <div className="flex h-[calc(100dvh-8.5rem)] min-h-[32rem] flex-col rounded-xl border border-border/80 bg-card">
-      <div className="flex gap-2 border-b border-border/70 px-4 py-2.5">
-        <Bar className="h-8 w-28 rounded-lg" />
-        <Bar className="h-8 w-36 rounded-lg" />
-        <Bar className="h-8 w-28 rounded-lg" />
+    <div className="-mb-14 flex h-[calc(100dvh-9rem)] min-h-[32rem] flex-col">
+      <div className="flex gap-2 border-b border-border pb-4">
+        <Bar className="h-9 w-28 rounded-lg" />
+        <Bar className="h-9 w-36 rounded-lg" />
+        <Bar className="h-9 w-28 rounded-lg" />
       </div>
       <div className="flex-1" />
-      <div className="border-t border-border/70 p-3">
-        <Bar className="mx-auto h-[86px] max-w-3xl rounded-xl" />
-      </div>
+      <Bar className="mx-auto h-[98px] w-full max-w-3xl rounded-2xl" />
     </div>
   ),
 };
@@ -510,12 +518,12 @@ export function PageSkeleton({ view, title }: { view: string; title: string }) {
       aria-label="Loading"
       className={cn("min-h-dvh lg:grid lg:grid-cols-[240px_1fr]", pulse)}
     >
-      <aside className="hidden border-r border-border/70 bg-sidebar lg:flex lg:h-dvh lg:flex-col">
-        <div className="flex items-center gap-2.5 px-5 pb-6 pt-5">
-          <Bar className="size-7 rounded-lg" />
+      <aside className="hidden border-r border-border bg-sidebar lg:flex lg:h-dvh lg:flex-col">
+        <div className="flex items-center gap-2.5 px-7 pb-8 pt-8">
+          <Bar className="size-7 rounded-full" />
           <Bar className="h-3.5 w-28" />
         </div>
-        <div className="flex flex-col gap-4 px-5">
+        <div className="flex flex-col gap-6 px-7">
           {[24, 32, 28, 30, 22, 20, 30, 18, 26, 20, 26, 22].map((w, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
             <Bar key={i} className="h-3" style={{ width: `${w * 4}px` }} />
@@ -523,20 +531,20 @@ export function PageSkeleton({ view, title }: { view: string; title: string }) {
         </div>
       </aside>
       <div className="min-w-0">
-        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-6 pb-4 pt-6">
+        <header className="page-x flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-5 pt-6 lg:pt-8">
           <h1 className="text-display">{title}</h1>
           <Bar className="h-3 w-72" />
         </header>
         {view !== "ask" && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-black/[0.06] px-6 py-2.5">
-            <Bar className="h-8 w-64 rounded-lg" />
-            <Bar className="h-8 w-44 rounded-lg" />
-            <Bar className="h-8 w-56 rounded-lg" />
-            <Bar className="h-8 w-40 rounded-lg" />
-            <Bar className="h-8 w-20 rounded-lg" />
+          <div className="border-b border-border">
+            <div className="page-x py-3">
+              <Bar className="h-[182px] rounded-2xl md:h-[66px] md:w-[45rem] xl:w-[49rem] md:max-w-full md:rounded-full" />
+            </div>
           </div>
         )}
-        <main className="space-y-4 px-6 pb-16 pt-5">{body()}</main>
+        <main className="page-x pb-20 pt-8">
+          <div className="view">{body()}</div>
+        </main>
       </div>
     </div>
   );

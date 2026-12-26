@@ -2,11 +2,10 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, getToolName, isToolUIPart, type UIMessage } from "ai";
-import { ArrowUpIcon, BrainIcon, MessageSquareDashedIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
+import { ArrowUpIcon, BrainIcon, ChevronRightIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
 import { useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import {
   InputGroup,
   InputGroupAddon,
@@ -186,18 +185,15 @@ export function AskView({ providers }: ViewProps) {
 
   return (
     <MessageScrollerProvider>
-      <section
-        aria-label="Ask the data"
-        className="flex h-[calc(100dvh-8.5rem)] min-h-[32rem] flex-col overflow-hidden rounded-xl border border-border/80 bg-card"
-      >
-        <header className="flex flex-wrap items-center gap-2 border-b border-border/70 px-4 py-2.5">
+      <section aria-label="Ask the data" className="-mb-14 flex h-[calc(100dvh-9rem)] min-h-[32rem] flex-col">
+        <header className="flex flex-wrap items-center gap-2 border-b border-border pb-4">
           <HarnessSelector value={harness} onChange={setHarness} />
           <ModelSelector value={model} onChange={setModel} providers={providers} />
           <EffortSelector value={effort} onChange={setEffort} />
           <Button
             variant="ghost"
             size="sm"
-            className="ml-auto h-8 gap-1.5 text-[13px]"
+            className="ml-auto h-9 gap-1.5 text-[14px]"
             onClick={newChat}
             disabled={!messages.length}
           >
@@ -207,28 +203,28 @@ export function AskView({ providers }: ViewProps) {
 
         <div className="relative min-h-0 flex-1">
           {messages.length === 0 ? (
-            <Empty className="h-full">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <MessageSquareDashedIcon />
-                </EmptyMedia>
-                <EmptyTitle>Ask about AI spend</EmptyTitle>
-              </EmptyHeader>
-              <ul className="flex max-w-2xl flex-wrap justify-center gap-2">
+            <div className="mx-auto flex h-full max-w-3xl flex-col justify-center overflow-y-auto py-6">
+              <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.025em]">
+                What do you want to know?
+              </h2>
+              <ul className="mt-6 border-t border-border">
                 {SUGGESTIONS.map((s) => (
-                  <li key={s}>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-auto rounded-full px-3 py-1.5 text-[13px] font-normal"
+                  <li key={s} className="border-b border-border">
+                    <button
+                      type="button"
                       onClick={() => ask(s)}
+                      className="group flex w-full items-center justify-between gap-4 rounded-sm py-3.5 text-left text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {s}
-                    </Button>
+                      <span className="decoration-1 underline-offset-4 group-hover:underline">{s}</span>
+                      <ChevronRightIcon
+                        className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                        aria-hidden
+                      />
+                    </button>
                   </li>
                 ))}
               </ul>
-            </Empty>
+            </div>
           ) : (
             <MessageScroller>
               <MessageScrollerViewport>
@@ -277,13 +273,13 @@ export function AskView({ providers }: ViewProps) {
         </div>
 
         <form
-          className="border-t border-border/70 p-3"
+          className="pt-3"
           onSubmit={(e) => {
             e.preventDefault();
             ask(draft);
           }}
         >
-          <InputGroup className="mx-auto max-w-3xl rounded-xl bg-background">
+          <InputGroup className="mx-auto max-w-3xl rounded-2xl border-input bg-card shadow-[0_2px_12px_rgb(34_34_34/0.07)]">
             <InputGroupTextarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -295,7 +291,7 @@ export function AskView({ providers }: ViewProps) {
               }}
               placeholder="Ask about spend, budgets, models, teams…"
               aria-label="Question"
-              className="max-h-40 min-h-11 p-3 text-[15px]"
+              className="max-h-40 min-h-11 px-4 pt-3.5 pb-1 text-[15px]"
             />
             <InputGroupAddon align="block-end">
               {busy ? (
@@ -314,7 +310,7 @@ export function AskView({ providers }: ViewProps) {
                   type="submit"
                   size="icon-sm"
                   variant="default"
-                  className="ml-auto rounded-full"
+                  className="ml-auto rounded-full bg-brand text-brand-foreground hover:bg-brand/90"
                   // aria-disabled, not disabled: Input Group dims itself when it holds a disabled control.
                   aria-disabled={!draft.trim()}
                   aria-label="Send"

@@ -71,10 +71,10 @@ function Result({ d }: { d: ToolDetails }) {
   const rows = d.rows ?? [];
   const cols = d.columns ?? [];
   return (
-    <div className="mt-2 overflow-hidden rounded-lg border border-border/70">
+    <div className="mt-2 overflow-hidden rounded-lg border border-border">
       <div className="max-h-56 overflow-auto">
         <table className="w-full text-xs tabular-nums">
-          <thead className="sticky top-0 bg-muted/80 backdrop-blur">
+          <thead className="sticky top-0 bg-muted">
             <tr>
               {cols.map((c) => (
                 <th key={c} className="px-2 py-1.5 text-left font-medium text-muted-foreground">
@@ -86,7 +86,7 @@ function Result({ d }: { d: ToolDetails }) {
           <tbody>
             {rows.slice(0, 25).map((r, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: a query's rows are positional
-              <tr key={i} className="border-t border-border/50">
+              <tr key={i} className="border-t border-border">
                 {r.map((v, j) => (
                   <td
                     key={cols[j] ?? j}
@@ -100,7 +100,7 @@ function Result({ d }: { d: ToolDetails }) {
           </tbody>
         </table>
       </div>
-      <div className="border-t border-border/60 bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground">
+      <div className="border-t border-border bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground">
         {d.rowCount} row{d.rowCount === 1 ? "" : "s"}
         {d.truncated ? " (first 200 returned)" : rows.length > 25 ? " (first 25 shown)" : ""} · {d.ms} ms ·{" "}
         {d.tables?.join(", ") || "snapshot"}
