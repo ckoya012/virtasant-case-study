@@ -247,8 +247,12 @@ export function PatternsView({ data, filters, win, set, setMany }: ViewProps) {
         />
         <Kpi
           label="Peak day"
-          value={peakDay ? dayLabel(peakDay) : "—"}
-          hint={peakDay ? `${fmt(peakValue)} ${what}` : undefined}
+          value={peakDay ? dayLabel(peakDay).replace(/, \d{4}$/, "") : "—"}
+          hint={
+            peakDay
+              ? `${WEEKDAY_NAMES[weekday(peakDay)]}, ${peakDay.slice(0, 4)} · ${fmt(peakValue)} ${what}`
+              : undefined
+          }
         />
       </KpiRow>
 

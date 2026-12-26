@@ -14,14 +14,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Badge as UiBadge } from "@/components/ui/badge";
-import {
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Card as UiCard,
-} from "@/components/ui/card";
+import { CardContent, CardDescription, CardHeader, CardTitle, Card as UiCard } from "@/components/ui/card";
 import {
   SelectContent,
   SelectItem,
@@ -63,17 +56,21 @@ export function Card({
       )}
     >
       {(title || actions) && (
-        <CardHeader className="gap-1 px-5">
+        // A wrapping row, not a two-column grid: the title keeps a readable width (at least
+        // 16rem) and the controls drop below it when they don't fit beside it.
+        <CardHeader className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-5">
           {title && (
-            <div className="flex items-center gap-1.5">
-              <CardTitle id={id} className="text-[15px] font-semibold tracking-[-0.01em]">
-                {title}
-              </CardTitle>
-              {about && <AboutCard about={about} />}
+            <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1">
+              <div className="flex items-center gap-1.5">
+                <CardTitle id={id} className="text-[15px] font-semibold tracking-[-0.01em] text-balance">
+                  {title}
+                </CardTitle>
+                {about && <AboutCard about={about} />}
+              </div>
+              {subtitle && <CardDescription className="text-[13px] leading-snug">{subtitle}</CardDescription>}
             </div>
           )}
-          {subtitle && <CardDescription className="text-[13px] leading-snug">{subtitle}</CardDescription>}
-          {actions && <CardAction className="flex flex-wrap items-center gap-3">{actions}</CardAction>}
+          {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
         </CardHeader>
       )}
       <CardContent className="px-5">{children}</CardContent>
@@ -153,18 +150,19 @@ export function Kpi({
   const up = shown && (delta as number) > 0;
   const good = shown && (goodWhenDown ? !up : up);
   return (
-    <div className="flex min-w-0 flex-[1_1_10rem] flex-col gap-1 bg-card px-5 py-4">
-      <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+    <div className="flex min-w-0 flex-[1_1_11rem] flex-col gap-1 bg-card px-5 py-4">
+      <div className="flex items-start gap-1.5 text-[13px] leading-snug text-muted-foreground">
         {tone !== "neutral" && (
-          <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])} />
+          <span aria-hidden className={cn("mt-[0.45em] size-1.5 shrink-0 rounded-full", DOT[tone])} />
         )}
-        <span className="truncate">{label}</span>
+        {/* Wraps rather than truncates: a label is the figure's meaning. */}
+        <span className="min-w-0 text-balance">{label}</span>
         {info && (
           <Tooltip>
             <TooltipTrigger asChild>
               <button
                 type="button"
-                className="rounded-full text-muted-foreground/80 hover:text-foreground"
+                className="mt-px shrink-0 rounded-full text-muted-foreground/80 hover:text-foreground"
                 aria-label={info}
               >
                 <Info className="size-3.5" aria-hidden />
@@ -323,8 +321,10 @@ export function Td({
     <TableCell
       className={cn(
         "border-border/60 py-2 pl-4 text-[13px] first:pl-0",
-        // Numbers stay on one line; text wraps so narrow screens don't overflow.
-        right ? "text-right tabular-nums" : "whitespace-normal",
+        // Cells hold names and numbers (a team env, a model, a dollar amount): one line each, never
+        // broken at a hyphen. The table scrolls sideways when the card is narrower than its columns.
+        "whitespace-nowrap",
+        right && "text-right tabular-nums",
         strong ? "font-medium text-foreground" : "text-foreground/85",
       )}
     >

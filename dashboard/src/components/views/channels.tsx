@@ -145,9 +145,9 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
           onChange={(v) => set("basis", v === "billed" ? null : v)}
         />
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-5">
+      <div className="grid items-start gap-4 xl:grid-cols-5">
         <Card
-          className="lg:col-span-3"
+          className="xl:col-span-3"
           title="Price for the same work"
           subtitle={`USD per 1M tokens (${basis}) by canonical model and channel`}
           id="ch-heat"
@@ -164,7 +164,7 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
           )}
         </Card>
         <Card
-          className="lg:col-span-2"
+          className="xl:col-span-2"
           title="Cheapest channel per model"
           subtitle="If every channel's tokens had cost the cheapest channel's price"
           id="ch-save"
@@ -192,7 +192,7 @@ export function ChannelsView({ data, filters, win, set }: ViewProps) {
           </ul>
         </Card>
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card title="Same model, different channel" subtitle="Models reachable more than one way" id="ch-cmp">
           {multi.length ? (
             <EChart option={compare} height={300} label="Price of the same model on each channel" />

@@ -102,7 +102,7 @@ export function AttributionView({ data, filters, win, set }: ViewProps) {
           <Empty>No spend</Empty>
         )}
       </Card>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card title="By method" id="at-method">
           <DataTable>
             <thead>

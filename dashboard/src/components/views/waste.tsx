@@ -135,9 +135,9 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
           );
         })}
       </KpiRow>
-      <div className="grid items-start gap-4 lg:grid-cols-5">
+      <div className="grid items-start gap-4 xl:grid-cols-5">
         <Card
-          className="lg:col-span-3"
+          className="xl:col-span-3"
           title="Waste signals over time"
           subtitle="Each line counted once, under its first category"
           id="wa-trend"
@@ -149,7 +149,7 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
           )}
         </Card>
         <Card
-          className="lg:col-span-2"
+          className="xl:col-span-2"
           title="Prompt caching"
           subtitle="Share of input tokens served from cache · red under 10%"
           id="wa-cache"
@@ -169,7 +169,7 @@ export function WasteView({ data, filters, win, set }: ViewProps) {
           )}
         </Card>
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card
           title="What to look at"
           subtitle="Largest lines in a waste category, with every signal"

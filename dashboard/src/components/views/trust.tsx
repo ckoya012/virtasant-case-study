@@ -136,7 +136,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
           <Empty>No reconciliation data</Empty>
         )}
       </Card>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card
           title="Data-quality checks"
           subtitle="Latest refresh (gold.dq_results) · worst scope per check · hover a detail for all of it"
@@ -224,7 +224,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
           )}
         </Card>
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card
           title="Disagreements"
           subtitle="Settled days where the two sources differ by more than 2%"

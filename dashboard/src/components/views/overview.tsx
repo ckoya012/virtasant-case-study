@@ -77,7 +77,11 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
         right: 0,
         bottom: 0,
         label: {
-          formatter: (p: { name: string; value: number }) => `${p.name}\n${usd(p.value)}`,
+          // A tile under ~4% of spend can't hold its name and amount: no label (hover shows it)
+          // rather than a truncated one, which could misstate the amount.
+          formatter: (p: { name: string; value: number }) =>
+            p.value / (total || 1) < 0.04 ? "" : `${p.name}\n${usd(p.value)}`,
+          overflow: "truncate",
           fontSize: 11,
           color: "#fff",
         },
@@ -100,25 +104,68 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
     ],
   };
   const byType = group(spend, (r) => `${r.channelType}|${r.channel}`, { usd: (r) => r.usd });
-  const sunburst = {
-    tooltip: {
-      formatter: (p: { name: string; value: number }) =>
-        `${p.name}<br/><b>${usd(p.value)}</b> · ${pct(p.value / (total || 1))}`,
+  // Cloud vs direct as a nested donut: the inner ring is how the money is bought, the outer ring
+  // the channels, labelled outside with leader lines so no label has to fit inside a thin arc.
+  const types = ["direct", "cloud"] as const;
+  const typeColor = { direct: "#0071E3", cloud: "#30B0C7" };
+  const channelColor = {
+    direct: ["#3D8EF0", "#7FB4F5"],
+    cloud: ["#5EC4D6", "#8FD6E3", "#B8E6EE", "#2A9BB0"],
+  };
+  const outer = types.flatMap((type) =>
+    [...byType.entries()]
+      .filter(([k]) => k.startsWith(`${type}|`))
+      .sort((a, b) => b[1].usd - a[1].usd)
+      .map(([k, v], i) => ({
+        name: channelLabel(k.split("|")[1] ?? ""),
+        value: v.usd,
+        itemStyle: { color: channelColor[type][i % channelColor[type].length] },
+      })),
+  );
+  const inner = types.map((type) => ({
+    name: type === "cloud" ? "Through cloud" : "Direct vendor",
+    value: sum(
+      [...byType.entries()].filter(([k]) => k.startsWith(`${type}|`)),
+      ([, v]) => v.usd,
+    ),
+    itemStyle: { color: typeColor[type] },
+  }));
+  const donutTip = {
+    formatter: (p: { name: string; value: number }) =>
+      `${p.name}<br/><b>${usd(p.value)}</b> · ${pct(p.value / (total || 1))}`,
+  };
+  const outerTotal = sum(outer, (o) => o.value) || 1;
+  const share = new Map(outer.map((o) => [o.name, o.value / outerTotal]));
+  const donut = {
+    tooltip: donutTip,
+    legend: {
+      top: 0,
+      data: outer.map((o) => o.name),
+      formatter: (name: string) => `${name}  ${pct(share.get(name) ?? 0)}`,
     },
     series: [
       {
-        type: "sunburst",
-        radius: ["20%", "90%"],
-        sort: "desc",
+        type: "pie",
+        radius: ["0%", "36%"],
+        silent: false,
         itemStyle: { borderColor: "#fff", borderWidth: 2 },
-        label: { fontSize: 11, minAngle: 14 },
-        data: ["direct", "cloud"].map((type, i) => ({
-          name: type === "cloud" ? "Through cloud" : "Direct vendor",
-          itemStyle: { color: i ? "#30B0C7" : "#0071E3" },
-          children: [...byType.entries()]
-            .filter(([k]) => k.startsWith(`${type}|`))
-            .map(([k, v]) => ({ name: channelLabel(k.split("|")[1] ?? ""), value: v.usd })),
-        })),
+        label: {
+          position: "inside",
+          formatter: (p: { name: string; percent: number }) =>
+            `${p.name.replace("Through cloud", "Cloud").replace("Direct vendor", "Direct")}\n${Math.round(p.percent)}%`,
+          color: "#fff",
+          fontSize: 12,
+          fontWeight: 600,
+          lineHeight: 15,
+        },
+        data: inner,
+      },
+      {
+        type: "pie",
+        radius: ["44%", "64%"],
+        itemStyle: { borderColor: "#fff", borderWidth: 2 },
+        label: { show: false }, // named in the legend, with each channel's share
+        data: outer,
       },
     ],
   };
@@ -204,9 +251,9 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
         )}
       </Card>
 
-      <div className="grid items-start gap-4 lg:grid-cols-5">
+      <div className="grid items-start gap-4 xl:grid-cols-5">
         <Card
-          className="lg:col-span-3"
+          className="xl:col-span-3"
           title="Where it goes"
           subtitle="Department › team › app · click to filter"
           id="ov-tree"
@@ -231,13 +278,13 @@ export function OverviewView({ data, filters, win, cmp, latest, set }: ViewProps
           )}
         </Card>
         <Card
-          className="lg:col-span-2"
+          className="xl:col-span-2"
           title="Cloud vs direct"
           subtitle="Which channel the money flows through"
           id="ov-sun"
         >
           {spend.length ? (
-            <EChart option={sunburst} height={340} label="Spend by channel type and channel" />
+            <EChart option={donut} height={340} label="Spend by channel type and channel" />
           ) : (
             <Empty>No spend</Empty>
           )}

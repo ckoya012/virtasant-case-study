@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  BarChart,
-  HeatmapChart,
-  LineChart,
-  PieChart,
-  ScatterChart,
-  SunburstChart,
-  TreemapChart,
-} from "echarts/charts";
+import { BarChart, HeatmapChart, LineChart, PieChart, ScatterChart, TreemapChart } from "echarts/charts";
 import {
   DataZoomComponent,
   GridComponent,
@@ -27,7 +19,6 @@ echarts.use([
   LineChart,
   PieChart,
   ScatterChart,
-  SunburstChart,
   TreemapChart,
   DataZoomComponent,
   GridComponent,
@@ -73,7 +64,7 @@ export const STATUS = {
 } as const;
 
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif';
-const AXIS = { color: "#6E6E73", fontSize: 11, fontFamily: FONT };
+const AXIS = { color: "#6E6E73", fontSize: 11, fontFamily: FONT, hideOverlap: true }; // labels that would collide are skipped
 echarts.registerTheme("helias", {
   color: PALETTE,
   backgroundColor: "transparent",
@@ -116,6 +107,68 @@ echarts.registerTheme("helias", {
 });
 
 type Option = echarts.EChartsCoreOption;
+
+const LEGEND = { font: 12, icon: 8, textGap: 5, gap: 14, row: 14, pad: 5 } as const;
+let measurer: CanvasRenderingContext2D | null = null;
+function textWidth(text: string): number {
+  measurer ??= document.createElement("canvas").getContext("2d");
+  if (!measurer) return text.length * 7;
+  measurer.font = `${LEGEND.font}px ${FONT}`;
+  return measurer.measureText(text).width;
+}
+
+/** How many lines a horizontal legend of these names takes in `width` pixels (as ECharts wraps it). */
+export function legendRows(names: string[], width: number): number {
+  const room = width - 2 * LEGEND.pad;
+  let rows = 1;
+  let x = 0;
+  for (const n of names) {
+    const w = LEGEND.icon + LEGEND.textGap + textWidth(n);
+    if (x > 0 && x + w > room) {
+      rows += 1;
+      x = 0;
+    }
+    x += w + LEGEND.gap;
+  }
+  return rows;
+}
+
+type Series = { name?: string; type?: string; data?: unknown; top?: number | string };
+/**
+ * Layout every chart follows, so nothing overlaps at any width: a top legend wraps onto as many
+ * lines as its names need (never clipped or paged), and the plot starts below it. The grid's
+ * `top`, or a pie's box, is moved down by the legend's measured height.
+ */
+export function laidOut(option: Option, width: number): Option {
+  const legend = option.legend as Record<string, unknown> | undefined;
+  if (!legend || Array.isArray(legend) || legend.orient === "vertical" || !width) return option;
+  const series = (Array.isArray(option.series) ? option.series : [option.series]) as Series[];
+  const pie = series.length > 0 && series.every((s) => s?.type === "pie");
+  const fmt =
+    typeof legend.formatter === "function" ? (legend.formatter as (n: string) => string) : (n: string) => n;
+  const names = Array.isArray(legend.data)
+    ? (legend.data as string[])
+    : pie
+      ? series.flatMap((s) => ((s.data as { name: string }[] | undefined) ?? []).map((d) => d.name))
+      : series.map((s) => s.name ?? "").filter(Boolean);
+  const rows = legendRows(names.map(fmt), width);
+  const height = LEGEND.pad * 2 + rows * LEGEND.row + (rows - 1) * (LEGEND.gap - 4);
+  const below = (Number(legend.top) || 0) + height + 10;
+  const { type: _type, ...rest } = legend;
+  const out: Option = { ...option, legend: { ...rest, type: "plain", itemGap: LEGEND.gap } };
+  if (pie) {
+    // A pie's layout box starts below the legend; its center and radius are relative to the box.
+    out.series = series.map(({ center: _center, ...s }: Series & { center?: unknown }) => ({
+      ...s,
+      top: below,
+    }));
+  } else if (option.grid && !Array.isArray(option.grid)) {
+    const grid = option.grid as Record<string, unknown>;
+    out.grid = { ...grid, top: Math.max(Number(grid.top) || 0, below) };
+  }
+  return out;
+}
+
 export type ClickParams = {
   name?: string;
   seriesName?: string;
@@ -129,11 +182,16 @@ export type ClickParams = {
 function useEChart(option: Option, onClick?: (p: ClickParams) => void) {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const [chart, setChart] = useState<echarts.ECharts | null>(null);
+  const [width, setWidth] = useState(0);
   const click = useEffectEvent((p: ClickParams) => onClick?.(p));
   useEffect(() => {
     if (!node) return;
     const instance = echarts.init(node, "helias", { renderer: "canvas" });
-    const resize = new ResizeObserver(() => instance.resize());
+    // Resizes the canvas, and re-lays out when the width changes (the legend may wrap differently).
+    const resize = new ResizeObserver(([entry]) => {
+      instance.resize();
+      setWidth(Math.round(entry?.contentRect.width ?? 0));
+    });
     resize.observe(node);
     instance.on("click", (p) => click(p as ClickParams));
     setChart(instance);
@@ -145,8 +203,9 @@ function useEChart(option: Option, onClick?: (p: ClickParams) => void) {
   }, [node]);
   useEffect(() => {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    chart?.setOption(still ? { ...option, animation: false } : option, { notMerge: true, lazyUpdate: true });
-  }, [chart, option]);
+    const shown = laidOut(option, width);
+    chart?.setOption(still ? { ...shown, animation: false } : shown, { notMerge: true, lazyUpdate: true });
+  }, [chart, option, width]);
   return setNode;
 }
 

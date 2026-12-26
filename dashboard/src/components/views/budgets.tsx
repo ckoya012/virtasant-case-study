@@ -162,7 +162,7 @@ export function BudgetsView({ data, filters, latest, set }: ViewProps) {
           <Empty>No budgets for {monthLabel(month)}</Empty>
         )}
       </Card>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card title="Monthly spend against budget" id="bu-trend">
           {months.length ? (
             <EChart option={trend} height={300} label="Monthly spend by team env against total budget" />

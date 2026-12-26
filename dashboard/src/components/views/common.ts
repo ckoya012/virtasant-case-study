@@ -58,21 +58,28 @@ export function stackedOption(
   if (kind === "pie") {
     const totals = s.names.map((name) => (s.data.get(name) ?? []).reduce((a, v) => a + v, 0));
     const all = totals.reduce((a, v) => a + v, 0) || 1;
+    const share = new Map(s.names.map((n, i) => [n, (totals[i] ?? 0) / all]));
     return {
       tooltip: {
         trigger: "item",
         formatter: (p: { name: string; value: number }) =>
           `${p.name}<br/><b>${fmt(p.value)}</b> · ${((p.value / all) * 100).toFixed(1)}%`,
       },
-      legend: { top: 0, type: "scroll" },
+      // Names and shares in the legend (it wraps to fit); percentages inside slices big enough to
+      // hold them. No outside labels: in a narrow card they would be cut off.
+      legend: { top: 0, formatter: (n: string) => `${n}  ${((share.get(n) ?? 0) * 100).toFixed(1)}%` },
       series: [
         {
           type: "pie",
-          radius: ["42%", "72%"],
-          center: ["50%", "56%"],
-          avoidLabelOverlap: true,
+          radius: ["40%", "78%"],
           itemStyle: { borderColor: "#fff", borderWidth: 2, borderRadius: 4 },
-          label: { formatter: "{b}\n{d}%", fontSize: 11, color: "#3A3A3C" },
+          label: {
+            position: "inside",
+            formatter: (p: { percent: number }) => (p.percent >= 6 ? `${Math.round(p.percent)}%` : ""),
+            color: "#fff",
+            fontSize: 11,
+            fontWeight: 600,
+          },
           data: s.names.map((name, i) => ({ name, value: totals[i], itemStyle: { color: color(name, i) } })),
         },
       ],

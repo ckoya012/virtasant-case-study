@@ -119,7 +119,7 @@ export function UsageView({ data, filters, win, cmp, set }: ViewProps) {
           <Empty>No token data</Empty>
         )}
       </Card>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card
           title="Requests by app"
           subtitle="Usage APIs (OpenAI, Claude); cloud channels don't report requests yet"
