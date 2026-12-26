@@ -25,5 +25,6 @@ COPY --from=build /app/src/lib/athena-client.ts ./src/lib/athena-client.ts
 RUN mkdir .agent && chown node:node .agent
 USER node
 EXPOSE 3000
-# Warm the agent's lake snapshot in the background, so the first question doesn't wait on it.
-CMD ["sh", "-c", "(bun agent/helias.ts sync >/dev/null 2>&1 &) ; exec node_modules/.bin/next start"]
+# Warm the agent's lake snapshot in the background (its result goes to the log), so the first
+# question doesn't wait on it.
+CMD ["sh", "-c", "(bun agent/helias.ts sync --json 2>&1 | sed 's/^/helias sync: /' &) ; exec node_modules/.bin/next start"]
