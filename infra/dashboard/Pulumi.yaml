@@ -1,0 +1,12 @@
+name: helias-dashboard
+description: Helias AI-spend dashboard and its data agent on ECS Fargate, behind a public load balancer
+runtime:
+  name: python
+  options:
+    toolchain: uv
+config:
+  aws:region:
+    value: us-east-1
+
+backend:
+  url: s3://helias-pulumi-state-97025737?region=us-east-1&awssdk=v2&profile=helias-deployer

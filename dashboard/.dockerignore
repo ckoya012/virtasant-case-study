@@ -1,0 +1,7 @@
+# Local state: chat sessions, the lake snapshot, builds and secrets never go in the image.
+.agent
+node_modules
+.next
+.env*
+*.tsbuildinfo
+README.md

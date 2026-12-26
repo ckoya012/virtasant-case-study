@@ -108,7 +108,21 @@ src/
 
 React rules: no direct `useEffect` in components (only inside the chart wrapper's hook and the generated code-highlighting hook); the React Compiler is on, so there is no manual `useMemo` or `useCallback`.
 
+## Deployed
+
+Live at **https://d1gk3n3qrmkuk.cloudfront.net** (Pulumi project `infra/dashboard`): one ECS Fargate task (arm64, 1 vCPU, 2 GB) built from `Dockerfile`, behind a public Application Load Balancer, with CloudFront in front for HTTPS (browsers block or warn on plain-HTTP links, and the load balancer has no certificate without a domain). CloudFront caches only `/_next/static/*`; pages, data and the chat stream go to the task. The task role reads the lake read-only (Athena in the `helias-billing` workgroup, gold and silver through S3 Tables, the results bucket). One task on purpose: the agent's sessions and lake snapshot live on its disk, rebuilt on restart. `/api/health` is the load balancer's check.
+
+The data agent's model keys come from Secrets Manager `dashboard/agent-keys` (`HELIAS_AGENT_ANTHROPIC_API_KEY`, `OPENAI_API_KEY`). It is created empty, and a deploy never overwrites it; until a key is set, the chat says the agent isn't configured for that provider. To set them, then restart the task:
+
+```sh
+aws secretsmanager put-secret-value --secret-id dashboard/agent-keys \
+  --secret-string '{"HELIAS_AGENT_ANTHROPIC_API_KEY":"sk-ant-api…","OPENAI_API_KEY":"sk-…"}'
+aws ecs update-service --cluster helias-dashboard --service helias-dashboard --force-new-deployment
+```
+
+Deploy a change with `cd infra/dashboard && BUILDX_NO_DEFAULT_ATTESTATIONS=1 pulumi up -s prod` (it rebuilds and pushes the image); `pulumi destroy` removes it all.
+
 ## Not done yet
 
-- Not deployed: it runs locally against the live lake. Deploying means a small container (or Lambda) with a read-only role on the gold namespace and the Athena workgroup, behind SSO.
+- Open to anyone with the link: the demo has no sign-in. Behind SSO (an ALB OIDC action or CloudFront with an identity provider) before real data.
 - Request counts and reconciliation exist only for the direct vendors (OpenAI, Claude); the cloud channels need their monitoring metrics in the lake first.

@@ -249,6 +249,7 @@ infra/
 ├─ gemini/                  components/: case_study_key, api_keys
 ├─ openai/                  components/: case_study_project, projects, access, spending
 ├─ anthropic/               components/: case_study_workspace, workspaces, service_accounts
+├─ dashboard/               the dashboard on ECS Fargate: ECR image, task (read-only lake role), public ALB, CloudFront (HTTPS)
 └─ billing/                 components/: lake, analytics, medallion, cur_export, collectors, azure_focus, alerts
    └─ collectors/           the collector image (helias_collectors: sources, openai, anthropic, gcp_billing,
                             aws_cur, azure_focus, fx, medallion + sql/, history, changes, contracts,
@@ -289,7 +290,7 @@ Pass the vendor admin keys as environment variables rather than `pulumi config -
 ## Deploy
 
 ```sh
-cd infra/aws     # or azure, gcp, openai, anthropic, gemini, billing
+cd infra/aws     # or azure, gcp, openai, anthropic, gemini, billing, dashboard
 pulumi stack select prod
 pulumi up
 ```

@@ -55,6 +55,15 @@ const SUGGESTIONS = [
   "How much spend has no app owner, and where?",
 ];
 
+/** A chat id. crypto.randomUUID exists only in secure contexts (HTTPS or localhost); the demo
+ * load balancer serves plain HTTP, so fall back to random bytes. */
+function newId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(
+    "",
+  );
+}
+
 const transport = new DefaultChatTransport({ api: "/api/chat" });
 
 type Part = UIMessage["parts"][number];
@@ -147,7 +156,7 @@ function AssistantTurn({ message, streaming }: { message: UIMessage; streaming: 
 
 /** Ask: natural-language questions answered by the data agent (Pi Durable over the helias tools). */
 export function AskView(_: ViewProps) {
-  const [chatId, setChatId] = useState(() => crypto.randomUUID());
+  const [chatId, setChatId] = useState(newId);
   const { messages, sendMessage, status, stop, error, setMessages } = useChat({ id: chatId, transport });
   const [draft, setDraft] = useState("");
   const [harness, setHarness] = useState<HarnessId>(HARNESSES[0].id);
@@ -164,7 +173,7 @@ export function AskView(_: ViewProps) {
   const newChat = () => {
     stop();
     setMessages([]);
-    setChatId(crypto.randomUUID());
+    setChatId(newId());
   };
 
   return (

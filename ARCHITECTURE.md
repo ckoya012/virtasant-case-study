@@ -16,7 +16,7 @@ virtasant-case-study/
 ├── infographic/                    React + shadcn/Radix source of that page (README.md there)
 ├── .github/workflows/ci.yml        lint, type checks, tests, builds and the prose check on every push
 ├── proseguard.toml                prose check for the docs and infographic copy (hook: .pre-commit-config.yaml)
-├── dashboard/                      Next.js dashboard over gold (README.md there); runs locally
+├── dashboard/                      Next.js dashboard over gold (README.md there); ECS Fargate (infra/dashboard)
 └── infra/                          all infrastructure code
     ├── README.md                   how to deploy and operate; per-provider detail
     ├── pyproject.toml, uv.lock     dev tools (ruff, ty) and the shared ruff config
@@ -129,7 +129,7 @@ Every backfilled row's `_source` starts with `backfill/` (`lake.BACKFILL_PREFIX`
 
 ### 3.5. Dashboard (`dashboard/`)
 
-A Next.js 16 / React 19 app, eleven views over gold: overview, spend breakdown, usage, spend drivers, spend patterns (heatmaps by day of week, day of month and month), channels & price, budgets, waste, attribution, trust, explore. The server reads every gold table in full through Athena (they are small aggregates), keeps it in a stale-while-revalidate cache and sends it column-encoded with the page; all filtering and grouping then runs in the browser, and every piece of view state lives in the URL. An As-of/Current toggle switches between the org as it was on the usage day and as it is now (the dated attribution in gold), so a reorg needs no rebuild. One source, the live lake; the header says up to which day history is backfilled mock data (3.4), and data freshness is shown in the viewer's own locale and time zone. Athena results are read as the result CSV from S3 in one download. Filters and views change the URL through the History API, without a server round trip, because they only re-slice data already in the browser. It is not deployed; it runs locally with read access to the Athena workgroup.
+A Next.js 16 / React 19 app, eleven views over gold: overview, spend breakdown, usage, spend drivers, spend patterns (heatmaps by day of week, day of month and month), channels & price, budgets, waste, attribution, trust, explore. The server reads every gold table in full through Athena (they are small aggregates), keeps it in a stale-while-revalidate cache and sends it column-encoded with the page; all filtering and grouping then runs in the browser, and every piece of view state lives in the URL. An As-of/Current toggle switches between the org as it was on the usage day and as it is now (the dated attribution in gold), so a reorg needs no rebuild. One source, the live lake; the header says up to which day history is backfilled mock data (3.4), and data freshness is shown in the viewer's own locale and time zone. Athena results are read as the result CSV from S3 in one download. Filters and views change the URL through the History API, without a server round trip, because they only re-slice data already in the browser. It runs as one ECS Fargate task behind a public Application Load Balancer, with CloudFront in front for HTTPS (`infra/dashboard`, https://d1gk3n3qrmkuk.cloudfront.net); the task role reads gold and silver and nothing else.
 
 ### 3.6. Data agent (`dashboard/agent`, `dashboard/src/lib/agent`)
 
@@ -178,7 +178,7 @@ Per-app provider keys for the dummy traffic; collector credentials (`collectors/
 
 Cloud providers: AWS (one management account and organization, us-east-1), Azure (MG `helias`, MCA billing), GCP (a Cloud Identity organization, two billing accounts), plus OpenAI, Anthropic and Google AI Studio orgs.
 
-Key services: Lambda (container images), EventBridge Scheduler, S3, S3 Tables, Glue Data Catalog, Athena, Secrets Manager, Data Exports, Cost Explorer cost allocation tags, Budgets, Organizations/SCPs; Azure Cost Management, Event Grid, Blob Storage, AI Foundry; GCP BigQuery, Workload Identity Federation, Vertex AI, Org Policy.
+Key services: Lambda (container images), ECS Fargate, Application Load Balancer, CloudFront (the dashboard), EventBridge Scheduler, S3, S3 Tables, Glue Data Catalog, Athena, Secrets Manager, Data Exports, Cost Explorer cost allocation tags, Budgets, Organizations/SCPs; Azure Cost Management, Event Grid, Blob Storage, AI Foundry; GCP BigQuery, Workload Identity Federation, Vertex AI, Org Policy.
 
 CI/CD: none. Stacks deploy from a workstation with `pulumi up` (one `prod` stack per project). State lives in a versioned S3 bucket (`backend.url` in each `Pulumi.yaml`); stack secrets are encrypted with the KMS key `alias/helias-pulumi`. Both were bootstrapped with the AWS CLI. The gitignored local files are backed up in Secrets Manager `helias/local-config` (`helias-local-config push|pull`). `billing/` needs `BUILDX_NO_DEFAULT_ATTESTATIONS=1` (Lambda wants single-platform Docker v2 images). Pulumi builds and pushes the collector image. A few one-time steps can't be done by Pulumi (Azure resource provider registration, enabling GCP billing exports in the console); they are in `infra/README.md`.
 
@@ -190,6 +190,7 @@ Monitoring & logging: CloudWatch Logs per Lambda (30 days); one JSON summary lin
 - **Authorization**: least-privilege IAM per role (collectors can delete only their own `_locks/*` in landing); S3 Tables/Glue in IAM mode; GCP org policy restricts outside principals to an explicit list.
 - **Spend safety**: hard caps where enforceable (OpenAI limits, AWS SCP via budget action, Azure Foundry cost controls), budgets with alerts elsewhere.
 - **Infrastructure state**: Pulumi state in a private, versioned, TLS-only S3 bucket; stack secrets encrypted with KMS (no passphrase); local-only config backed up in Secrets Manager.
+- **Dashboard exposure**: the demo link is public with no sign-in, so anyone with it can read the dashboard's data and, once model keys are set in `dashboard/agent-keys`, spend on them through the chat. The task role is read-only on gold and silver; its security group admits only the load balancer.
 - **Encryption**: TLS everywhere; SSE-S3; S3 Tables, BigQuery and Azure Storage encrypted at rest by default.
 
 ## 8. Development & Testing Environment
