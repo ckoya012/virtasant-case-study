@@ -1,0 +1,543 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+/**
+ * Loading placeholders that have the shape of what they stand in for: a bar chart's skeleton is
+ * bars over a baseline, a donut's is a ring, a heatmap's a grid of cells, at the same size as the
+ * real thing, so nothing moves when it arrives. Used by every chart until its first paint (echart.tsx)
+ * and by the page while gold loads (app/page.tsx). Still under prefers-reduced-motion.
+ */
+
+export type ChartKind =
+  "bar" | "hbar" | "line" | "area" | "pie" | "treemap" | "heatmap" | "scatter" | "strip";
+
+const pulse = "animate-pulse motion-reduce:animate-none";
+const ink = "bg-black/[0.06]";
+
+/** How many rows and columns a chart draws (its category axes), so its skeleton has the same rhythm. */
+export type ChartShape = { rows?: number; cols?: number };
+export function chartShapeOf(option: Record<string, unknown>): ChartShape {
+  const n = (axis: unknown) => {
+    const a = (Array.isArray(axis) ? axis[0] : axis) as { data?: unknown[] } | undefined;
+    return Array.isArray(a?.data) ? a.data.length : undefined;
+  };
+  return { rows: n(option.yAxis), cols: n(option.xAxis) };
+}
+
+/** The kind of chart an ECharts option draws, from its first series and axes. */
+export function chartKindOf(option: Record<string, unknown>): ChartKind {
+  const series = (Array.isArray(option.series) ? option.series : [option.series]) as
+    | { type?: string; areaStyle?: unknown }[]
+    | undefined;
+  const first = series?.[0];
+  const y = option.yAxis as { type?: string } | undefined;
+  switch (first?.type) {
+    case "pie":
+      return "pie";
+    case "treemap":
+      return "treemap";
+    case "heatmap":
+      return "heatmap";
+    case "scatter":
+      return "scatter";
+    case "line":
+      return first.areaStyle ? "area" : "line";
+    case "bar":
+      return !Array.isArray(y) && y?.type === "category" ? "hbar" : "bar";
+    default:
+      return "bar";
+  }
+}
+
+const BARS = [42, 58, 51, 66, 47, 72, 63, 80, 55, 69, 76, 61, 84, 70, 88, 64, 78, 92, 73, 85];
+const ROWS = [92, 78, 70, 61, 55, 47, 40, 34, 27, 21, 16, 12];
+
+/** One chart's placeholder, `height` tall like the chart, with its legend row when it has one. */
+export function ChartSkeleton({
+  kind,
+  height,
+  legend = false,
+  shape: dims = {},
+  className,
+}: {
+  kind: ChartKind;
+  height: number;
+  legend?: boolean;
+  /** Rows and columns of the real chart, when known (chartShapeOf). */
+  shape?: ChartShape;
+  className?: string;
+}) {
+  return (
+    <div aria-hidden className={cn("flex flex-col gap-3", pulse, className)} style={{ height }}>
+      {legend && (
+        <div className="flex justify-center gap-4">
+          {[64, 72, 56, 80, 60].map((w, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+            <span key={i} className={cn("h-3 rounded-full", ink)} style={{ width: w }} />
+          ))}
+        </div>
+      )}
+      <div className="relative min-h-0 flex-1">{shape(kind, dims)}</div>
+    </div>
+  );
+}
+
+const clamp = (v: number | undefined, lo: number, hi: number, fallback: number) =>
+  v === undefined ? fallback : Math.max(lo, Math.min(hi, v));
+
+function shape(kind: ChartKind, dims: ChartShape): ReactNode {
+  const bars = clamp(dims.cols, 4, 40, BARS.length);
+  const hrows = clamp(dims.rows, 2, 14, 9);
+  const hrow = clamp(dims.rows, 1, 40, 10);
+  const hcol = clamp(dims.cols, 1, 60, 7);
+  switch (kind) {
+    case "bar":
+      return (
+        <Axes>
+          <div className="flex h-full items-end gap-[3%] px-1">
+            {Array.from({ length: bars }, (_, i) => BARS[i % BARS.length] as number).map((h, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+              <span key={i} className={cn("flex-1 rounded-t-[3px]", ink)} style={{ height: `${h}%` }} />
+            ))}
+          </div>
+        </Axes>
+      );
+    case "hbar":
+      return (
+        <div className="flex h-full flex-col justify-around py-1">
+          {Array.from({ length: hrows }, (_, i) => ROWS[i % ROWS.length] as number).map((w, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+            <div key={i} className="flex items-center gap-3">
+              <span className={cn("h-2.5 w-20 shrink-0 rounded-full", ink)} />
+              <span className={cn("h-3.5 rounded-r-[3px]", ink)} style={{ width: `${w * 0.8}%` }} />
+            </div>
+          ))}
+        </div>
+      );
+    case "line":
+    case "area":
+      return (
+        <Axes>
+          <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="size-full" aria-hidden>
+            {kind === "area" && (
+              <path
+                d="M0 30 L10 26 L20 28 L30 21 L40 23 L50 16 L60 19 L70 12 L80 15 L90 9 L100 11 L100 40 L0 40 Z"
+                className="fill-black/[0.05]"
+              />
+            )}
+            <path
+              d="M0 30 L10 26 L20 28 L30 21 L40 23 L50 16 L60 19 L70 12 L80 15 L90 9 L100 11"
+              className="fill-none stroke-black/[0.1]"
+              strokeWidth="1.2"
+              vectorEffect="non-scaling-stroke"
+              style={{ strokeWidth: 2.5 }}
+            />
+          </svg>
+        </Axes>
+      );
+    case "pie":
+      return (
+        <div className="grid h-full place-items-center">
+          <svg viewBox="0 0 100 100" className="h-[85%] max-h-full" aria-hidden>
+            <circle cx="50" cy="50" r="34" className="fill-none stroke-black/[0.06]" strokeWidth="18" />
+          </svg>
+        </div>
+      );
+    case "treemap":
+      return (
+        <div className="grid h-full grid-cols-6 grid-rows-4 gap-[3px]">
+          <span className={cn("col-span-2 row-span-4 rounded-sm", ink)} />
+          <span className={cn("col-span-2 row-span-2 rounded-sm", ink)} />
+          <span className={cn("col-span-2 row-span-2 rounded-sm", ink)} />
+          <span className={cn("col-span-1 row-span-2 rounded-sm", ink)} />
+          <span className={cn("col-span-1 row-span-2 rounded-sm", ink)} />
+          <span className={cn("col-span-2 row-span-1 rounded-sm", ink)} />
+          <span className={cn("col-span-1 row-span-1 rounded-sm", ink)} />
+          <span className={cn("col-span-1 row-span-1 rounded-sm", ink)} />
+        </div>
+      );
+    case "heatmap":
+      // The real grid: one skeleton row per category row, one cell per column.
+      return (
+        <div className="flex h-full gap-3">
+          <div className="flex w-20 flex-col justify-around">
+            {Array.from({ length: Math.min(hrow, 20) }, (_, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+              <span key={i} className={cn("h-2.5 rounded-full", ink)} />
+            ))}
+          </div>
+          <div
+            className="grid flex-1 gap-[3px]"
+            style={{ gridTemplateColumns: `repeat(${hcol}, 1fr)`, gridTemplateRows: `repeat(${hrow}, 1fr)` }}
+          >
+            {Array.from({ length: hrow * hcol }, (_, i) => (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+                key={i}
+                className="rounded-[3px] bg-black/[0.06]"
+                style={{ opacity: 0.45 + ((i * 37) % 11) / 20 }}
+              />
+            ))}
+          </div>
+        </div>
+      );
+    case "scatter":
+      return (
+        <Axes>
+          {[
+            [12, 78, 10],
+            [24, 64, 14],
+            [38, 52, 9],
+            [46, 40, 18],
+            [58, 44, 12],
+            [66, 28, 22],
+            [78, 22, 16],
+            [88, 12, 26],
+          ].map(([x, y, r], i) => (
+            <span
+              // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+              key={i}
+              className={cn("absolute rounded-full", ink)}
+              style={{ left: `${x}%`, top: `${y}%`, width: r, height: r }}
+            />
+          ))}
+        </Axes>
+      );
+    case "strip":
+      return (
+        <div className="flex h-full flex-col justify-center gap-2 pl-16">
+          {[0, 1].map((r) => (
+            <div key={r} className="flex h-10 gap-[2px]">
+              {Array.from({ length: 60 }, (_, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+                <span key={i} className={cn("flex-1 rounded-[2px]", ink)} />
+              ))}
+            </div>
+          ))}
+        </div>
+      );
+  }
+}
+
+/** A plot area with a value axis on the left and a baseline, like the real charts. */
+function Axes({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex h-full gap-2">
+      <div className="flex w-10 flex-col justify-between pb-5">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <span key={i} className={cn("h-2 w-8 rounded-full", ink)} />
+        ))}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="relative min-h-0 flex-1 border-b border-black/[0.08]">{children}</div>
+        <div className="flex h-5 items-end justify-between">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <span key={i} className={cn("h-2 w-12 rounded-full", ink)} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// --- page skeletons: each view's real layout, block for block -----------------------------
+
+function Bar({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return <span className={cn("block rounded-md", ink, className)} style={style} />;
+}
+
+/** A card with its title line (and controls, when the real one has them) over its body. */
+function CardSkeleton({
+  children,
+  actions = 0,
+  className,
+}: {
+  children: ReactNode;
+  actions?: number;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn("flex min-w-0 flex-col gap-4 rounded-xl border border-border/80 bg-card py-5", className)}
+    >
+      <div className="flex items-center justify-between gap-4 px-5">
+        <Bar className="h-4 w-40" />
+        {actions > 0 && (
+          <div className="flex gap-2">
+            {Array.from({ length: actions }, (_, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+              <Bar key={i} className="h-8 w-24 rounded-lg" />
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="px-5">{children}</div>
+    </div>
+  );
+}
+
+function KpisSkeleton({ count }: { count: number }) {
+  return (
+    <div className="flex flex-wrap gap-px overflow-hidden rounded-xl border border-border/80 bg-border/80">
+      {Array.from({ length: count }, (_, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+        <div key={i} className="flex min-w-0 flex-[1_1_11rem] flex-col gap-2 bg-card px-5 py-4">
+          <Bar className="h-3 w-24" />
+          <Bar className="h-7 w-28" />
+          <Bar className="h-3 w-20" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TableSkeleton({ rows, cols = 4 }: { rows: number; cols?: number }) {
+  return (
+    <div className="flex flex-col">
+      <div className="flex gap-6 pb-3">
+        {Array.from({ length: cols }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+          <Bar key={i} className={cn("h-2.5", i === 0 ? "w-28" : "ml-auto w-14")} />
+        ))}
+      </div>
+      {Array.from({ length: rows }, (_, r) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+        <div key={r} className="flex h-[37px] items-center gap-6 border-t border-border/60">
+          {Array.from({ length: cols }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+            <Bar key={i} className={cn("h-3", i === 0 ? "w-32" : "ml-auto w-16")} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ListSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className="flex flex-col divide-y divide-border/60">
+      {Array.from({ length: rows }, (_, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+        <div key={i} className="flex items-center gap-3 py-3">
+          <div className="flex flex-1 flex-col gap-1.5">
+            <Bar className="h-3 w-36" />
+            <Bar className="h-2.5 w-52" />
+          </div>
+          <Bar className="h-3 w-20" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const chart = (kind: ChartKind, height: number, legend = false) => (
+  <ChartSkeleton kind={kind} height={height} legend={legend} className="animate-none" />
+);
+const two = (a: ReactNode, b: ReactNode, wide = false) => (
+  <div className={cn("grid items-start gap-4", wide ? "xl:grid-cols-5" : "xl:grid-cols-2")}>
+    {a}
+    {b}
+  </div>
+);
+
+/** Each view's blocks, in order and at their real sizes. */
+const VIEW_SKELETON: Record<string, () => ReactNode> = {
+  overview: () => (
+    <>
+      <KpisSkeleton count={5} />
+      <CardSkeleton actions={2}>{chart("bar", 320, true)}</CardSkeleton>
+      {two(
+        <CardSkeleton className="xl:col-span-3">{chart("treemap", 340)}</CardSkeleton>,
+        <CardSkeleton className="xl:col-span-2">{chart("pie", 340, true)}</CardSkeleton>,
+        true,
+      )}
+      <CardSkeleton>
+        <TableSkeleton rows={6} cols={5} />
+      </CardSkeleton>
+    </>
+  ),
+  breakdown: () => (
+    <>
+      <CardSkeleton actions={3}>
+        <TableSkeleton rows={6} cols={6} />
+      </CardSkeleton>
+      {two(
+        <CardSkeleton>{chart("bar", 300, true)}</CardSkeleton>,
+        <CardSkeleton>{chart("hbar", 300, true)}</CardSkeleton>,
+      )}
+    </>
+  ),
+  usage: () => (
+    <>
+      <KpisSkeleton count={4} />
+      <CardSkeleton actions={1}>{chart("area", 300, true)}</CardSkeleton>
+      {two(
+        <CardSkeleton actions={1}>{chart("bar", 300, true)}</CardSkeleton>,
+        <CardSkeleton>
+          <TableSkeleton rows={7} cols={5} />
+        </CardSkeleton>,
+      )}
+    </>
+  ),
+  drivers: () => (
+    <>
+      <CardSkeleton actions={1}>
+        <Bar className="mb-4 h-3.5 w-96 max-w-full" />
+        {chart("bar", 320)}
+      </CardSkeleton>
+      <CardSkeleton>{chart("bar", 280, true)}</CardSkeleton>
+      <CardSkeleton>
+        <TableSkeleton rows={8} cols={8} />
+      </CardSkeleton>
+    </>
+  ),
+  patterns: () => (
+    <>
+      <KpisSkeleton count={4} />
+      <CardSkeleton actions={3}>{chart("heatmap", 360)}</CardSkeleton>
+      <CardSkeleton>{chart("bar", 240)}</CardSkeleton>
+    </>
+  ),
+  channels: () => (
+    <>
+      <div className="flex justify-end">
+        <Bar className="h-8 w-44 rounded-lg" />
+      </div>
+      {two(
+        <CardSkeleton className="xl:col-span-3">{chart("heatmap", 520)}</CardSkeleton>,
+        <CardSkeleton className="xl:col-span-2">
+          <ListSkeleton rows={6} />
+        </CardSkeleton>,
+        true,
+      )}
+      {two(
+        <CardSkeleton>{chart("bar", 300, true)}</CardSkeleton>,
+        <CardSkeleton>{chart("scatter", 300)}</CardSkeleton>,
+      )}
+    </>
+  ),
+  budgets: () => (
+    <>
+      <div className="flex justify-end">
+        <Bar className="h-8 w-40 rounded-lg" />
+      </div>
+      <KpisSkeleton count={4} />
+      <CardSkeleton>{chart("hbar", 340)}</CardSkeleton>
+      {two(
+        <CardSkeleton>{chart("bar", 300, true)}</CardSkeleton>,
+        <CardSkeleton>
+          <TableSkeleton rows={8} cols={4} />
+        </CardSkeleton>,
+      )}
+    </>
+  ),
+  waste: () => (
+    <>
+      <KpisSkeleton count={3} />
+      {two(
+        <CardSkeleton className="xl:col-span-3">{chart("bar", 300, true)}</CardSkeleton>,
+        <CardSkeleton className="xl:col-span-2">{chart("hbar", 300)}</CardSkeleton>,
+        true,
+      )}
+      {two(
+        <CardSkeleton>
+          <TableSkeleton rows={4} cols={5} />
+        </CardSkeleton>,
+        <CardSkeleton>
+          <ListSkeleton rows={5} />
+        </CardSkeleton>,
+      )}
+    </>
+  ),
+  attribution: () => (
+    <>
+      <KpisSkeleton count={3} />
+      <CardSkeleton actions={1}>{chart("bar", 300, true)}</CardSkeleton>
+      {two(
+        <CardSkeleton>
+          <TableSkeleton rows={6} cols={3} />
+        </CardSkeleton>,
+        <CardSkeleton>
+          <TableSkeleton rows={4} cols={4} />
+        </CardSkeleton>,
+      )}
+    </>
+  ),
+  trust: () => (
+    <>
+      <KpisSkeleton count={4} />
+      <CardSkeleton>{chart("strip", 160)}</CardSkeleton>
+      {two(
+        <CardSkeleton>
+          <TableSkeleton rows={10} cols={4} />
+        </CardSkeleton>,
+        <CardSkeleton>
+          <TableSkeleton rows={10} cols={5} />
+        </CardSkeleton>,
+      )}
+    </>
+  ),
+  explore: () => (
+    <CardSkeleton actions={3}>
+      <TableSkeleton rows={12} cols={5} />
+    </CardSkeleton>
+  ),
+  ask: () => (
+    <div className="flex h-[calc(100dvh-8.5rem)] min-h-[32rem] flex-col rounded-xl border border-border/80 bg-card">
+      <div className="flex gap-2 border-b border-border/70 px-4 py-2.5">
+        <Bar className="h-8 w-28 rounded-lg" />
+        <Bar className="h-8 w-36 rounded-lg" />
+        <Bar className="h-8 w-28 rounded-lg" />
+      </div>
+      <div className="flex-1" />
+      <div className="border-t border-border/70 p-3">
+        <Bar className="mx-auto h-[86px] max-w-3xl rounded-xl" />
+      </div>
+    </div>
+  ),
+};
+
+/**
+ * The page while gold loads: the shell (sidebar, title, toolbar) and the view's own blocks. The
+ * title is real text, so it doesn't move when the page arrives.
+ */
+export function PageSkeleton({ view, title }: { view: string; title: string }) {
+  const body = VIEW_SKELETON[view] ?? (VIEW_SKELETON.overview as () => ReactNode);
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading"
+      className={cn("min-h-dvh lg:grid lg:grid-cols-[240px_1fr]", pulse)}
+    >
+      <aside className="hidden border-r border-border/70 bg-sidebar lg:flex lg:h-dvh lg:flex-col">
+        <div className="flex items-center gap-2.5 px-5 pb-6 pt-5">
+          <Bar className="size-7 rounded-lg" />
+          <Bar className="h-3.5 w-28" />
+        </div>
+        <div className="flex flex-col gap-4 px-5">
+          {[24, 32, 28, 30, 22, 20, 30, 18, 26, 20, 26, 22].map((w, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+            <Bar key={i} className="h-3" style={{ width: `${w * 4}px` }} />
+          ))}
+        </div>
+      </aside>
+      <div className="min-w-0">
+        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-6 pb-4 pt-6">
+          <h1 className="text-display">{title}</h1>
+          <Bar className="h-3 w-72" />
+        </header>
+        {view !== "ask" && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-black/[0.06] px-6 py-2.5">
+            <Bar className="h-8 w-64 rounded-lg" />
+            <Bar className="h-8 w-44 rounded-lg" />
+            <Bar className="h-8 w-56 rounded-lg" />
+            <Bar className="h-8 w-40 rounded-lg" />
+            <Bar className="h-8 w-20 rounded-lg" />
+          </div>
+        )}
+        <main className="space-y-4 px-6 pb-16 pt-5">{body()}</main>
+      </div>
+    </div>
+  );
+}

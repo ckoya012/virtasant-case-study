@@ -12,6 +12,7 @@ import {
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useEffectEvent, useState } from "react";
+import { ChartSkeleton, chartKindOf, chartShapeOf } from "./skeletons";
 
 echarts.use([
   BarChart,
@@ -185,6 +186,7 @@ function useEChart(option: Option, onClick?: (p: ClickParams) => void) {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const [chart, setChart] = useState<echarts.ECharts | null>(null);
   const [width, setWidth] = useState(0);
+  const [painted, setPainted] = useState(false);
   const click = useEffectEvent((p: ClickParams) => onClick?.(p));
   useEffect(() => {
     if (!node) return;
@@ -196,11 +198,18 @@ function useEChart(option: Option, onClick?: (p: ClickParams) => void) {
     });
     resize.observe(node);
     instance.on("click", (p) => click(p as ClickParams));
+    // The first frame drawn: the chart's skeleton can go.
+    const first = () => {
+      setPainted(true);
+      instance.off("rendered", first);
+    };
+    instance.on("rendered", first);
     setChart(instance);
     return () => {
       resize.disconnect();
       instance.dispose();
       setChart(null);
+      setPainted(false);
     };
   }, [node]);
   useEffect(() => {
@@ -208,7 +217,7 @@ function useEChart(option: Option, onClick?: (p: ClickParams) => void) {
     const shown = laidOut(option, width);
     chart?.setOption(still ? { ...shown, animation: false } : shown, { notMerge: true, lazyUpdate: true });
   }, [chart, option, width]);
-  return setNode;
+  return { ref: setNode, painted };
 }
 
 export function EChart({
@@ -223,14 +232,28 @@ export function EChart({
   label: string;
   onClick?: (p: ClickParams) => void;
 }) {
-  const ref = useEChart(option, onClick);
+  const { ref, painted } = useEChart(option, onClick);
   return (
-    <div
-      ref={ref}
-      role="img"
-      aria-label={label}
-      className={onClick ? "cursor-pointer" : ""}
-      style={{ height, width: "100%" }}
-    />
+    <div className="relative" style={{ height }}>
+      <div
+        ref={ref}
+        role="img"
+        aria-label={label}
+        className={onClick ? "cursor-pointer" : ""}
+        style={{ height, width: "100%" }}
+      />
+      {/* Until the first frame: a skeleton in this chart's own shape, not a blank box. */}
+      {!painted && (
+        // A solid backing that doesn't pulse (only the shapes do), so a half-drawn chart never shows through.
+        <div className="pointer-events-none absolute inset-0 bg-card">
+          <ChartSkeleton
+            kind={chartKindOf(option as Record<string, unknown>)}
+            height={height}
+            legend={Boolean(option.legend)}
+            shape={chartShapeOf(option as Record<string, unknown>)}
+          />
+        </div>
+      )}
+    </div>
   );
 }
