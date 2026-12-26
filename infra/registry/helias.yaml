@@ -36,6 +36,9 @@ envs: [prod]
 # Hard caps. Every team env container (project, workspace, account, subscription,
 # Foundry resource) is capped at its team's monthly_budget_usd (10 everywhere), and
 # every API key that supports a limit is capped at key_spend_limit_usd.
+# finance_budget_usd is a separate number: what finance plans each team to spend a month,
+# the budget the billing pipeline and dashboard compare spend against (sized to the
+# backfilled history's 2026 spend). It never limits anything.
 key_spend_limit_usd: 10
 
 # Deletion protection on GCP folders and projects and on Claude workspaces and
@@ -169,6 +172,7 @@ departments:
             cost_center: cc-2100
             owner: storefront@helias.example
             monthly_budget_usd: {prod: 10}
+            finance_budget_usd: {prod: 2400}  # planned spend budget reports use
             apps:
               - id: app2101
                 short_name: search
@@ -189,6 +193,7 @@ departments:
             cost_center: cc-2200
             owner: customer-care@helias.example
             monthly_budget_usd: {prod: 10}
+            finance_budget_usd: {prod: 2000}  # planned spend budget reports use
             apps:
               - id: app2201
                 short_name: care-bot
@@ -207,6 +212,7 @@ departments:
             cost_center: cc-3100
             owner: trend-studio@helias.example
             monthly_budget_usd: {prod: 10}
+            finance_budget_usd: {prod: 650}  # planned spend budget reports use
             apps:
               - id: app3101
                 short_name: trend-radar
@@ -229,6 +235,7 @@ departments:
             cost_center: cc-4100
             owner: demand-planning@helias.example
             monthly_budget_usd: {prod: 10}
+            finance_budget_usd: {prod: 400}  # planned spend budget reports use
             apps:
               - id: app4101
                 short_name: demand-ai
@@ -244,6 +251,7 @@ departments:
             cost_center: cc-4200
             owner: fulfillment@helias.example
             monthly_budget_usd: {prod: 10}
+            finance_budget_usd: {prod: 350}  # planned spend budget reports use
             apps:
               - id: app4201
                 short_name: returns-ai
@@ -263,6 +271,7 @@ departments:
             cost_center: cc-5100
             owner: store-ops@helias.example
             monthly_budget_usd: {prod: 10}
+            finance_budget_usd: {prod: 150}  # planned spend budget reports use
             apps:
               - id: app5101
                 short_name: store-assist
@@ -280,6 +289,7 @@ departments:
             cost_center: cc-6100
             owner: content-studio@helias.example
             monthly_budget_usd: {prod: 10}
+            finance_budget_usd: {prod: 800}  # planned spend budget reports use
             apps:
               - id: app6101
                 short_name: copywriter
@@ -298,6 +308,7 @@ departments:
             cost_center: cc-7100
             owner: fpa@helias.example
             monthly_budget_usd: {prod: 10}
+            finance_budget_usd: {prod: 250}  # planned spend budget reports use
             apps:
               - id: app7101
                 short_name: invoice-ai
@@ -315,6 +326,7 @@ departments:
             cost_center: cc-1300
             owner: ai-platform@helias.example
             monthly_budget_usd: {prod: 10}
+            finance_budget_usd: {prod: 2050}  # planned spend budget reports use
             apps:
               - id: app1301
                 short_name: llm-gateway

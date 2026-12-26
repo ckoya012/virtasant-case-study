@@ -87,11 +87,14 @@ class Team:
     cost_center: str
     owner: str
     department: str  # slug of the department or sub-department it sits in
-    budgets: dict[str, int]
+    budgets: dict[str, int]  # hard spend caps per env (monthly_budget_usd)
     apps: tuple[App, ...]
     # When the team's current definition (cost center, department, budget) took effect, if not
     # the day the registry change was deployed (silver dim_team_env).
     effective_from: str | None = None
+    # What finance plans the team to spend per env (finance_budget_usd): the budget reports
+    # compare against. Separate from the caps, which only stop runaway spend in the sample org.
+    finance_budgets: dict[str, int] = field(default_factory=dict)
 
     @property
     def node(self) -> str:
@@ -123,7 +126,13 @@ class TeamEnv:
 
     @property
     def monthly_budget_usd(self) -> int:
+        """The hard cap on the env container and its keys."""
         return self.team.budgets.get(self.env, 0)
+
+    @property
+    def finance_budget_usd(self) -> int:
+        """The planned monthly spend budget reports use; the cap if finance set none."""
+        return self.team.finance_budgets.get(self.env) or self.monthly_budget_usd
 
     @property
     def tags(self) -> Tags:

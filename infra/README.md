@@ -181,7 +181,7 @@ Outside Pulumi (one-time, Pulumi can't do these):
 
 ### Backfilled history
 
-Bronze holds mock provider history from 2025-01-01 up to the day before each vendor's first real line, built in each provider's own shape from the real lines and run through the real pipeline (see ARCHITECTURE.md 3.4). Every backfilled row's `_source` starts with `backfill/`; collectors never replace or prune those rows, and a re-run rewrites only them. From `infra/billing/collectors`, with the same environment as the collectors (`TABLE_BUCKET_ARN`, `LANDING_BUCKET`, `ATHENA_RESULTS_BUCKET`, `ATHENA_WORKGROUP`) and an AWS profile:
+Bronze holds mock provider history from 2025-01-01 up to the day before each vendor's first real line, built in each provider's own shape from the real lines and run through the real pipeline (see ARCHITECTURE.md 3.4). No line is billed to a model before its release date, and budgets come from the registry's `finance_budget_usd` (the `monthly_budget_usd` caps stay $10). Every backfilled row's `_source` starts with `backfill/`; collectors never replace or prune those rows, and a re-run rewrites only them. From `infra/billing/collectors`, with the same environment as the collectors (`TABLE_BUCKET_ARN`, `LANDING_BUCKET`, `ATHENA_RESULTS_BUCKET`, `ATHENA_WORKGROUP`) and an AWS profile:
 
 ```sh
 export HISTORY_START=2025-01-01                                   # as deployed (components/collectors.py)
@@ -190,7 +190,7 @@ export HISTORY_START=2025-01-01                                   # as deployed 
 .venv/bin/python -m helias_collectors.backfill --reset            # remove every backfilled row, full refresh
 ```
 
-The rules the generator follows (the retail calendar, launches, events, model choice, where each vendor's mock history stops) are in `backfill.py` and tested in `tests/test_backfill.py`.
+The rules the generator follows (the retail calendar, launches, events, model choice, model generations by release date, where each vendor's mock history stops) are in `backfill.py` and tested in `tests/test_backfill.py`.
 
 ## Local configuration (not in git)
 

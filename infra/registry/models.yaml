@@ -14,6 +14,8 @@ models:
   - {model: gpt-4o, vendor: openai, family: gpt-4o}
   - {model: gpt-4.1-mini, vendor: openai, family: gpt-4.1}
   - {model: gpt-4.1, vendor: openai, family: gpt-4.1}
+  - {model: gpt-5, vendor: openai, family: gpt-5}
+  - {model: gpt-5.2, vendor: openai, family: gpt-5.2}
   - {model: gpt-5.4-nano, vendor: openai, family: gpt-5.4}
   - {model: gpt-5.4-mini, vendor: openai, family: gpt-5.4}
   - {model: gpt-5.4, vendor: openai, family: gpt-5.4}
@@ -24,12 +26,28 @@ models:
   - {model: text-embedding-3-small, vendor: openai, family: text-embedding-3}
   - {model: text-embedding-3-large, vendor: openai, family: text-embedding-3, aliases: [text-embedding-3-large-regional-tokens]}
   # Anthropic (direct, Bedrock, Vertex): API ids use dashes, AWS product names dots
+  - {model: claude-3.5-haiku, vendor: anthropic, family: claude-haiku, aliases: [claude-3-5-haiku]}
   - {model: claude-haiku-4.5, vendor: anthropic, family: claude-haiku, aliases: [claude-haiku-4-5]}
   - {model: claude-haiku-5.5, vendor: anthropic, family: claude-haiku, aliases: [claude-haiku-5-5]}
+  - {model: claude-3.5-sonnet, vendor: anthropic, family: claude-sonnet, aliases: [claude-3-5-sonnet]}
+  - {model: claude-3.7-sonnet, vendor: anthropic, family: claude-sonnet, aliases: [claude-3-7-sonnet]}
+  - {model: claude-sonnet-4, vendor: anthropic, family: claude-sonnet}
+  - {model: claude-sonnet-4.5, vendor: anthropic, family: claude-sonnet, aliases: [claude-sonnet-4-5]}
+  - {model: claude-sonnet-4.6, vendor: anthropic, family: claude-sonnet, aliases: [claude-sonnet-4-6]}
+  - {model: claude-sonnet-5, vendor: anthropic, family: claude-sonnet}
+  - {model: claude-sonnet-5.5, vendor: anthropic, family: claude-sonnet, aliases: [claude-sonnet-5-5]}
   - {model: claude-sonnet-5.6, vendor: anthropic, family: claude-sonnet, aliases: [claude-sonnet-5-6]}
   - {model: claude-opus-5.6, vendor: anthropic, family: claude-opus, aliases: [claude-opus-5-6]}
   - {model: claude-fable-5.2, vendor: anthropic, family: claude-fable, aliases: [claude-fable-5-2]}
   # Google (AI Studio and Vertex)
+  - {model: gemini-1.5-flash, vendor: google, family: gemini-flash}
+  - {model: gemini-2.0-flash, vendor: google, family: gemini-flash}
+  - {model: gemini-2.0-flash-lite, vendor: google, family: gemini-flash}
+  - {model: gemini-2.5-flash, vendor: google, family: gemini-flash}
+  - {model: gemini-2.5-flash-lite, vendor: google, family: gemini-flash}
+  - {model: gemini-3-flash, vendor: google, family: gemini-flash}
+  - {model: gemini-3.1-flash-lite, vendor: google, family: gemini-flash}
+  - {model: gemini-3.5-flash, vendor: google, family: gemini-flash}
   - {model: gemini-3.5-flash-lite, vendor: google, family: gemini-flash}
   - {model: gemini-3.8-flash, vendor: google, family: gemini-flash}
   - {model: gemini-4-carbon, vendor: google, family: gemini-carbon}

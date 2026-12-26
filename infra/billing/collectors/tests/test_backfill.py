@@ -119,3 +119,93 @@ def test_provider_deliveries_never_match_backfilled_rows() -> None:
     assert matches(Record("2026-12", "cur/2026-12/manifest.json"))  # the provider's own row: replaced
     assert not matches(Record("2026-12", f"{lake.BACKFILL_PREFIX}aws_cur/month=2026-12.json.gz"))  # history: kept
     assert not matches(Record("2026-11", "cur/2026-11/manifest.json"))  # another period: kept
+
+
+@pytest.mark.parametrize("name", sorted(backfill.LINEAGES))
+def test_no_line_runs_on_a_model_before_it_shipped(name: str) -> None:
+    gens = backfill.LINEAGES[name]
+    assert [g.released for g in gens] == sorted(g.released for g in gens)
+    for app in backfill.APPS:
+        d = backfill.START
+        while d < date(2026, 12, 25):
+            gen = backfill.generation(name, app, d)
+            assert gen is None or gen.released <= d
+            d += backfill.DAY
+
+
+def test_apps_adopt_a_release_weeks_after_launch_and_keep_the_newest() -> None:
+    gpt55 = backfill.LINEAGES["openai-flagship"][-1]
+    assert backfill.generation("openai-flagship", "search", gpt55.released) is not gpt55
+    assert backfill.generation("openai-flagship", "search", gpt55.released + 45 * backfill.DAY) is gpt55
+    assert backfill.generation("openai-flagship", "search", date(2025, 1, 1)).api == "gpt-4o-2024-08-06"
+    assert backfill.generation("gemini-flash-lite", "search", date(2025, 1, 1)) is None  # no Lite tier yet
+
+
+def test_lineage_matches_dated_and_cloud_model_names() -> None:
+    assert backfill.lineage("openai", "gpt-5.5-2026-04-23") == "openai-flagship"
+    assert backfill.lineage("openai", "gpt-4.1-mini-2025-04-14") == "openai-mini"
+    assert backfill.lineage("openai", "gpt-4.1-2025-04-14") is None  # not gpt-4.1-mini
+    assert backfill.lineage("aws", "Claude Haiku 4.5") == "bedrock-haiku"
+    assert backfill.lineage("aws", "Nova Lite") is None  # shipped before the window: never renamed
+    assert (
+        backfill.lineage("gcp", backfill.GcpExport().model({"sku_description": "Gemini 3.8 Flash Input Text Tokens"}))
+        == "gemini-flash"
+    )
+
+
+def test_older_generations_bill_at_their_own_prices() -> None:
+    gpt4o, *_, gpt55 = backfill.LINEAGES["openai-flagship"]
+    assert backfill.price_ratio(gpt4o, gpt55, "input") == pytest.approx(2.5 / 5)
+    assert backfill.price_ratio(gpt4o, gpt55, "output") == pytest.approx(10 / 30)
+    assert backfill.price_ratio(gpt4o, gpt55, "cached") == pytest.approx(1.25 / 0.5)
+
+
+def test_renames_reach_every_column_that_names_the_model() -> None:
+    old, new = backfill.LINEAGES["azure-mini"][0], backfill.LINEAGES["azure-mini"][-1]
+    r = {"Tags": '{"app-id":"app3102","deployment":"gpt-4.1-mini"}', "x_SkuDetails": '{"model":"gpt-4.1-mini"}',
+         "x_SkuMeterName": "gpt 4.1 mini Outp glbl Tokens", "SkuPriceId": "DZH318Z0HHG7_1L47_1K Tokens",
+         "ListUnitPrice": Decimal("0.0016")}  # fmt: skip
+    backfill.Focus().rename(r, new, old, 0.375, {"ListUnitPrice": pa.decimal128(38, 18)})
+    assert '"deployment":"gpt-4o-mini"' in r["Tags"]
+    assert r["x_SkuMeterName"] == "gpt 4o mini Outp glbl Tokens"
+    assert '"gpt-4o-mini"' in r["x_SkuDetails"]
+    assert r["SkuPriceId"].endswith("_1L47_1K Tokens")
+    assert r["ListUnitPrice"] == Decimal("0.0006")
+
+    haiku35, haiku45 = backfill.LINEAGES["bedrock-haiku"]
+    cur = {"product": [("product_name", "Claude Haiku 4.5 (Amazon Bedrock Edition)"), ("model", "Claude Haiku 4.5")],
+           "line_item_product_code": "7g37zhparap7eesm9k78jrzqc",
+           "line_item_unblended_rate": "1.1000000000"}  # fmt: skip
+    backfill.Cur().rename(cur, haiku45, haiku35, 0.8 / 1.1, {})
+    assert dict(cur["product"])["model"] == "Claude 3.5 Haiku"
+    assert dict(cur["product"])["product_name"] == "Claude 3.5 Haiku (Amazon Bedrock Edition)"
+    assert cur["line_item_product_code"] != "7g37zhparap7eesm9k78jrzqc"
+    assert float(cur["line_item_unblended_rate"]) == pytest.approx(0.8)
+
+    line = {"model": "gpt-5.5-2026-04-23", "line_item": "gpt-5.5-2026-04-23, output"}
+    gpt5 = backfill.LINEAGES["openai-flagship"][2]
+    backfill.OpenAICosts().rename(line, backfill.LINEAGES["openai-flagship"][-1], gpt5, 1, {})
+    assert line == {"model": "gpt-5-2025-08-07", "line_item": "gpt-5-2025-08-07, output"}
+
+
+def test_every_generation_is_in_the_model_catalog() -> None:
+    """A renamed line must map to a canonical model, or the unmapped_models check fails."""
+    import re  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+
+    text = (Path(__file__).parents[3] / "registry/models.yaml").read_text()
+    known = set(re.findall(r"model: ([\w.-]+)", text))
+    known |= {a.strip() for group in re.findall(r"aliases: \[([^\]]*)\]", text) for a in group.split(",")}
+    for gens in backfill.LINEAGES.values():
+        for g in gens:
+            name = g.api or g.label
+            key = re.sub(r"-([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{8})$", "", re.sub(r"[ _]+", "-", name)).lower()
+            assert key in known, name
+
+
+def test_budget_periods_are_a_mid_year_reforecast_then_the_registry() -> None:
+    assert backfill._budget_period("2025-03") == date(2025, 1, 1)
+    assert backfill._budget_period("2025-07") == date(2025, 7, 1)
+    assert backfill._budget_period("2026-11") == date(2026, 1, 1)
+    assert backfill.budget_for([100, 400, 200]) == 250  # the median month plus 20%, to $50
+    assert backfill.budget_for([]) == 50

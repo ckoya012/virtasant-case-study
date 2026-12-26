@@ -86,7 +86,7 @@ def _registry_dims() -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[t
                 "department_name": depts[path[0]].name if path else None,
                 "sub_department": path[-1] if len(path) > 1 else None,
                 "sub_department_name": depts[path[-1]].name if len(path) > 1 else None,
-                "monthly_budget_usd": te.monthly_budget_usd,
+                "monthly_budget_usd": te.finance_budget_usd,  # finance's budget, not the hard cap
                 "effective_from": te.team.effective_from,
             }
         )

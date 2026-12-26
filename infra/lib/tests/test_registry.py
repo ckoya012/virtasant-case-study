@@ -1,5 +1,6 @@
 """Registry loading: the local overlay merge and the committed registry's validity."""
 
+from dataclasses import replace
 from pathlib import Path
 
 from helias.registry import loader
@@ -32,3 +33,11 @@ def test_committed_registry_is_valid() -> None:
     assert reg.teams and all(t.cost_center.startswith("cc-") for t in reg.teams)
     ids = [a.id for t in reg.teams for a in t.apps]
     assert len(ids) == len(set(ids))
+
+
+def test_finance_budgets_are_separate_from_the_caps() -> None:
+    """Reports compare spend with finance's budget; the cap only stops runaway spend."""
+    te = next(iter(loader.load().team_envs()))
+    assert te.finance_budget_usd > te.monthly_budget_usd > 0
+    unplanned = replace(te, team=replace(te.team, finance_budgets={}))
+    assert unplanned.finance_budget_usd == te.monthly_budget_usd  # no plan: fall back to the cap

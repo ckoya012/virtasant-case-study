@@ -120,6 +120,7 @@ class _Loader:
             owner=raw.get("owner", ""),
             department=department,
             budgets={k: int(v) for k, v in (raw.get("monthly_budget_usd") or {}).items()},
+            finance_budgets={k: int(v) for k, v in (raw.get("finance_budget_usd") or {}).items()},
             apps=tuple(self.app(a) for a in raw.get("apps") or []),
             effective_from=_date_or_none(raw, f"team {raw['slug']}: effective_from"),
         )

@@ -28,8 +28,13 @@ together (unit prices stay true) by:
     one-off events           a runaway retry loop in llm-gateway; prompt caching rolled out in
                              the gateway's Claude traffic; copywriter moving gpt-4o -> gpt-4.1-mini;
                              store-assist paused for six weeks; care-bot's answers lengthening;
-                             Google cutting Gemini 3.8 Flash by 40%; two days where OpenAI's
+                             Google cutting Gemini 3.8 Flash by 40% two months after launch; two days where OpenAI's
                              billing disagrees with its usage API by 7% (for reconciliation)
+
+Point in time: no line is billed to a model before it shipped. Each of today's models has a
+lineage of the models before it (LINEAGES, release dates and prices from models.dev); a line
+runs on the newest generation its app had adopted that day, renamed in every column that names
+the model and priced at that generation's list price.
 
 The GCP export has no real rows yet, so its lines are built from the collector's own schema.
 Noise is seeded per day, app and platform, so a usage line and its cost line move together.
@@ -41,7 +46,9 @@ import json
 import logging
 import random
 import time
+import uuid
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Final
@@ -104,6 +111,134 @@ def runs_on(app: str, platform: str, raw_model: str) -> bool:
 
 
 DAY: Final = timedelta(days=1)
+
+
+# --- model generations ----------------------------------------------------------------
+#
+# Point in time: a line is never billed to a model before that model shipped. The templates
+# are today's models, so each one gets its lineage, the models the same app would have run
+# before it. On a backfill day a line becomes the newest generation the app had adopted: each
+# release is picked up a few weeks after launch (ADOPTION_LAG, fixed per app and model). Every
+# column that names the model is rewritten, and cost follows that generation's own list price
+# per token type, so unit prices on the dashboard are the prices of the day.
+#
+# Release dates and list prices (USD per 1M input, output, cached-input tokens) are from
+# models.dev (https://models.dev/api.json). Models it no longer lists are marked *, from the
+# vendor's launch announcement and price list at the time.
+
+
+@dataclass(frozen=True)
+class Gen:
+    """One model generation: when it shipped, what the bill calls it, and its list price."""
+
+    released: date
+    api: str  # the id an API reports (OpenAI, Anthropic) or an Azure deployment is named after
+    label: str  # the name in a cloud bill: Bedrock product, Azure meter, GCP SKU
+    price: tuple[float, float, float]  # USD per 1M input, output, cached-input tokens
+
+
+def _gen(released: str, api: str, label: str, *price: float) -> Gen:
+    return Gen(date.fromisoformat(released), api, label, (price[0], price[1], price[2]))
+
+
+LINEAGES: Final[dict[str, tuple[Gen, ...]]] = {
+    "openai-flagship": (  # today gpt-5.5
+        _gen("2024-08-06", "gpt-4o-2024-08-06", "", 2.5, 10, 1.25),
+        _gen("2025-04-14", "gpt-4.1-2025-04-14", "", 2, 8, 0.5),
+        _gen("2025-08-07", "gpt-5-2025-08-07", "", 1.25, 10, 0.125),
+        _gen("2025-12-11", "gpt-5.2-2025-12-11", "", 1.75, 14, 0.175),
+        _gen("2026-03-05", "gpt-5.4-2026-03-05", "", 2.5, 15, 0.25),
+        _gen("2026-04-23", "gpt-5.5-2026-04-23", "", 5, 30, 0.5),
+    ),
+    "openai-mini": (  # today gpt-4.1-mini
+        _gen("2024-07-18", "gpt-4o-mini-2024-07-18", "", 0.15, 0.6, 0.075),
+        _gen("2025-04-14", "gpt-4.1-mini-2025-04-14", "", 0.4, 1.6, 0.1),
+    ),
+    "azure-mini": (  # today the gpt-4.1-mini deployment
+        _gen("2024-07-18", "gpt-4o-mini", "gpt 4o mini", 0.15, 0.6, 0.075),
+        _gen("2025-04-14", "gpt-4.1-mini", "gpt 4.1 mini", 0.4, 1.6, 0.1),
+    ),
+    "anthropic-sonnet": (  # today claude-sonnet-5-6
+        _gen("2024-10-22", "claude-3-5-sonnet-20241022", "", 3, 15, 0.3),  # *
+        _gen("2025-02-24", "claude-3-7-sonnet-20250219", "", 3, 15, 0.3),  # *
+        _gen("2025-05-22", "claude-sonnet-4-20250514", "", 3, 15, 0.3),  # *
+        _gen("2025-09-29", "claude-sonnet-4-5-20250929", "", 3, 15, 0.3),
+        _gen("2026-02-17", "claude-sonnet-4-6", "", 3, 15, 0.3),
+        _gen("2026-06-29", "claude-sonnet-5", "", 2, 10, 0.2),
+        _gen("2026-09-28", "claude-sonnet-5-5", "", 2, 10, 0.1),
+        _gen("2026-12-21", "claude-sonnet-5-6", "", 2, 10, 0.1),
+    ),
+    "anthropic-haiku": (  # today claude-haiku-5-5
+        _gen("2024-10-22", "claude-3-5-haiku-20241022", "", 0.8, 4, 0.08),
+        _gen("2025-10-15", "claude-haiku-4-5-20251001", "", 1, 5, 0.1),
+        _gen("2026-10-07", "claude-haiku-5-5", "", 0.1, 0.5, 0.01),
+    ),
+    "bedrock-haiku": (  # today Claude Haiku 4.5 on Bedrock (regional prices)
+        _gen("2024-11-04", "", "Claude 3.5 Haiku", 0.8, 4, 0.08),
+        _gen("2025-10-15", "", "Claude Haiku 4.5", 1.1, 5.5, 0.11),
+    ),
+    "gemini-flash": (  # today Gemini 3.8 Flash
+        _gen("2024-05-14", "", "Gemini 1.5 Flash", 0.075, 0.3, 0.01875),  # *
+        _gen("2025-02-05", "", "Gemini 2.0 Flash", 0.1, 0.4, 0.025),  # *
+        _gen("2025-06-17", "", "Gemini 2.5 Flash", 0.3, 2.5, 0.03),
+        _gen("2025-12-17", "", "Gemini 3 Flash", 0.5, 3, 0.05),
+        _gen("2026-05-19", "", "Gemini 3.5 Flash", 1.5, 7.5, 0.15),
+        _gen("2026-09-02", "", "Gemini 3.8 Flash", 1.5, 7.5, 0.15),
+    ),
+    "gemini-flash-lite": (  # today Gemini 3.5 Flash Lite; no Lite tier before 2.0
+        _gen("2025-02-25", "", "Gemini 2.0 Flash Lite", 0.075, 0.3, 0.01875),
+        _gen("2025-07-22", "", "Gemini 2.5 Flash Lite", 0.1, 0.4, 0.01),
+        _gen("2026-05-07", "", "Gemini 3.1 Flash Lite", 0.25, 1.5, 0.025),
+        _gen("2026-07-21", "", "Gemini 3.5 Flash Lite", 0.3, 2.5, 0.03),
+    ),
+}
+# Which lineage a template line's model belongs to, per platform (the model as Source.model reads it).
+LINEAGE_OF: Final[dict[tuple[str, str], str]] = {
+    ("openai", "gpt-5.5"): "openai-flagship",
+    ("openai", "gpt-4.1-mini"): "openai-mini",
+    ("azure", "gpt-4.1-mini"): "azure-mini",
+    ("anthropic", "claude-sonnet-5-6"): "anthropic-sonnet",
+    ("anthropic", "claude-haiku-5-5"): "anthropic-haiku",
+    ("aws", "Claude Haiku 4.5"): "bedrock-haiku",
+    ("gcp", "Gemini 3.8 Flash"): "gemini-flash",
+    ("gcp", "Gemini 3.5 Flash Lite"): "gemini-flash-lite",
+}
+ADOPTION_LAG: Final = (7, 42)  # days after launch an app moves to a new generation
+GEMINI_PRICE_CUT: Final = date(2026, 11, 1)  # Google cuts Gemini 3.8 Flash by 40%, two months after launch
+
+
+def lineage(platform: str, model: str) -> str | None:
+    """The lineage of a template line's model ("gpt-5.5-2026-04-23" is gpt-5.5), if it has one."""
+    for (p, m), name in LINEAGE_OF.items():
+        if p == platform and (model == m or model.startswith((f"{m}-2", f"{m} "))):
+            return name
+    return None
+
+
+def generation(name: str, app: str, d: date) -> Gen | None:
+    """The generation of a lineage an app ran on day d: the newest it had adopted, or None
+    before the lineage's first model shipped."""
+    chosen = None
+    for i, g in enumerate(LINEAGES[name]):
+        lo, hi = ADOPTION_LAG
+        lag = 0 if i == 0 else lo + int(hashlib.md5(f"{app}|{g.api or g.label}".encode()).hexdigest(), 16) % (hi - lo)  # noqa: S324
+        if g.released + timedelta(days=lag) <= d:
+            chosen = g
+    return chosen
+
+
+def price_ratio(old: Gen, new: Gen, kind: str) -> float:
+    """What a token of `kind` (input, output, cached, or blend for lines without a token type)
+    cost on `old` relative to `new`."""
+    if kind == "blend":  # three input tokens per output token, the traffic's usual mix
+        return (3 * old.price[0] + old.price[1]) / (3 * new.price[0] + new.price[1])
+    i = {"input": 0, "output": 1, "cached": 2}[kind]
+    return old.price[i] / new.price[i]
+
+
+def _code(*parts: str, n: int = 14) -> str:
+    """A stable made-up identifier (marketplace product code, SKU, meter id) for a generation."""
+    return hashlib.md5("|".join(parts).encode()).hexdigest()[:n]  # noqa: S324 - an id
 
 
 # --- the calendar -------------------------------------------------------------------
@@ -204,6 +339,17 @@ class Source:
     def output(self, r: Row) -> bool:
         return False
 
+    def kind(self, r: Row) -> str:
+        """The token type a line is priced as: input, output, cached, or blend."""
+        return "output" if self.output(r) else "input"
+
+    def rename(self, r: Row, old: Gen, new: Gen, ratio: float, types: dict[str, pa.DataType]) -> None:
+        """Rewrite every column that names the model (and any unit price) from `old` to `new`."""
+        raw = str(r.get("model") or "")
+        r["model"] = new.api
+        if r.get("line_item"):
+            r["line_item"] = str(r["line_item"]).replace(raw, new.api)
+
     def usd(self, r: Row) -> float:
         return sum(_num(r.get(c)) for c in self.cost_cols[:1])
 
@@ -255,6 +401,12 @@ class OpenAICosts(Source):
     def output(self, r: Row) -> bool:
         return (r.get("token_type") or "") == "output"
 
+    def kind(self, r: Row) -> str:
+        t = str(r.get("token_type") or r.get("line_item") or "").lower()
+        if "output" in t:
+            return "output"
+        return "cached" if "cache" in t and "write" not in t else "input"
+
     def stamp(self, r: Row, d: date) -> None:
         r["bucket_start"], r["bucket_end"] = _ts(d), _ts(d + DAY)
 
@@ -286,6 +438,9 @@ class AnthropicCost(Source):
 
     def app(self, r: Row, keys: dict[str, str], resources: dict[str, str]) -> str | None:
         return keys.get(r.get("api_key_id") or "")
+
+    def kind(self, r: Row) -> str:
+        return "blend"  # the cost report's lines are per model, not per token type
 
     def usd(self, r: Row) -> float:
         return _num(r.get("amount")) / 100  # cents
@@ -333,6 +488,23 @@ class Cur(Source):
     def output(self, r: Row) -> bool:
         return "output" in (r.get("line_item_usage_type") or "").lower()
 
+    def kind(self, r: Row) -> str:
+        t = (r.get("line_item_usage_type") or "").lower()
+        return "output" if "output" in t else "cached" if "cacheread" in t else "input"
+
+    def rename(self, r: Row, old: Gen, new: Gen, ratio: float, types: dict[str, pa.DataType]) -> None:
+        # Claude on Bedrock is a Marketplace product per model: its own product code and SKU.
+        r["product"] = [(k, str(v).replace(old.label, new.label)) for k, v in r.get("product") or []]
+        code = _code("bedrock", new.label, n=25)
+        for c in ("line_item_product_code", "product_servicecode"):
+            if r.get(c):
+                r[c] = code
+        if r.get("product_sku"):
+            r["product_sku"] = _code("sku", new.label, str(r.get("line_item_usage_type")), n=16).upper()
+        for c in ("line_item_unblended_rate", "line_item_blended_rate", "pricing_public_on_demand_rate"):
+            if r.get(c) not in (None, ""):
+                r[c] = f"{_num(r[c]) * ratio:.10f}"
+
     def stamp(self, r: Row, d: date) -> None:
         m = _month(d)
         r["line_item_usage_start_date"], r["line_item_usage_end_date"] = _naive(d), _naive(d + DAY)
@@ -366,6 +538,26 @@ class Focus(Source):
     def output(self, r: Row) -> bool:
         return "outp" in (r.get("x_SkuMeterName") or "").lower()
 
+    def kind(self, r: Row) -> str:
+        t = (r.get("x_SkuMeterName") or "").lower()
+        return "output" if "outp" in t else "cached" if "cach" in t else "input"
+
+    def rename(self, r: Row, old: Gen, new: Gen, ratio: float, types: dict[str, pa.DataType]) -> None:
+        tags = json.loads(r.get("Tags") or "{}")
+        if "deployment" in tags:
+            tags["deployment"] = new.api
+            r["Tags"] = json.dumps(tags, separators=(",", ":"))
+        r["x_SkuDetails"] = json.dumps({**json.loads(r.get("x_SkuDetails") or "{}"), "model": new.api})
+        meter = str(r.get("x_SkuMeterName") or "").replace(old.label, new.label)
+        r["x_SkuMeterName"] = meter
+        r["x_SkuMeterId"] = str(uuid.UUID(hashlib.md5(meter.encode()).hexdigest()))  # noqa: S324 - an id
+        r["SkuId"] = _code("sku", new.api, n=12).upper()
+        if r.get("SkuPriceId"):
+            r["SkuPriceId"] = f"{r['SkuId']}_{str(r['SkuPriceId']).split('_', 1)[-1]}"
+        for c in ("ListUnitPrice", "ContractedUnitPrice", "x_BilledUnitPrice", "x_EffectiveUnitPrice"):
+            if c in r:
+                r[c] = _scale(r[c], ratio, types[c])
+
     def usd(self, r: Row) -> float:
         return _num(r.get("BilledCost")) / CAD_PER_USD
 
@@ -393,10 +585,14 @@ class GcpExport(Source):
         return json.loads(r.get("labels") or "{}").get("app-id") or resources.get(r["project_id"])
 
     def model(self, r: Row) -> str:
-        return " ".join(r["sku_description"].split()[:4])
+        return str(r["sku_description"]).rsplit(" Input", 1)[0].rsplit(" Output", 1)[0]
 
     def output(self, r: Row) -> bool:
         return "Output" in r["sku_description"]
+
+    def rename(self, r: Row, old: Gen, new: Gen, ratio: float, types: dict[str, pa.DataType]) -> None:
+        r["sku_description"] = str(r["sku_description"]).replace(old.label, new.label)
+        r["sku_id"] = _code(r["sku_description"]).upper()
 
     def usd(self, r: Row) -> float:
         return _num(r.get("cost")) / CAD_PER_USD
@@ -407,9 +603,9 @@ class GcpExport(Source):
         r["invoice_month"] = f"{d:%Y%m}"
 
 
-GEMINI: Final = {  # list price per 1M tokens in USD (today's), input / output
-    "Gemini 3.5 Flash Lite": (0.1, 0.4),
-    "Gemini 3.8 Flash": (0.3, 2.5),
+GEMINI: Final = {  # today's list price per 1M tokens in USD (models.dev), input / output
+    "Gemini 3.5 Flash Lite": (0.3, 2.5),
+    "Gemini 3.8 Flash": (1.5, 7.5),
 }
 
 
@@ -437,7 +633,7 @@ def gcp_templates(dims: Row, apps: dict[str, Row]) -> list[Row]:
                         "billing_account_id": "DEMO00-000000-000000",
                         "service_id": "6F81-5844-456A" if not ai_studio else "AEFD-7695-64FA",
                         "service_description": "Gemini API" if ai_studio else "Vertex AI",
-                        "sku_id": hashlib.md5(f"{model}{kind}".encode()).hexdigest()[:14].upper(),  # noqa: S324 - an id
+                        "sku_id": _code(f"{model} {kind} Text Tokens").upper(),
                         "sku_description": f"{model} {kind} Text Tokens",
                         "project_id": s["scope_id"],
                         "project_name": s["scope_id"].removeprefix("hl--"),
@@ -536,6 +732,13 @@ def generate(
             if on == 0:
                 continue
             model = src.model(line)
+            # The generation of the model this app ran that day (point in time; see LINEAGES).
+            gen = current = None
+            if name := lineage(src.platform, model):
+                current = LINEAGES[name][-1]
+                gen = generation(name, app, d)
+                if gen is None:
+                    continue  # the model's line didn't exist yet
             base = ctx["share"].get((app, src.platform), 1.0)
             f = base * (1 + cfg["growth"]) ** (-ago / 365) * demand(app, d, ago) * weekend * on
             f *= noise(d, app, src.platform)
@@ -553,8 +756,10 @@ def generate(
                 cost_f *= 1.4
             if app == "llm-gateway" and src.table == "anthropic_cost" and ago > 210:  # before prompt caching
                 cost_f *= 1.35
-            if model.startswith("Gemini 3.8") and ago > 240:  # before Google's price cut
-                cost_f /= 0.6
+            ratio = price_ratio(gen, current, src.kind(line)) if gen and current and gen is not current else 1.0
+            cost_f *= ratio
+            if gen is not None and gen.label == "Gemini 3.8 Flash" and d < GEMINI_PRICE_CUT:
+                cost_f /= 0.6  # before Google's price cut
             if app == "search" and src.table == "openai_costs" and ago in (77, 39):
                 qty_f *= 1.07  # billing disagrees with the usage API (reconciliation)
                 cost_f *= 1.07
@@ -577,6 +782,8 @@ def generate(
             for c in src.cost_cols:
                 if c in r:
                     r[c] = _scale(r[c], cost_f, types[c])
+            if gen and current and gen is not current:
+                src.rename(r, current, gen, ratio, types)
             src.stamp(r, d)
             key = _row_key(src.table, d, n)
             if "identity_line_item_id" in r:
@@ -645,30 +852,47 @@ def _fx(now: datetime, before: date) -> list[Row]:
     return rows
 
 
-def _dims(real: Row, spend: dict[tuple[str, int], list[float]]) -> tuple[Row, Row]:
-    """Dated budgets for the mock years, as two versions of the real registry document.
+def budget_for(months: list[float]) -> int:
+    """A budget a finance team would set from a year of monthly spend: the median month plus 20%,
+    to the nearest $50."""
+    months = sorted(v for v in months if v > 0)
+    median = months[len(months) // 2] if months else 0
+    return max(50, round(median * 1.2 / 50) * 50)
 
-    Version one carries 2025's budgets from 2025-01-01, version two 2026's from 2026-01-01
-    (effective_from: the change is dated, not silent). The real document is then put back, so from
-    today the registry's own budgets (which are also the spend caps) apply again.
+
+# Budget periods of the mock years: finance sets 2025's budget in January and re-forecasts it at
+# mid-year, as spend grows; from 2026-01-01 the registry's own finance budgets apply.
+BUDGET_PERIODS: Final = (date(2025, 1, 1), date(2025, 7, 1))
+
+
+def _dims(real: Row, spend: dict[tuple[str, date], list[float]]) -> list[Row]:
+    """Dated versions of the real registry document for the mock years, oldest first.
+
+    One per BUDGET_PERIODS entry, with budgets sized from that period's spend (budget_for), and
+    today's org (apps and resources with effective_from 2025-01-01, so lines before the registry
+    first saw a resource still attribute). Then the registry's finance budgets
+    (finance_budget_usd), in force from 2026-01-01. The real document is put back after these.
     """
+    docs = []
+    for period in BUDGET_PERIODS:
+        doc = json.loads(json.dumps(real))
+        for section in ("apps", "scopes"):
+            for row in doc[section]:
+                row["effective_from"] = START.isoformat()
+        for te in doc["team_envs"]:
+            te["monthly_budget_usd"] = budget_for(spend.get((te["team_env"], period), []))
+            te["effective_from"] = period.isoformat()
+        docs.append(doc)
+    current = json.loads(json.dumps(real))
+    for te in current["team_envs"]:
+        te["effective_from"] = "2026-01-01"
+    return [*docs, current]
 
-    def budget(team_env: str, year: int) -> int:
-        months = sorted(v for v in spend.get((team_env, year), []) if v > 0)
-        median = months[len(months) // 2] if months else 0
-        return max(50, round(median * 1.2 / 50) * 50)
 
-    v1 = json.loads(json.dumps(real))
-    v2 = json.loads(json.dumps(real))
-    # The backfill asserts today's org already existed in 2025: its apps and their resources too,
-    # or lines before the registry first saw a resource (an inference profile, say) would lose it.
-    for section in ("apps", "scopes"):
-        for row in v1[section]:
-            row["effective_from"] = START.isoformat()
-    for te1, te2 in zip(v1["team_envs"], v2["team_envs"], strict=True):
-        te1["monthly_budget_usd"], te1["effective_from"] = budget(te1["team_env"], 2025), START.isoformat()
-        te2["monthly_budget_usd"], te2["effective_from"] = budget(te2["team_env"], 2026), "2026-01-01"
-    return v1, v2
+def _budget_period(month: str) -> date:
+    """The budget period a month ("2025-08") falls in; 2026 is one period."""
+    d = date.fromisoformat(f"{month}-01")
+    return max((p for p in (*BUDGET_PERIODS, date(2026, 1, 1)) if p <= d), default=BUDGET_PERIODS[0])
 
 
 def _first_real_days(raw: dict[str, list[Row]]) -> dict[str, date]:
@@ -752,7 +976,7 @@ def run() -> dict[str, int]:
         ctx["share"][(app, platform)] = target / total if total > 0 else 1.0
 
     written: dict[str, int] = {}
-    spend: dict[tuple[str, int], list[float]] = defaultdict(list)
+    spend: dict[tuple[str, date], list[float]] = defaultdict(list)
     monthly: dict[tuple[str, str], float] = defaultdict(float)
     for src, lines, schema in kept_plan:
         rows = generate(src, lines, schema, ctx, today=today, until=until[src.table])
@@ -765,16 +989,17 @@ def run() -> dict[str, int]:
         written[src.table] = _write(src.table, schema, rows)
         log.info("bronze.%s: %d backfilled rows, to %s", src.table, written[src.table], until[src.table])
     for (te, month), usd in monthly.items():
-        spend[(te, int(month[:4]))].append(usd)
+        spend[(te, _budget_period(month))].append(usd)
+    budgets = {te: budget_for(spend.get((te, date(2026, 1, 1)), [])) for te in sorted({te for te, _ in spend})}
+    log.info("2026 spend suggests these finance_budget_usd values: %s", budgets)
     fx_table = cat.load_table((lake.NAMESPACE, "fx_rates"))
     real_fx = [r["rate_date"] for r in fx_table.scan(selected_fields=("rate_date", "_source")).to_arrow().to_pylist()
                if not str(r["_source"] or "").startswith(BACKFILL)]  # fmt: skip
     written["fx_rates"] = _write("fx_rates", fx.SCHEMA, _fx(now, min(real_fx) if real_fx else today))
 
-    v1, v2 = _dims(real_dims, spend)
-    # Three S3 versions: 2025's org and budgets, 2026's budgets, then the registry's own. History
-    # orders versions by LastModified, which has one-second resolution: space them apart.
-    for doc in (v1, v2, real_dims):
+    # Dated S3 versions (see _dims), then the registry's own document. History orders versions
+    # by LastModified, which has one-second resolution: space them apart.
+    for doc in (*_dims(real_dims, spend), real_dims):
         s3.put_object(Bucket=lake.LANDING_BUCKET, Key=f"{lake.DIMS_PREFIX}helias-dims.json",
                       Body=json.dumps(doc).encode(), ContentType="application/json")  # fmt: skip
         time.sleep(2)
