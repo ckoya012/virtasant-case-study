@@ -32,6 +32,7 @@ import {
 import { TableCell, TableHead } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { CARD_INFO } from "@/lib/card-info";
 import { CHART_KINDS, type ChartKind } from "@/lib/filters";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +51,7 @@ export function Card({
   className?: string;
   id?: string;
 }) {
+  const about = id ? CARD_INFO[id] : undefined;
   return (
     <UiCard
       role={title ? "region" : undefined}
@@ -63,9 +65,12 @@ export function Card({
       {(title || actions) && (
         <CardHeader className="gap-1 px-5">
           {title && (
-            <CardTitle id={id} className="text-[15px] font-semibold tracking-[-0.01em]">
-              {title}
-            </CardTitle>
+            <div className="flex items-center gap-1.5">
+              <CardTitle id={id} className="text-[15px] font-semibold tracking-[-0.01em]">
+                {title}
+              </CardTitle>
+              {about && <AboutCard about={about} />}
+            </div>
           )}
           {subtitle && <CardDescription className="text-[13px] leading-snug">{subtitle}</CardDescription>}
           {actions && <CardAction className="flex flex-wrap items-center gap-3">{actions}</CardAction>}
@@ -73,6 +78,37 @@ export function Card({
       )}
       <CardContent className="px-5">{children}</CardContent>
     </UiCard>
+  );
+}
+
+/** The info icon beside a card's title: what the chart shows and how to read it, on hover or focus. */
+function AboutCard({ about }: { about: { what: string; read: string } }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          className="grid size-5 place-items-center rounded-full text-muted-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="About this chart"
+        >
+          <Info className="size-3.5" aria-hidden />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent
+        side="bottom"
+        align="start"
+        className="flex max-w-80 flex-col items-start gap-2 px-3 py-2.5 text-[12px] leading-relaxed"
+      >
+        <p>
+          <span className="font-semibold">What it shows. </span>
+          {about.what}
+        </p>
+        <p className="opacity-85">
+          <span className="font-semibold">How to read it. </span>
+          {about.read}
+        </p>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
