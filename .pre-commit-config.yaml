@@ -1,0 +1,9 @@
+# Set up once: `uvx pre-commit install`. Checks the prose in each commit and in its message.
+default_install_hook_types: [pre-commit, commit-msg]
+repos:
+  - repo: https://github.com/racetozero/proseguard
+    rev: 6ba419cd06d29c4f0dd4b1ca786b0bec63316d61  # v0.0.1
+    hooks:
+      - id: proseguard
+        types_or: [markdown, plain-text, ts, tsx]
+      - id: proseguard-commit-msg

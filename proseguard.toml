@@ -1,0 +1,12 @@
+# ProseGuard: finds AI-sounding phrases in the docs and in the infographic's copy.
+# https://github.com/racetozero/proseguard     Run: proseguard check .
+extensions = ["md", "txt", "ts", "tsx"]
+exclude = [
+    "node_modules/",
+    ".venv/",
+    "dist/",
+    ".next/",
+    # Vendored shadcn components: no copy of ours.
+    "infographic/src/components/ui/",
+    "dashboard/src/components/ui/",
+]
