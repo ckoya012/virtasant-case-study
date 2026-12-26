@@ -56,7 +56,7 @@ from typing import TYPE_CHECKING, Any, Final
 import boto3
 import pyarrow as pa
 from pyiceberg.exceptions import NoSuchTableError
-from pyiceberg.expressions import And, EqualTo, StartsWith
+from pyiceberg.expressions import And, EqualTo, LessThan, StartsWith
 
 from helias_collectors import fx, gcp_billing, lake, lock, medallion, monitor
 from helias_collectors.sources import BY_TABLE
@@ -895,6 +895,16 @@ def _budget_period(month: str) -> date:
     return max((p for p in (*BUDGET_PERIODS, date(2026, 1, 1)) if p <= d), default=BUDGET_PERIODS[0])
 
 
+def _first_real_days_now() -> dict[str, date]:
+    """_first_real_days over the lake as it is now (provider rows only)."""
+    cat = lake.catalog()
+    raw = {}
+    for src in SOURCES:
+        rows = cat.load_table((lake.NAMESPACE, src.table)).scan().to_arrow().to_pylist()
+        raw[src.table] = [r for r in rows if not str(r.get("_source") or "").startswith(BACKFILL)]
+    return _first_real_days(raw)
+
+
 def _first_real_days(raw: dict[str, list[Row]]) -> dict[str, date]:
     """Each table's first real day; a vendor's cost and usage share the earlier of their two, and
     a table with no real rows yet (the GCP export) takes the earliest of all."""
@@ -1006,6 +1016,23 @@ def run() -> dict[str, int]:
     return written
 
 
+def rebaseline_closes(before: date) -> None:
+    """Forget month close and restatements for months that hold only backfilled history.
+
+    A backfill regenerates those months, so comparing them with their last close would log every
+    regeneration as a restatement. The refresh that follows closes them again from the new figures.
+    Months with real data (from `before`, the first real month) keep their close and log.
+    """
+    cat = lake.catalog()
+    for name in ("month_close", "restatements"):
+        try:
+            tbl = cat.load_table((lake.GOLD, name))
+        except NoSuchTableError:
+            continue
+        tbl.delete(delete_filter=LessThan(term="usage_month", literal=before.isoformat()))  # ty: ignore[missing-argument]
+        log.info("gold.%s: closes before %s re-baselined", name, before)
+
+
 def restate(period: str, factor: float = 0.97) -> int:
     """A provider correction to a closed month: the backfilled CUR lines of one billing period
     redelivered with costs times `factor`, as AWS does after a credit. The next incremental refresh
@@ -1058,6 +1085,7 @@ def main(argv: Iterable[str] | None = None) -> None:
         return
     else:
         log.info("backfilled: %s", run())
+        rebaseline_closes(_month(min(_first_real_days_now().values())))
     with lock.exclusive("medallion", wait=900):  # the scheduled refresh waits for this one
         log.info("medallion: %s tables written", medallion.refresh(full=True))
         monitor.run()
