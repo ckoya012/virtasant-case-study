@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Dashboard } from "@/components/dashboard";
 import { PageSkeleton } from "@/components/skeletons";
+import { configuredProviders } from "@/lib/agent/limits";
 import { payload } from "@/lib/dataset";
 import { VIEWS, type View } from "@/lib/filters";
 
@@ -25,5 +26,5 @@ export default async function Page({
 }
 
 async function Live() {
-  return <Dashboard payload={await payload()} />;
+  return <Dashboard payload={await payload()} providers={configuredProviders()} />;
 }

@@ -10,6 +10,7 @@ import {
   modelById,
 } from "@/lib/agent/catalog";
 import { conversationFor, ensureSnapshot } from "@/lib/agent/harness";
+import { admit, configuredProviders, LIMITS, visitorOf } from "@/lib/agent/limits";
 import { answer } from "@/lib/agent/stream";
 
 export const dynamic = "force-dynamic";
@@ -33,12 +34,22 @@ export async function POST(request: Request) {
   if (body.harness && !HARNESSES.some((h) => h.id === body.harness)) {
     return Response.json({ error: `unknown harness ${body.harness}` }, { status: 400 });
   }
-  const missing = missingCredential(modelById(model)?.provider ?? "anthropic");
-  if (missing) return new Response(missing, { status: 503, headers: { "content-type": "text/plain" } });
+  const provider = modelById(model)?.provider ?? "anthropic";
+  if (!configuredProviders()[provider]) {
+    return text(
+      503,
+      `The data agent isn't configured for ${provider === "openai" ? "OpenAI" : "Claude"} models here. Pick another model.`,
+    );
+  }
   const last = body.messages.at(-1);
   const input =
     last?.role === "user" ? last.parts.map((p) => (p.type === "text" ? p.text : "")).join("") : "";
   if (!input.trim()) return Response.json({ error: "no question" }, { status: 400 });
+  if (input.length > LIMITS.maxQuestionChars) {
+    return text(413, `Keep questions under ${LIMITS.maxQuestionChars} characters.`);
+  }
+  const refused = admit(visitorOf(request));
+  if (refused) return text(429, refused);
 
   // The first question waits for a snapshot of the lake; later ones refresh it in the background.
   if (existsSync(join(process.cwd(), ".agent", "helias.duckdb"))) void ensureSnapshot();
@@ -56,22 +67,5 @@ export async function POST(request: Request) {
   return createUIMessageStreamResponse({ stream });
 }
 
-/** Why the chosen model can't be called on this deployment, or null when it can. */
-function missingCredential(provider: "anthropic" | "openai"): string | null {
-  if (provider === "openai") {
-    return process.env.OPENAI_API_KEY
-      ? null
-      : "The data agent isn't configured here yet: this deployment has no OpenAI API key. Pick a Claude model, or add the key.";
-  }
-  const key = process.env.HELIAS_AGENT_ANTHROPIC_API_KEY ?? process.env.ANTHROPIC_API_KEY;
-  const usable = (key && !key.startsWith("sk-ant-admin")) || existsAnt();
-  return usable
-    ? null
-    : "The data agent isn't configured here yet: this deployment has no Claude API key. Pick an OpenAI model, or add the key.";
-}
-
-/** The ant CLI (a Claude Developer Platform login) is a workstation fallback; containers have none. */
-function existsAnt(): boolean {
-  const path = (process.env.PATH ?? "").split(":");
-  return path.some((dir) => dir && existsSync(join(dir, "ant")));
-}
+const text = (status: number, message: string) =>
+  new Response(message, { status, headers: { "content-type": "text/plain; charset=utf-8" } });

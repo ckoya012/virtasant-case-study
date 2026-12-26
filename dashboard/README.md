@@ -112,13 +112,9 @@ React rules: no direct `useEffect` in components (only inside the chart wrapper'
 
 Live at **https://d1gk3n3qrmkuk.cloudfront.net** (Pulumi project `infra/dashboard`): one ECS Fargate task (arm64, 1 vCPU, 2 GB) built from `Dockerfile`, behind a public Application Load Balancer, with CloudFront in front for HTTPS (browsers block or warn on plain-HTTP links, and the load balancer has no certificate without a domain). CloudFront caches only `/_next/static/*`; pages, data and the chat stream go to the task. The task role reads the lake read-only (Athena in the `helias-billing` workgroup, gold and silver through S3 Tables, the results bucket). One task on purpose: the agent's sessions and lake snapshot live on its disk, rebuilt on restart. `/api/health` is the load balancer's check.
 
-The data agent's model keys come from Secrets Manager `dashboard/agent-keys` (`HELIAS_AGENT_ANTHROPIC_API_KEY`, `OPENAI_API_KEY`). It is created empty, and a deploy never overwrites it; until a key is set, the chat says the agent isn't configured for that provider. To set them, then restart the task:
+The data agent is an app of its own in the registry: **info-tech** › **spend-chat** (app1401, cc-1400), so its model spend is attributed like any app's, not left unowned. The task reads that app's keys from their registry secrets, `openai/app1401--spend-chat--prod--01` and `anthropic/app1401--spend-chat--prod--01`. Its OpenAI project and Claude workspace are capped at $10 a month each. A key with no value is left out (ECS won't start a task with an empty secret), and the chat then offers only the providers it has. The Claude key has to be made in the Claude Console (Anthropic has no API for creating keys): create it in workspace `info-tech--prod`, linked to service account `app1401--spend-chat--prod`, named `app1401--spend-chat--prod--01`; run `uv run helias-claude-keys` from `infra/` (it asks for the value without echoing it); then `pulumi up` in `infra/dashboard` attaches it.
 
-```sh
-aws secretsmanager put-secret-value --secret-id dashboard/agent-keys \
-  --secret-string '{"HELIAS_AGENT_ANTHROPIC_API_KEY":"sk-ant-api…","OPENAI_API_KEY":"sk-…"}'
-aws ecs update-service --cluster helias-dashboard --service helias-dashboard --force-new-deployment
-```
+On the public link the chat is bounded twice. `/api/chat` allows 20 questions per visitor an hour, 200 a day in total and 2,000 characters a question (`src/lib/agent/limits.ts`); the providers' caps stop the rest. The agent's lake copy drops every private identifier (key IDs, account and project IDs, resource ARNs, file paths) at sync, so no answer can reveal them.
 
 Deploy a change with `cd infra/dashboard && BUILDX_NO_DEFAULT_ATTESTATIONS=1 pulumi up -s prod` (it rebuilds and pushes the image); `pulumi destroy` removes it all.
 

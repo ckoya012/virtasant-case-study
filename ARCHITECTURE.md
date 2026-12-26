@@ -190,7 +190,7 @@ Monitoring & logging: CloudWatch Logs per Lambda (30 days); one JSON summary lin
 - **Authorization**: least-privilege IAM per role (collectors can delete only their own `_locks/*` in landing); S3 Tables/Glue in IAM mode; GCP org policy restricts outside principals to an explicit list.
 - **Spend safety**: hard caps where enforceable (OpenAI limits, AWS SCP via budget action, Azure Foundry cost controls), budgets with alerts elsewhere.
 - **Infrastructure state**: Pulumi state in a private, versioned, TLS-only S3 bucket; stack secrets encrypted with KMS (no passphrase); local-only config backed up in Secrets Manager.
-- **Dashboard exposure**: the demo link is public with no sign-in, so anyone with it can read the dashboard's data and, once model keys are set in `dashboard/agent-keys`, spend on them through the chat. The task role is read-only on gold and silver; its security group admits only the load balancer.
+- **Dashboard exposure**: the demo link is public with no sign-in, so anyone with it can read the dashboard's data and, spend on the chat's keys: within 20 questions per visitor an hour, 200 a day, and the $10 monthly caps on the chat app's OpenAI project and Claude workspace. The agent's copy of the lake has no private identifiers (key, account and project IDs, ARNs, file paths). The task role is read-only on gold and silver; its security group admits only the load balancer.
 - **Encryption**: TLS everywhere; SSE-S3; S3 Tables, BigQuery and Azure Storage encrypted at rest by default.
 
 ## 8. Development & Testing Environment

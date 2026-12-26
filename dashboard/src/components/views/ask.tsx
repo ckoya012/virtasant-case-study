@@ -37,6 +37,7 @@ import {
   type Effort,
   HARNESSES,
   type HarnessId,
+  MODELS,
   type ModelId,
   type ToolDetails,
 } from "@/lib/agent/catalog";
@@ -155,12 +156,19 @@ function AssistantTurn({ message, streaming }: { message: UIMessage; streaming: 
 }
 
 /** Ask: natural-language questions answered by the data agent (Pi Durable over the helias tools). */
-export function AskView(_: ViewProps) {
+export function AskView({ providers }: ViewProps) {
   const [chatId, setChatId] = useState(newId);
   const { messages, sendMessage, status, stop, error, setMessages } = useChat({ id: chatId, transport });
   const [draft, setDraft] = useState("");
   const [harness, setHarness] = useState<HarnessId>(HARNESSES[0].id);
-  const [model, setModel] = useState<ModelId>(DEFAULT_MODEL);
+  // Opus 5.5 by default; the first configured model when this deployment has no Claude key.
+  const [model, setModel] = useState<ModelId>(
+    () =>
+      (
+        MODELS.find((m) => m.id === DEFAULT_MODEL && providers[m.provider]) ??
+        MODELS.find((m) => providers[m.provider])
+      )?.id ?? DEFAULT_MODEL,
+  );
   const [effort, setEffort] = useState<Effort>(DEFAULT_EFFORT);
   const busy = status === "submitted" || status === "streaming";
 
@@ -184,7 +192,7 @@ export function AskView(_: ViewProps) {
       >
         <header className="flex flex-wrap items-center gap-2 border-b border-border/70 px-4 py-2.5">
           <HarnessSelector value={harness} onChange={setHarness} />
-          <ModelSelector value={model} onChange={setModel} />
+          <ModelSelector value={model} onChange={setModel} providers={providers} />
           <EffortSelector value={effort} onChange={setEffort} />
           <Button
             variant="ghost"

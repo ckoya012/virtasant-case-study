@@ -57,6 +57,7 @@ export interface ViewProps {
   setMany: (changes: Record<string, string | null>) => void;
   /** Filter to these values, or clear them when they are already the filter (click again to undo). */
   pick: (changes: Partial<Record<Dimension, string | null>>) => void;
+  providers: Providers;
 }
 
 const VIEW_COMPONENT: Record<View, (p: ViewProps) => React.ReactNode> = {
@@ -105,7 +106,10 @@ function decodeDataset(p: Payload): Dataset {
   };
 }
 
-export function Dashboard({ payload }: { payload: Payload }) {
+/** Which model providers the data agent can call on this deployment (from the server). */
+export type Providers = { anthropic: boolean; openai: boolean };
+
+export function Dashboard({ payload, providers }: { payload: Payload; providers: Providers }) {
   const now = useNow();
   const raw = toDataset(payload);
   const params = useSearchParams();
@@ -150,7 +154,7 @@ export function Dashboard({ payload }: { payload: Payload }) {
       });
     setMany(Object.fromEntries(entries.map(([d, v]) => [d, already ? null : v])));
   };
-  const props: ViewProps = { data, filters, win, cmp, latest, set, setMany, pick };
+  const props: ViewProps = { data, filters, win, cmp, latest, set, setMany, pick, providers };
   const Active = VIEW_COMPONENT[filters.view];
 
   const failing = raw.dq.filter((c) => c.status === "fail").length;

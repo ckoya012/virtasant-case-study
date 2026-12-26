@@ -42,7 +42,7 @@ The usage API and the billing API should agree on tokens per day and model. A mi
 
 ## Mock history and real data
 
-History before each provider's first real day is backfilled mock data: provider-shaped lines generated from the real ones and run through the real pipeline, from 2025-01-01. In silver it is marked by bronze_source starting with backfill/. The mock history ends on Dec 17, 2026 for OpenAI, Gemini and Vertex, and Dec 23, 2026 for Anthropic, Bedrock and Azure; real data follows (the hourly test traffic, so real days are small). `helias tables` shows the snapshot's mock_history_through. Say so when an answer depends on the boundary (for example "last 7 days" is mostly real test traffic).
+History before each provider's first real day is backfilled mock data: provider-shaped lines generated from the real ones and run through the real pipeline, from 2025-01-01. In silver it is marked by is_mock = true. The mock history ends on Dec 17, 2026 for OpenAI, Gemini and Vertex, and Dec 23, 2026 for Anthropic, Bedrock and Azure; real data follows (the hourly test traffic, so real days are small). `helias tables` shows the snapshot's mock_history_through. Say so when an answer depends on the boundary (for example "last 7 days" is mostly real test traffic).
 
 ## Model generations
 

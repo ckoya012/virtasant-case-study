@@ -55,6 +55,22 @@ const TABLES = [
   "silver.fx_daily",
 ] as const;
 
+/**
+ * Identifiers the snapshot never holds. The line tables carry real API key IDs, account and
+ * subscription IDs, resource ARNs and file paths; the agent answers from a public link, so they are
+ * dropped at sync (silver lineage is replaced by `is_mock`, the one fact the agent needs from it).
+ */
+const PRIVATE_COLUMNS = [
+  "key_id",
+  "key_name",
+  "scope_id",
+  "resource_id",
+  "line_id",
+  "bronze_row_key",
+  "bronze_source",
+];
+const LINE_TABLES = new Set(["silver.cost_line", "silver.usage_line"]);
+
 /** Columns whose values people name in questions; `search` matches against them. */
 const ENTITIES: [string, string][] = [
   ["department", "gold.spend_daily"],
@@ -116,9 +132,13 @@ async function sync(maxAgeSeconds: number): Promise<Json> {
             : `"${n}"`,
         )
         .join(", ");
+      const raw = `SELECT ${select} FROM read_csv('${csv}', header = true, quote = '"', escape = '"',
+           nullstr = '', allow_quoted_nulls = false, columns = {${cols}})`;
+      const drop = PRIVATE_COLUMNS.filter((c) => names.includes(c));
       await c.run(
-        `CREATE TABLE ${name} AS SELECT ${select} FROM read_csv('${csv}', header = true, quote = '"', escape = '"',
-           nullstr = '', allow_quoted_nulls = false, columns = {${cols}})`,
+        LINE_TABLES.has(name)
+          ? `CREATE TABLE ${name} AS SELECT * EXCLUDE (${drop.join(", ")}), coalesce(bronze_source LIKE 'backfill/%', false) AS is_mock FROM (${raw})`
+          : `CREATE TABLE ${name} AS ${raw}`,
       );
       rmSync(csv);
       counts[name] = records.length;
@@ -133,7 +153,7 @@ async function sync(maxAgeSeconds: number): Promise<Json> {
   );
   await c.run(
     `CREATE TABLE main.snapshot AS SELECT now() AS synced_at, (SELECT max(usage_date) FROM gold.spend_daily) AS latest_usage_date,
-       (SELECT max(usage_date) FROM silver.cost_line WHERE bronze_source LIKE 'backfill/%') AS mock_history_through`,
+       (SELECT max(usage_date) FROM silver.cost_line WHERE is_mock) AS mock_history_through`,
   );
   c.closeSync();
   db.closeSync();

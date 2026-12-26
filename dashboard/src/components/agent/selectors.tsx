@@ -67,9 +67,18 @@ export function HarnessSelector({ value, onChange }: { value: HarnessId; onChang
 }
 
 /** Model Selector (AI Elements): the model, grouped by provider, each with its logo. */
-export function ModelSelector({ value, onChange }: { value: ModelId; onChange: (v: ModelId) => void }) {
+export function ModelSelector({
+  value,
+  onChange,
+  providers,
+}: {
+  value: ModelId;
+  onChange: (v: ModelId) => void;
+  /** Providers without a key on this deployment are listed but can't be picked. */
+  providers: Record<ProviderId, boolean>;
+}) {
   const current = MODELS.find((m) => m.id === value) ?? MODELS[0];
-  const providers = Object.keys(PROVIDERS) as ProviderId[];
+  const vendors = Object.keys(PROVIDERS) as ProviderId[];
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -81,16 +90,17 @@ export function ModelSelector({ value, onChange }: { value: ModelId; onChange: (
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-80">
         <DropdownMenuRadioGroup value={value} onValueChange={(v) => onChange(v as ModelId)}>
-          {providers.map((p, i) => (
+          {vendors.map((p, i) => (
             <Fragment key={p}>
               {i > 0 && <DropdownMenuSeparator />}
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="flex items-center gap-2">
                   <Logo src={PROVIDERS[p].logo} label="" />
                   {PROVIDERS[p].name}
+                  {!providers[p] && <span className="ml-auto text-xs font-normal">Not configured</span>}
                 </DropdownMenuLabel>
                 {MODELS.filter((m) => m.provider === p).map((m) => (
-                  <DropdownMenuRadioItem key={m.id} value={m.id} className="gap-2">
+                  <DropdownMenuRadioItem key={m.id} value={m.id} className="gap-2" disabled={!providers[p]}>
                     <span className="flex-1 whitespace-nowrap">{m.name}</span>
                     <span className="text-xs text-muted-foreground">{m.note}</span>
                   </DropdownMenuRadioItem>

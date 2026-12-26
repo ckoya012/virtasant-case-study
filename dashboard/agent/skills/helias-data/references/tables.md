@@ -128,19 +128,19 @@ Grain: detected_at × usage_month × team_env × cost_center × channel.
 
 ## silver.cost_line
 
-One billed line, as the provider sent it, conformed: the evidence behind every gold number. Use it to cite a specific line, its bill, key or resource, or the raw model name.
+One billed line, as the provider sent it, conformed: the evidence behind every gold number. Use it for the lines behind a number: the raw model name, token type, currency and FX.
 Grain: line_id.
 
 - `usage_date`, `usage_month`, `invoice_month`: when it was used and which invoice it lands on.
 - `provider`: the channel (openai, anthropic, bedrock, azure-openai, vertex, gemini).
-- `scope_id`: the provider container (project, workspace, account, subscription).
-- `key_id`, `key_name`, `resource_id`: the API key or cloud resource the line came through.
 - `model_raw`: the model string on the bill; `model` its canonical name; `model_mapped` false when the catalog didn't know it.
 - `charge_type`, `token_type_raw`, `token_type`: the bill's charge and token type.
 - `usage_quantity`, `usage_unit`, `tokens`: quantity as billed.
 - `cost`, `list_cost`, `currency`: amount in the bill's currency; `units_per_usd`, `fx_rate_date`: the FX rate used.
 - `cost_usd`, `list_cost_usd`: in USD.
-- `bronze_table`, `bronze_source`: the raw table and file the line came from. `bronze_source` starting with backfill/ marks backfilled mock history.
+- `bronze_table`: the raw table the line came from.
+- `is_mock`: true for backfilled mock history (before each provider's first real day).
+- Not in the snapshot: key IDs, account and project IDs, resource ARNs and file paths (private identifiers).
 - Org columns as in gold.spend_daily (as of the usage day).
 
 ## silver.usage_line

@@ -92,7 +92,7 @@ GROUP BY 1, 2, 3 ORDER BY 4 DESC;
 ## Evidence: the lines behind a number
 
 ```sql
-SELECT usage_date, provider, model_raw, token_type, tokens, cost, currency, cost_usd, bronze_source
+SELECT usage_date, provider, model_raw, token_type, tokens, cost, currency, cost_usd, is_mock
 FROM silver.cost_line
 WHERE app_short_name = 'search' AND usage_date = DATE '2026-11-27'
 ORDER BY cost_usd DESC LIMIT 20;
@@ -102,5 +102,5 @@ ORDER BY cost_usd DESC LIMIT 20;
 
 ```sql
 SELECT provider, min(usage_date) AS first_real_day, round(sum(cost_usd), 2) AS spend_usd
-FROM silver.cost_line WHERE bronze_source NOT LIKE 'backfill/%' GROUP BY 1;
+FROM silver.cost_line WHERE NOT is_mock GROUP BY 1;
 ```

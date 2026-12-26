@@ -1,7 +1,7 @@
 """Helias AI-spend dashboard on ECS Fargate, behind a public Application Load Balancer.
 
     ECR helias-dashboard                 the image built from dashboard/ (Dockerfile), linux/arm64
-    Secrets Manager dashboard/agent-keys the data agent's model keys (filled by hand, never in git)
+    Secrets Manager (read only)          the chat app's own model keys: openai/ and anthropic/app1401--…
     ECS cluster/service helias-dashboard one Fargate task in the default VPC's public subnets
     ALB helias-dashboard                 public, HTTP :80; tasks accept traffic only from it
     CloudFront                           https://<id>.cloudfront.net in front of the ALB: the demo link
@@ -74,23 +74,26 @@ image = docker_build.Image(
 )
 image_ref = pulumi.Output.concat(repo.repository_url, "@", image.digest)
 
-# --- the agent's keys: created empty, filled by hand -----------------------------------------
+# --- the agent's keys: the chat app's own (info-tech, app1401), so its spend attributes ------
+# Each is the registry's secret for the app's key (created by aws/, filled by helias-openai-keys and
+# helias-claude-keys). A secret with no value yet is left out: ECS won't start a task whose secret is
+# empty, and the chat then offers only the providers it has. `pulumi up` again once a key is stored.
+AGENT_KEYS: Final = {
+    "OPENAI_API_KEY": "openai/app1401--spend-chat--prod--01",
+    "HELIAS_AGENT_ANTHROPIC_API_KEY": "anthropic/app1401--spend-chat--prod--01",
+}
 
-keys = aws.secretsmanager.Secret(
-    "agent-keys",
-    name="dashboard/agent-keys",
-    description="The dashboard data agent's model keys: HELIAS_AGENT_ANTHROPIC_API_KEY (a Claude API key), "
-    "OPENAI_API_KEY. Empty values switch that provider off (the chat says it isn't configured).",
-    recovery_window_in_days=0,
-    tags=TAGS,
-)
-aws.secretsmanager.SecretVersion(
-    "agent-keys",
-    secret_id=keys.id,
-    secret_string=json.dumps(dict.fromkeys(AGENT_KEYS, "")),
-    # The real keys are put in by hand (console or CLI); a deploy must never overwrite them.
-    opts=pulumi.ResourceOptions(ignore_changes=["secret_string"]),
-)
+
+def stored(secret: str) -> str | None:
+    """The secret's ARN when it holds a value, else None."""
+    try:
+        return aws.secretsmanager.get_secret_version(secret_id=secret).arn
+    except Exception:
+        return None
+
+
+agent_keys = {env: arn for env, name in AGENT_KEYS.items() if (arn := stored(name))}
+pulumi.log.info(f"agent keys attached: {sorted(agent_keys) or 'none'}")
 
 # --- roles -------------------------------------------------------------------------------
 
@@ -100,13 +103,14 @@ aws.iam.RolePolicyAttachment(
     role=execution.name,
     policy_arn="arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy",
 )
-aws.iam.RolePolicy(
-    f"{NAME}--execution-secrets",
-    role=execution.id,
-    policy=keys.arn.apply(
-        lambda arn: policy([{"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": arn}])
-    ),
-)
+if agent_keys:
+    aws.iam.RolePolicy(
+        f"{NAME}--execution-secrets",
+        role=execution.id,
+        policy=policy(
+            [{"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": sorted(agent_keys.values())}]
+        ),
+    )
 
 task = aws.iam.Role(f"{NAME}--task", assume_role_policy=assume("ecs-tasks.amazonaws.com"), tags=TAGS)
 glue = f"arn:aws:glue:{region}:{account}"
@@ -253,7 +257,7 @@ definition = aws.ecs.TaskDefinition(
     runtime_platform={"cpu_architecture": "ARM64", "operating_system_family": "LINUX"},
     execution_role_arn=execution.arn,
     task_role_arn=task.arn,
-    container_definitions=pulumi.Output.all(image_ref, keys.arn, logs.name).apply(
+    container_definitions=pulumi.Output.all(image_ref, logs.name).apply(
         lambda a: json.dumps(
             [
                 {
@@ -265,11 +269,11 @@ definition = aws.ecs.TaskDefinition(
                         {"name": "AWS_REGION", "value": region},
                         {"name": "ATHENA_WORKGROUP", "value": WORKGROUP},
                     ],
-                    "secrets": [{"name": k, "valueFrom": f"{a[1]}:{k}::"} for k in AGENT_KEYS],
+                    "secrets": [{"name": env, "valueFrom": arn} for env, arn in sorted(agent_keys.items())],
                     "logConfiguration": {
                         "logDriver": "awslogs",
                         "options": {
-                            "awslogs-group": a[2],
+                            "awslogs-group": a[1],
                             "awslogs-region": region,
                             "awslogs-stream-prefix": "dashboard",
                         },
@@ -345,5 +349,5 @@ cdn = aws.cloudfront.Distribution(
 
 pulumi.export("url", cdn.domain_name.apply(lambda d: f"https://{d}"))
 pulumi.export("load_balancer_url", alb.dns_name.apply(lambda d: f"http://{d}"))
-pulumi.export("agent_keys_secret", keys.name)
+pulumi.export("agent_keys", sorted(agent_keys))
 pulumi.export("logs", logs.name)
