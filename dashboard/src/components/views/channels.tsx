@@ -10,17 +10,18 @@ import { CHANNEL_COLOR, EChart, INK, OTHER, RAMP, SURFACE, VENDOR_COLOR } from "
 import { prices, savings } from "./common";
 
 export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
-  const basis = useSearchParams().get("basis") === "list" ? "list" : "billed";
+  const wanted = useSearchParams().get("basis") === "list" ? "list" : "billed";
   const unit = slice(data.unit, win, filters.dims);
   const orgFiltered = (["department", "team", "costCenter", "app", "env", "attribution"] as const).some(
     (d) => filters.dims[d]?.length,
   );
-  const priced = prices(unit, basis === "list");
-  // Billed is below list only where a discount, commitment or credit applied. Say so when there
-  // was none in the slice, so the toggle doesn't look broken.
+  // Billed is below list only where a discount, commitment or credit applied. With none in the
+  // slice the basis toggle would change nothing, so it is hidden (and billed is shown).
   const billed = unit.reduce((s, r) => s + r.usd, 0);
   const discount = unit.reduce((s, r) => s + r.listUsd, 0) - billed;
   const sameBasis = Math.abs(discount) < Math.max(0.01, billed * 0.0005);
+  const basis = sameBasis ? "billed" : wanted;
+  const priced = prices(unit, basis === "list");
   const models = [...new Set(priced.map((p) => p.model))].sort(
     (a, b) =>
       priced.filter((p) => p.model === b).reduce((s, p) => s + p.usd, 0) -
@@ -170,19 +171,20 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
           this view.
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Segmented<"billed" | "list">
-          label="Price basis"
-          value={basis}
-          options={{ billed: "Billed price", list: "List price" }}
-          onChange={(v) => set("basis", v === "billed" ? null : v)}
-        />
-        <p className="text-[13px] text-muted-foreground">
-          {sameBasis
-            ? "Billed equals list in this range: no discounts, commitments or credits applied."
-            : `Discounts and credits: ${usd(discount)} below list in this range.`}
-        </p>
-      </div>
+      {/* Only when there's a difference to show: in this data billed usually equals list. */}
+      {!sameBasis && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Segmented<"billed" | "list">
+            label="Price basis"
+            value={basis}
+            options={{ billed: "Billed price", list: "List price" }}
+            onChange={(v) => set("basis", v === "billed" ? null : v)}
+          />
+          <p className="text-[13px] text-muted-foreground">
+            Discounts and credits: {usd(discount)} below list in this range.
+          </p>
+        </div>
+      )}
       <div className="view-pair xl:grid-cols-5">
         <Card
           className="xl:col-span-3"
