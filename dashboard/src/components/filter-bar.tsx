@@ -22,6 +22,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { vendorLabel } from "@/lib/brands";
 import { type FacetOption, facet } from "@/lib/cube";
 import {
   COMPARES,
@@ -36,6 +37,7 @@ import {
 import { ATTRIBUTION_LABEL, channelLabel, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension, type SpendRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { Brand } from "./blocks";
 import type { ViewProps } from "./dashboard";
 
 /** Filters grouped the way people think about the question: who, through what, which model, how owned. */
@@ -96,6 +98,7 @@ function describe(rows: readonly SpendRow[]) {
   const label = (dim: Dimension, v: string): string => {
     if (!v) return "(none)";
     if (dim === "channel") return channelLabel(v);
+    if (dim === "vendor") return vendorLabel(v);
     if (dim === "attribution") return ATTRIBUTION_LABEL[v] ?? v;
     if (dim === "app") return namesIn(rows).app.get(v) || v;
     return v;
@@ -430,6 +433,7 @@ function AddFilter({
             <ChevronLeft className="size-3.5" aria-hidden /> All filters
           </button>
           <FilterOptions
+            dim={dim}
             name={DIMENSIONS[dim]}
             options={optionsFor(dim)}
             selected={selected(dim)}
@@ -486,7 +490,17 @@ function FilterChip({
   onChange: (next: string[]) => void;
 }) {
   const name = DIMENSIONS[dim];
-  const text = selected.length > 2 ? `${selected.length} selected` : selected.map(label).join(", ");
+  const text =
+    selected.length > 2
+      ? `${selected.length} selected`
+      : selected.map((v, i) => (
+          <span key={v}>
+            {i > 0 && ", "}
+            <Branded dim={dim} value={v}>
+              {label(v)}
+            </Branded>
+          </span>
+        ));
   return (
     <span className="flex h-8 items-center rounded-full border border-foreground bg-card text-[13px]">
       <FilterSurface
@@ -503,6 +517,7 @@ function FilterChip({
         }
       >
         <FilterOptions
+          dim={dim}
           name={name}
           options={options}
           selected={selected}
@@ -523,6 +538,11 @@ function FilterChip({
   );
 }
 
+/** A filter value's label, with its logo when the dimension is a channel or model vendor. */
+function Branded({ dim, value, children }: { dim: Dimension; value: string; children: string }) {
+  return dim === "channel" || dim === "vendor" ? <Brand name={value}>{children}</Brand> : children;
+}
+
 const DATE = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
 const YEAR = new Intl.DateTimeFormat("en", {
   month: "short",
@@ -538,6 +558,7 @@ function span([a, b]: [string, string]): string {
 }
 
 function FilterOptions({
+  dim,
   name,
   options: compute,
   selected,
@@ -545,6 +566,7 @@ function FilterOptions({
   hint,
   onChange,
 }: {
+  dim: Dimension;
   name: string;
   options: () => FacetOption[];
   selected: string[];
@@ -594,7 +616,11 @@ function FilterOptions({
                     {on && <Check className="size-3 text-primary-foreground" strokeWidth={3} />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate">{label(o.value)}</span>
+                    <span className="block truncate">
+                      <Branded dim={dim} value={o.value}>
+                        {label(o.value)}
+                      </Branded>
+                    </span>
                     {h && <span className="block truncate text-[12px] text-muted-foreground">{h}</span>}
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-0.5 pt-0.5">

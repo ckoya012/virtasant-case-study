@@ -3,7 +3,7 @@
 import { matches } from "@/lib/cube";
 import { channelLabel, monthLabel, num, perM, signedUsd, usd, usdTick } from "@/lib/format";
 import type { MonthlyRow } from "@/lib/types";
-import { Card, ClickRow, DataTable, Empty, Select, Td, Th, ThAction } from "../blocks";
+import { Brand, Card, ClickRow, DataTable, Empty, Select, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, INK, STATUS, STONE } from "../echart";
 import { decomposition, pickMonth, verdict } from "./common";
@@ -234,7 +234,9 @@ export function DriversView({ data, filters, latest, set, pick }: ViewProps) {
                 >
                   <Td strong>{r.appName}</Td>
                   <Td>{r.model}</Td>
-                  <Td>{channelLabel(r.channel)}</Td>
+                  <Td>
+                    <Brand name={r.channel}>{channelLabel(r.channel)}</Brand>
+                  </Td>
                   <Td right>{usd(r.prevUsd)}</Td>
                   <Td right>{usd(r.usd)}</Td>
                   <Td right>{usd(cents(r.volume))}</Td>

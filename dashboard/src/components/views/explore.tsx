@@ -7,7 +7,7 @@ import { slice } from "@/lib/cube";
 import { monthLabel, num, perM, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension, type SpendRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { BarCell, Card, DataTable, Empty, Select, Td } from "../blocks";
+import { BarCell, Brand, Card, DataTable, Empty, Select, Td } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { dimLabel, GROUPS } from "./common";
 
@@ -177,7 +177,7 @@ export function ExploreView({ data, filters, win }: ViewProps) {
                       sortCol === c && "text-foreground",
                     )}
                   >
-                    {c === "__total" ? "Total" : colBy === "month" ? monthLabel(c) : c}
+                    {c === "__total" ? "Total" : colBy === "month" ? monthLabel(c) : <Brand name={c} />}
                     {sortCol === c && <ArrowDown className="size-3" aria-hidden />}
                   </Button>
                 </th>
@@ -187,7 +187,18 @@ export function ExploreView({ data, filters, win }: ViewProps) {
           <tbody>
             {sorted.map(([k, r]) => (
               <tr key={k} className="group/row hover:bg-(--row-hover)">
-                <BarCell share={(value(r.get("__total")) ?? 0) / max}>{k}</BarCell>
+                <BarCell share={(value(r.get("__total")) ?? 0) / max}>
+                  {/* Each level of the row key, with its logo if it is a channel or vendor. */}
+                  {rowsBy.map((d, i) => {
+                    const part = k.split(" › ")[i] ?? "";
+                    return (
+                      <span key={d}>
+                        {i > 0 && " › "}
+                        <Brand name={part} />
+                      </span>
+                    );
+                  })}
+                </BarCell>
                 {all.map((c) => (
                   <Td key={c} right strong={c === "__total"}>
                     {fmt(value(r.get(c)))}

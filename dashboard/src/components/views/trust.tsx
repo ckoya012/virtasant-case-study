@@ -1,5 +1,6 @@
 "use client";
 
+import { logoHtml, sourceLogo } from "@/lib/brands";
 import { slice } from "@/lib/cube";
 import { bucket, buckets } from "@/lib/filters";
 import {
@@ -16,7 +17,7 @@ import {
 } from "@/lib/format";
 import type { DqRow, ReconRow } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
-import { Badge, Card, DataTable, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
+import { Badge, Brand, Card, DataTable, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, STATUS, STONE, SURFACE } from "../echart";
 import { timeAxis } from "./common";
@@ -96,7 +97,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
         const k = `${x[i] ?? ""}|${channels[j] ?? ""}`;
         const n = daysIn.get(k);
         const days = grain === "day" || !n ? "" : ` on ${n.hit} of ${n.of} days`;
-        return `${bucketLabel(x[i] ?? "", grain)} · ${channelLabel(channels[j] ?? "")}<br/><b>${LABEL[ORDER[s] as ReconRow["status"]]}</b>${days}`;
+        return `${bucketLabel(x[i] ?? "", grain)} · ${logoHtml(channels[j] ?? "")}${channelLabel(channels[j] ?? "")}<br/><b>${LABEL[ORDER[s] as ReconRow["status"]]}</b>${days}`;
       },
     },
     grid: { left: 0, right: 0, top: 0, bottom: 0, containLabel: true },
@@ -230,7 +231,9 @@ export function TrustView({ data, filters, win }: ViewProps) {
             <tbody>
               {data.health.map((h) => (
                 <tr key={`${h.kind}-${h.source}`}>
-                  <Td strong>{h.source}</Td>
+                  <Td strong>
+                    <Brand name={h.source} src={sourceLogo(h.source)} />
+                  </Td>
                   <Td>{h.kind}</Td>
                   <Td right>
                     {!h.lastAt ? (
@@ -274,7 +277,9 @@ export function TrustView({ data, filters, win }: ViewProps) {
                 <tr key={`${r.d}|${r.channel}|${r.teamEnv}|${r.model}`}>
                   <Td>{dayLabel(r.d)}</Td>
                   <Td>
-                    {channelLabel(r.channel)} · {r.model}
+                    <Brand name={r.channel}>
+                      {channelLabel(r.channel)} · {r.model}
+                    </Brand>
                   </Td>
                   <Td right>{num(r.usageApi)}</Td>
                   <Td right>{num(r.billing)}</Td>
@@ -304,7 +309,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
                 <tr key={`${r.month}|${r.teamEnv}|${r.channel}|${r.detectedAt}`}>
                   <Td>{monthLabel(r.month)}</Td>
                   <Td>
-                    {r.teamEnv} · {channelLabel(r.channel)}
+                    {r.teamEnv} · <Brand name={r.channel}>{channelLabel(r.channel)}</Brand>
                   </Td>
                   <Td right>{usd(r.closedUsd)}</Td>
                   <Td right>{usd(r.currentUsd)}</Td>

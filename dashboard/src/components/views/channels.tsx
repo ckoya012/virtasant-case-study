@@ -2,9 +2,10 @@
 
 import { ChevronRight } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import { logoHtml, vendorLabel } from "@/lib/brands";
 import { slice } from "@/lib/cube";
 import { channelLabel, num, pct, perM, usd, usdTick } from "@/lib/format";
-import { Card, Empty, Segmented } from "../blocks";
+import { Brand, Card, Empty, Segmented } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { CHANNEL_COLOR, EChart, INK, OTHER, RAMP, SURFACE, VENDOR_COLOR } from "../echart";
 import { prices, savings } from "./common";
@@ -35,7 +36,7 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
       formatter: (p: { data: [number, number, number] }) => {
         const c = priced.find((x) => x.channel === channels[p.data[0]] && x.model === models[p.data[1]]);
         return c
-          ? `<b>${c.model}</b> via ${channelLabel(c.channel)}<br/>${perM(c.perM)} per 1M tokens<br/>${num(c.tokens)} tokens · ${usd(c.usd)}`
+          ? `<b>${c.model}</b> via ${logoHtml(c.channel)}${channelLabel(c.channel)}<br/>${perM(c.perM)} per 1M tokens<br/>${num(c.tokens)} tokens · ${usd(c.usd)}`
           : "";
       },
     },
@@ -140,7 +141,7 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
       axisLabel: { formatter: usdTick },
     },
     series: vendors.map((vendor) => ({
-      name: vendor,
+      name: vendorLabel(vendor),
       type: "scatter",
       color: VENDOR_COLOR[vendor] ?? OTHER,
       itemStyle: { opacity: 0.85, borderColor: SURFACE, borderWidth: 1.5 },
@@ -221,8 +222,13 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{s.model}</span>
                     <span className="block text-[13px] text-muted-foreground">
-                      {channelLabel(s.best.channel)} {perM(s.best.perM)} · {channelLabel(s.worst.channel)}{" "}
-                      {perM(s.worst.perM)}
+                      <Brand name={s.best.channel} size={13}>
+                        {channelLabel(s.best.channel)} {perM(s.best.perM)}
+                      </Brand>{" "}
+                      ·{" "}
+                      <Brand name={s.worst.channel} size={13}>
+                        {channelLabel(s.worst.channel)} {perM(s.worst.perM)}
+                      </Brand>
                     </span>
                   </span>
                   <span className="shrink-0 text-right tabular-nums">

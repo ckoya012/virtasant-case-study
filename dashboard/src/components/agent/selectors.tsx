@@ -23,14 +23,7 @@ import {
   PROVIDERS,
   type ProviderId,
 } from "@/lib/agent/catalog";
-
-/** A provider or harness mark from models.dev (or thesvg for Pi), sized to the text. */
-export function Logo({ src, label }: { src: string; label: string }) {
-  return (
-    // biome-ignore lint/performance/noImgElement: a 16px static SVG; next/image adds nothing here
-    <img src={src} alt={label} width={16} height={16} className="size-4 shrink-0 rounded-[3px] dark:invert" />
-  );
-}
+import { Logo } from "../blocks";
 
 const trigger =
   "h-9 gap-2 rounded-lg border-input bg-card px-3 text-[14px] font-medium hover:border-foreground hover:bg-card";

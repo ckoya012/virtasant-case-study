@@ -1,3 +1,4 @@
+import { logoHtml, vendorLabel } from "@/lib/brands";
 import { group } from "@/lib/cube";
 import { bucket, buckets, type ChartKind, type Filters, type Grain } from "@/lib/filters";
 import { bucketLabel, bucketTick, CHANNEL, channelLabel, num, usd, usdTick } from "@/lib/format";
@@ -7,6 +8,7 @@ import { CHANNEL_COLOR, INK, OTHER, PALETTE, SURFACE, VENDOR_COLOR } from "../ec
 /** Names that always wear the same colour: channels (by their label) and model vendors. */
 const FIXED: Record<string, string> = {
   ...VENDOR_COLOR,
+  ...Object.fromEntries(Object.entries(VENDOR_COLOR).map(([v, color]) => [vendorLabel(v), color])),
   ...Object.fromEntries(Object.entries(CHANNEL_COLOR).map(([c, color]) => [CHANNEL[c] ?? c, color])),
 };
 
@@ -23,6 +25,7 @@ export const NO_TOKEN_BILL = new Set(["anthropic"]);
 export const dimLabel = (dim: Dimension, row: SpendRow | MonthlyRow): string => {
   if (dim === "app") return row.appName;
   if (dim === "channel") return channelLabel(row.channel);
+  if (dim === "vendor") return vendorLabel(row.vendor);
   return String((row as unknown as Record<string, unknown>)[dim] ?? "");
 };
 
@@ -89,7 +92,7 @@ export function stackedOption(
       tooltip: {
         trigger: "item",
         formatter: (p: { name: string; value: number }) =>
-          `${p.name}<br/><b>${fmt(p.value)}</b> · ${((p.value / all) * 100).toFixed(1)}%`,
+          `${logoHtml(p.name)}${p.name}<br/><b>${fmt(p.value)}</b> · ${((p.value / all) * 100).toFixed(1)}%`,
       },
       // Names and shares in the legend (it wraps to fit); percentages inside slices big enough to
       // hold them. No outside labels: in a narrow card they would be cut off.

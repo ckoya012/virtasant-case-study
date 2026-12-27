@@ -2,7 +2,19 @@
 
 import { group, slice, sum } from "@/lib/cube";
 import { ATTRIBUTION_LABEL, channelLabel, pct, usd } from "@/lib/format";
-import { Card, ChartPicker, ClickRow, DataTable, Empty, Kpi, KpiRow, Td, Th, ThAction } from "../blocks";
+import {
+  Brand,
+  Card,
+  ChartPicker,
+  ClickRow,
+  DataTable,
+  Empty,
+  Kpi,
+  KpiRow,
+  Td,
+  Th,
+  ThAction,
+} from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, INK, STATUS } from "../echart";
 import { series, stackedOption } from "./common";
@@ -142,7 +154,9 @@ export function AttributionView({ data, filters, win, set, pick }: ViewProps) {
                     label={`Filter to ${te} on ${channelLabel(ch)}`}
                   >
                     <Td strong>{te}</Td>
-                    <Td>{channelLabel(ch)}</Td>
+                    <Td>
+                      <Brand name={ch}>{channelLabel(ch)}</Brand>
+                    </Td>
                     <Td>{METHOD[a]}</Td>
                     <Td right>{usd(v.usd)}</Td>
                   </ClickRow>

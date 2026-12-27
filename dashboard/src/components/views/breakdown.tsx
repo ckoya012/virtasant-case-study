@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { group, slice, sum } from "@/lib/cube";
 import { channelLabel, monthLabel, pct, usd, usdTick } from "@/lib/format";
 import { DIMENSIONS, type Dimension } from "@/lib/types";
-import { BarCell, Card, ClickRow, DataTable, Empty, Select, Td, Th, ThAction } from "../blocks";
+import { BarCell, Brand, Card, ClickRow, DataTable, Empty, Select, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { CHANNEL_COLOR, EChart, OTHER, PALETTE } from "../echart";
 import { dimLabel, dimValue, GROUPS } from "./common";
@@ -113,7 +113,7 @@ export function BreakdownView({ data, filters, win, set, pick }: ViewProps) {
               <Th>{DIMENSIONS[rowDim]}</Th>
               {cols.map((c) => (
                 <Th key={c} right>
-                  {col === "month" ? monthLabel(c) : c}
+                  {col === "month" ? monthLabel(c) : <Brand name={c} />}
                 </Th>
               ))}
               {col !== "none" && <Th right>Total</Th>}
@@ -127,7 +127,9 @@ export function BreakdownView({ data, filters, win, set, pick }: ViewProps) {
                 onSelect={() => pick({ [rowDim]: rawOf.get(k) ?? k })}
                 label={`Filter to ${k}`}
               >
-                <BarCell share={tot.usd / max}>{k}</BarCell>
+                <BarCell share={tot.usd / max}>
+                  <Brand name={k} />
+                </BarCell>
                 {cols.map((c) => (
                   <Td key={c} right>
                     {fmt(value(cells.get(`${k}|${c}`)))}

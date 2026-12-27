@@ -2,6 +2,7 @@
 
 import type { ECharts, EChartsCoreOption } from "echarts/core";
 import { useEffect, useEffectEvent, useState } from "react";
+import { escapeHtml, logoFor, logoHtml } from "@/lib/brands";
 import { ChartSkeleton, chartKindOf, chartShapeOf } from "./skeletons";
 
 /** The neutrals charts share with the page (the same values as the tokens in globals.css). */
@@ -192,11 +193,11 @@ function textWidth(text: string): number {
 }
 
 /** How many lines a horizontal legend of these names takes in `width` pixels (as ECharts wraps it). */
-export function legendRows(names: string[], width: number): number {
+export function legendRows(names: string[], width: number, extra: readonly number[] = []): number {
   let rows = 1;
   let x = 0;
-  for (const n of names) {
-    const w = LEGEND.icon + LEGEND.textGap + textWidth(n);
+  for (const [i, n] of names.entries()) {
+    const w = LEGEND.icon + LEGEND.textGap + textWidth(n) + (extra[i] ?? 0);
     if (x > 0 && x + w > width) {
       rows += 1;
       x = 0;
@@ -267,7 +268,11 @@ export function laidOut(option: Option, width: number): Option {
     : pie
       ? series.flatMap((s) => ((s.data as { name: string }[] | undefined) ?? []).map((d) => d.name))
       : series.map((s) => s.name ?? "").filter(Boolean);
-  const rows = legendRows(names.map(fmt), width);
+  const rows = legendRows(
+    names.map(fmt),
+    width,
+    names.map((n) => (logoFor(n) ? LOGO_PX + LOGO_GAP : 0)),
+  );
   const height = LEGEND.pad * 2 + rows * LEGEND.row + (rows - 1) * LEGEND.gap;
   // A named y axis writes its name above the plot: leave a line for it under the legend.
   const named = Boolean((option.yAxis as { name?: string } | undefined)?.name);
@@ -283,6 +288,118 @@ export function laidOut(option: Option, width: number): Option {
   } else if (option.grid && !Array.isArray(option.grid)) {
     const grid = option.grid as Record<string, unknown>;
     out.grid = { ...grid, top: Math.max(Number(grid.top) || 0, below) };
+  }
+  return out;
+}
+
+const LOGO_PX = 14;
+const LOGO_GAP = 5;
+type Formatter = (value: string, index?: number) => string;
+type Rich = Record<string, Record<string, unknown>>;
+
+/** A rich-text style key per logo file (ECharts allows letters, digits and underscores only). */
+const logoKey = (src: string) => `logo_${src.replace(/^.*\/|\.svg$/g, "").replace(/\W/g, "_")}`;
+
+/** Prefixes a formatter's output with the name's logo, and the rich styles those logos need. */
+function withLogos(names: readonly string[], format?: Formatter, stacked = false) {
+  const rich: Rich = {};
+  for (const n of names) {
+    const src = logoFor(n);
+    if (src) rich[logoKey(src)] = { backgroundColor: { image: src }, width: LOGO_PX, height: LOGO_PX };
+  }
+  if (!Object.keys(rich).length) return null;
+  const formatter: Formatter = (value, index) => {
+    const text = format ? format(value, index) : value;
+    const src = logoFor(value);
+    if (!src) return text;
+    // A label that wraps in a narrow column puts its logo on a line of its own.
+    return stacked ? `{${logoKey(src)}|}\n${text}` : `{${logoKey(src)}|}{gap|}${text}`;
+  };
+  return { formatter, rich: { ...rich, gap: { width: LOGO_GAP } } };
+}
+
+/**
+ * Provider and vendor logos before their names in every chart, with no change to the data: series
+ * and category names stay plain, so colours, click filters and tooltips still key on them. Covers
+ * legends and category axes; tooltips add theirs with `logoHtml`.
+ */
+export function branded(option: Option): Option {
+  const out: Option = { ...option };
+  const legend = option.legend as Record<string, unknown> | undefined;
+  if (legend && !Array.isArray(legend)) {
+    const series = (Array.isArray(option.series) ? option.series : [option.series]) as Series[];
+    const names = [
+      ...series.map((s) => s?.name ?? ""),
+      ...series.flatMap((s) =>
+        (Array.isArray(s?.data) ? (s.data as { name?: string }[]) : []).map((d) => d?.name ?? ""),
+      ),
+    ];
+    const logos = withLogos(names, legend.formatter as Formatter | undefined);
+    if (logos) {
+      const textStyle = (legend.textStyle as Record<string, unknown> | undefined) ?? {};
+      out.legend = {
+        ...legend,
+        formatter: logos.formatter,
+        textStyle: { ...textStyle, rich: { ...(textStyle.rich as Rich | undefined), ...logos.rich } },
+      };
+    }
+  }
+  // The default axis tooltip, as ECharts draws it, with logos before the series names.
+  const tip = option.tooltip as Record<string, unknown> | undefined;
+  const seriesList = (Array.isArray(option.series) ? option.series : [option.series]) as (Series & {
+    tooltip?: unknown;
+  })[];
+  if (
+    tip &&
+    !Array.isArray(tip) &&
+    tip.trigger === "axis" &&
+    !tip.formatter &&
+    seriesList.some((s) => s?.name && logoFor(s.name)) &&
+    !seriesList.some((s) => s?.tooltip)
+  ) {
+    const fmt = (tip.valueFormatter as ((v: number) => string) | undefined) ?? ((v: number) => String(v));
+    type P = { seriesName?: string; marker?: string; value?: unknown; axisValueLabel?: string };
+    const pointValue = (p: P) => (Array.isArray(p.value) ? p.value.at(-1) : p.value);
+    out.tooltip = {
+      ...tip,
+      formatter: (params: P | P[]) => {
+        const list = (Array.isArray(params) ? params : [params]).filter((p) => {
+          const v = pointValue(p);
+          return v !== null && v !== undefined && v !== "-";
+        });
+        if (tip.order === "valueDesc") list.sort((a, b) => Number(pointValue(b)) - Number(pointValue(a)));
+        const rows = list.map(
+          (p) =>
+            `<div style="display:flex;justify-content:space-between;gap:20px;line-height:22px"><span>${p.marker ?? ""}${logoHtml(p.seriesName ?? "")}${escapeHtml(p.seriesName ?? "")}</span><b>${escapeHtml(fmt(Number(pointValue(p))))}</b></div>`,
+        );
+        const head = (Array.isArray(params) ? params[0] : params)?.axisValueLabel ?? "";
+        return `<div style="line-height:22px">${escapeHtml(head)}</div>${rows.join("")}`;
+      },
+    };
+  }
+  for (const key of ["xAxis", "yAxis"] as const) {
+    const axes = option[key] as Record<string, unknown> | Record<string, unknown>[] | undefined;
+    if (!axes) continue;
+    const brandAxis = (axis: Record<string, unknown>) => {
+      if (axis.type !== "category" || !Array.isArray(axis.data)) return axis;
+      const label = (axis.axisLabel as Record<string, unknown> | undefined) ?? {};
+      if (typeof label.formatter === "string") return axis;
+      const logos = withLogos(
+        (axis.data as unknown[]).map(String),
+        label.formatter as Formatter | undefined,
+        label.overflow === "break",
+      );
+      if (!logos) return axis;
+      return {
+        ...axis,
+        axisLabel: {
+          ...label,
+          formatter: logos.formatter,
+          rich: { ...(label.rich as Rich | undefined), ...logos.rich },
+        },
+      };
+    };
+    out[key] = Array.isArray(axes) ? axes.map(brandAxis) : brandAxis(axes);
   }
   return out;
 }
@@ -340,7 +457,7 @@ function useEChart(option: Option, onClick?: (p: ClickParams) => void) {
     // Wait for the width: a first draw laid out without it leaves lines at that layout's heights.
     if (!chart || !width) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const shown = laidOut(withoutSlivers(option, width), width);
+    const shown = branded(laidOut(withoutSlivers(option, width), width));
     chart.setOption(still ? { ...shown, animation: false } : shown, { notMerge: true, lazyUpdate: true });
   }, [chart, option, width]);
   return { ref: setNode, painted };

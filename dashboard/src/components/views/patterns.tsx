@@ -1,5 +1,6 @@
 "use client";
 
+import { vendorLabel } from "@/lib/brands";
 import { slice } from "@/lib/cube";
 import {
   bucket,
@@ -148,7 +149,9 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
       ? String(r.appName ?? "")
       : dim === "channel"
         ? channelLabel(String(r.channel))
-        : String(r[dim] ?? "(n/a)");
+        : dim === "vendor"
+          ? vendorLabel(String(r.vendor))
+          : String(r[dim] ?? "(n/a)");
   const asPoint = (r: Record<string, unknown> & { d: string }, v: number): Point => ({
     d: r.d,
     v,

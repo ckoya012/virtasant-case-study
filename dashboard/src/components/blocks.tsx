@@ -27,6 +27,7 @@ import {
 import { TableCell, TableHead } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { logoFor } from "@/lib/brands";
 import { CARD_INFO } from "@/lib/card-info";
 import { CHART_KINDS, type ChartKind } from "@/lib/filters";
 import { cn } from "@/lib/utils";
@@ -232,6 +233,46 @@ export function Badge({
     >
       {children}
     </UiBadge>
+  );
+}
+
+/** A provider, vendor or harness mark, sized to 14px text. Decorative: the name sits beside it. */
+export function Logo({ src, label = "", size = 16 }: { src: string; label?: string; size?: number }) {
+  return (
+    // biome-ignore lint/performance/noImgElement: a small static SVG; next/image adds nothing here
+    <img
+      src={src}
+      alt={label}
+      width={size}
+      height={size}
+      className="inline-block shrink-0 rounded-[3px] align-[-0.15em]"
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
+/**
+ * A channel's or model vendor's name with its logo before it (OpenAI, AWS Bedrock, …). `name` is
+ * the id or the display label; `children` overrides the text. Anything without a logo is plain text.
+ */
+export function Brand({
+  name,
+  children,
+  size = 14,
+  src = logoFor(name),
+}: {
+  name: string;
+  children?: ReactNode;
+  size?: number;
+  /** A logo found another way (a collector feed's provider). */
+  src?: string;
+}) {
+  if (!src) return <>{children ?? name}</>;
+  return (
+    <span className="inline-flex items-center gap-1.5 align-bottom">
+      <Logo src={src} size={size} />
+      <span className="min-w-0">{children ?? name}</span>
+    </span>
   );
 }
 

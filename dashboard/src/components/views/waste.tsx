@@ -5,7 +5,7 @@ import { group, slice, sum } from "@/lib/cube";
 import { bucket, buckets } from "@/lib/filters";
 import { channelLabel, pct, usd, usdTick } from "@/lib/format";
 import type { SpendRow } from "@/lib/types";
-import { Card, ClickRow, DataTable, Empty, Kpi, KpiRow, Td, Th, ThAction } from "../blocks";
+import { Brand, Card, ClickRow, DataTable, Empty, Kpi, KpiRow, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, INK, STATUS } from "../echart";
 import { prices, savings, timeAxis } from "./common";
@@ -190,7 +190,9 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
                     <Td strong>{teamEnv}</Td>
                     <Td>{app}</Td>
                     <Td>
-                      {channelLabel(channel)} · {model}
+                      <Brand name={channel}>
+                        {channelLabel(channel)} · {model}
+                      </Brand>
                     </Td>
                     <Td>
                       {CATS.filter((c) => CATEGORIES[c].test(row))
@@ -219,7 +221,10 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
                 >
                   <span className="min-w-0 flex-1">
                     <span className="font-semibold">{s.model}</span>
-                    <span className="text-muted-foreground"> on {channelLabel(s.best.channel)}</span>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      on <Brand name={s.best.channel}>{channelLabel(s.best.channel)}</Brand>
+                    </span>
                   </span>
                   <span className="shrink-0 font-semibold text-good tabular-nums">Save {usd(s.save)}</span>
                   <ChevronRight

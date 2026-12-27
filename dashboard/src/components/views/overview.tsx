@@ -5,6 +5,7 @@ import { CHART_KINDS } from "@/lib/filters";
 import { channelLabel, pct, perM, signedPct, signedUsd, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension } from "@/lib/types";
 import {
+  Brand,
   Card,
   ChartPicker,
   ClickRow,
@@ -274,7 +275,9 @@ export function OverviewView({ data, filters, win, cmp, latest, set, pick }: Vie
                 onSelect={() => pick({ [by]: rawOf.get(m.k) ?? m.k })}
                 label={`Filter to ${m.k}`}
               >
-                <Td strong>{m.k}</Td>
+                <Td strong>
+                  <Brand name={m.k} />
+                </Td>
                 <Td right>{usd(m.a)}</Td>
                 <Td right>{usd(m.b)}</Td>
                 <Td right>
@@ -339,7 +342,7 @@ function BoughtThrough({
                   />
                   <span className="min-w-0 flex-1 truncate">
                     <span className="sr-only">Filter to </span>
-                    {channelLabel(c.channel)}
+                    <Brand name={c.channel}>{channelLabel(c.channel)}</Brand>
                   </span>{" "}
                   <span className="tabular-nums">{usd(c.usd)}</span>{" "}
                   <span className="w-12 text-right text-muted-foreground tabular-nums">

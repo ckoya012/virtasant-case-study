@@ -1,7 +1,8 @@
 /**
  * The harnesses and models the data agent can run on: what the chat's selectors offer and what
  * the chat route accepts. Names, providers and logos follow models.dev (logos copied from
- * https://models.dev/logos/{provider}.svg into public/logos/; Pi's from thesvg).
+ * https://models.dev/logos/{provider}.svg into public/logos/; Pi's from thesvg). The dashboard's
+ * channel and vendor logos share that folder (lib/brands.ts).
  */
 export const HARNESSES = [
   {
