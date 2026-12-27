@@ -4,6 +4,7 @@ import { slice } from "@/lib/cube";
 import {
   bucket,
   days,
+  type Grain,
   HEAT_COLS,
   HEAT_METRICS,
   HEAT_ROWS,
@@ -12,7 +13,7 @@ import {
   type HeatRow,
 } from "@/lib/filters";
 import { channelLabel, dayLabel, monthLabel, num, pct, usd, usdTick } from "@/lib/format";
-import type { Dimension } from "@/lib/types";
+import { DIMENSIONS, type Dimension } from "@/lib/types";
 import { Card, Empty, Kpi, KpiRow, Segmented, Select } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, INK, RAMP, STONE, SURFACE } from "../echart";
@@ -26,52 +27,101 @@ const weekday = (d: string) => (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7;
 /** One measured row of the heatmap's input: a day, its value, and how to label it per dimension. */
 type Point = { d: string; v: number; key: (dim: Dimension) => string; raw: (dim: Dimension) => string };
 
-function colOf(col: HeatCol, d: string): string {
-  if (col === "weekday") return WEEKDAYS[weekday(d)] ?? "";
-  if (col === "monthday") return String(Number(d.slice(8, 10)));
-  return d.slice(0, 7);
+/**
+ * What a cell is, by grain. Daily: a day of the week (or month), by calendar week, month or a
+ * dimension. Weekly: a calendar week (across the range), or a week of the month by month for the
+ * calendar layout. Monthly: a month (across the range), or a month of the year by year.
+ */
+type ColKind = HeatCol | "week" | "weekOfMonth" | "monthOfYear";
+type RowKind = "week" | "month" | "year";
+const WEEK_OF_MONTH: Record<string, string> = {
+  W1: "1–7",
+  W2: "8–14",
+  W3: "15–21",
+  W4: "22–28",
+  W5: "29–31",
+};
+const SHORT_DAY = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
+const shortDay = (d: string) => SHORT_DAY.format(new Date(`${d}T00:00:00Z`));
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function layoutFor(row: HeatRow, col: HeatCol, grain: Grain): { colKind: ColKind; rowKind: RowKind | null } {
+  const calendar = row === "week" || row === "month";
+  if (grain === "week")
+    return { colKind: calendar ? "weekOfMonth" : "week", rowKind: calendar ? "month" : null };
+  if (grain === "month")
+    return { colKind: calendar ? "monthOfYear" : "month", rowKind: calendar ? "year" : null };
+  return { colKind: col, rowKind: calendar ? (row as RowKind) : null };
 }
-function calendarRow(row: HeatRow, d: string): string | null {
+
+function colOf(col: ColKind, d: string): string {
+  switch (col) {
+    case "weekday":
+      return WEEKDAYS[weekday(d)] ?? "";
+    case "monthday":
+      return String(Number(d.slice(8, 10)));
+    case "week":
+      return bucket(d, "week");
+    case "weekOfMonth":
+      return `W${Math.ceil(Number(d.slice(8, 10)) / 7)}`; // days 1–7, 8–14, … 29–31
+    case "monthOfYear":
+      return d.slice(5, 7);
+    default:
+      return d.slice(0, 7);
+  }
+}
+function calendarRow(row: RowKind | null, d: string): string | null {
   if (row === "week") return bucket(d, "week");
   if (row === "month") return d.slice(0, 7);
+  if (row === "year") return d.slice(0, 4);
   return null;
+}
+function colsFor(col: ColKind, allDays: string[]): string[] {
+  if (col === "weekday") return WEEKDAYS;
+  if (col === "monthday") return Array.from({ length: 31 }, (_, i) => String(i + 1));
+  if (col === "weekOfMonth") return ["W1", "W2", "W3", "W4", "W5"];
+  if (col === "monthOfYear") return MONTHS.map((_, i) => String(i + 1).padStart(2, "0"));
+  return [...new Set(allDays.map((d) => colOf(col, d)))]; // week or month: the periods in the range
 }
 
 /**
  * Average per day, so cells are comparable: a cell's total over the number of calendar days in
  * the window that fall in it (a calendar week x weekday cell is one day; a team x Monday cell is
- * every Monday in the window).
+ * every Monday in the window; a team x week cell is that week's days in the window, so a partial
+ * first or last week compares fairly).
  */
-export function heatmap(points: readonly Point[], win: [string, string], row: HeatRow, col: HeatCol) {
-  const dim = row === "week" || row === "month" ? null : (row as Dimension);
+export function heatmap(
+  points: readonly Point[],
+  win: [string, string],
+  row: HeatRow,
+  col: HeatCol,
+  grain: Grain = "day",
+) {
+  const { colKind, rowKind } = layoutFor(row, col, grain);
+  const dim = rowKind ? null : (row as Dimension);
   const totals = new Map<string, number>();
   if (dim) for (const p of points) totals.set(p.key(dim), (totals.get(p.key(dim)) ?? 0) + p.v);
   const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
   const keep = new Set(ranked.slice(0, TOP));
   const rowOf = (p: Point) => {
-    if (!dim) return calendarRow(row, p.d) ?? "";
+    if (!dim) return calendarRow(rowKind, p.d) ?? "";
     const k = p.key(dim);
     return keep.has(k) ? k : "Other";
   };
   const allDays = days(win);
-  const cols =
-    col === "weekday"
-      ? WEEKDAYS
-      : col === "monthday"
-        ? Array.from({ length: 31 }, (_, i) => String(i + 1))
-        : [...new Set(allDays.map((d) => d.slice(0, 7)))];
+  const cols = colsFor(colKind, allDays);
   const rows = dim
     ? [...ranked.slice(0, TOP), ...(ranked.length > TOP ? ["Other"] : [])]
-    : [...new Set(allDays.map((d) => calendarRow(row, d) ?? ""))];
+    : [...new Set(allDays.map((d) => calendarRow(rowKind, d) ?? ""))];
   // Calendar days per cell (calendar rows) or per column (dimension rows).
   const count = new Map<string, number>();
   for (const d of allDays) {
-    const k = `${dim ? "*" : calendarRow(row, d)}|${colOf(col, d)}`;
+    const k = `${dim ? "*" : calendarRow(rowKind, d)}|${colOf(colKind, d)}`;
     count.set(k, (count.get(k) ?? 0) + 1);
   }
   const sum = new Map<string, number>();
   for (const p of points) {
-    const k = `${rowOf(p)}|${colOf(col, p.d)}`;
+    const k = `${rowOf(p)}|${colOf(colKind, p.d)}`;
     sum.set(k, (sum.get(k) ?? 0) + p.v);
   }
   const cells: [number, number, number, number][] = []; // col, row, avg per day, days
@@ -85,11 +135,12 @@ export function heatmap(points: readonly Point[], win: [string, string], row: He
       cells.push([x, y, v, n]);
     });
   });
-  return { rows, cols, cells, max, dim };
+  return { rows, cols, cells, max, dim, colKind, rowKind };
 }
 
 export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
   const { row, col, metric } = filters.heat;
+  const grain = filters.grain;
   const spend = slice(data.spend, win, filters.dims);
   const usage = slice(data.usage, win, filters.dims);
   const label = (dim: Dimension, r: Record<string, unknown>) =>
@@ -123,7 +174,7 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
               ),
           ];
   const fmt = metric === "usd" ? usd : num;
-  const h = heatmap(points, win, row, col);
+  const h = heatmap(points, win, row, col, grain);
 
   // Headline patterns, independent of the rows chosen.
   const byWeekday = heatmap(points, win, "month", "weekday");
@@ -143,15 +194,29 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
   const quietest = ranked.at(-1);
 
   const rowLabel = (r: string) =>
-    row === "week" ? `w/c ${dayLabel(r)}` : row === "month" ? monthLabel(r) : r;
-  const colLabel = (c: string) => (col === "month" ? monthLabel(c) : c);
+    h.rowKind === "week" ? `w/c ${dayLabel(r)}` : h.rowKind === "month" ? monthLabel(r) : r;
+  const colLabel = (c: string) =>
+    h.colKind === "month"
+      ? monthLabel(c)
+      : h.colKind === "week"
+        ? shortDay(c)
+        : h.colKind === "monthOfYear"
+          ? (MONTHS[Number(c) - 1] ?? c)
+          : h.colKind === "weekOfMonth"
+            ? (WEEK_OF_MONTH[c] ?? c)
+            : c;
   const height = Math.min(1400, Math.max(260, h.rows.length * 28 + 90));
   const option = {
     tooltip: {
       formatter: (p: { value: [number, number, number, number] }) => {
         const [x, y, v, n] = p.value;
         const c = h.cols[x] ?? "";
-        const when = col === "weekday" ? WEEKDAY_NAMES[WEEKDAYS.indexOf(c)] : colLabel(c);
+        const when =
+          h.colKind === "weekday"
+            ? WEEKDAY_NAMES[WEEKDAYS.indexOf(c)]
+            : h.colKind === "week"
+              ? `week of ${dayLabel(c)}`
+              : colLabel(c);
         return `${rowLabel(h.rows[y] ?? "")} · ${when}<br/><b>${fmt(v)}</b> ${
           n > 1 ? `average per day, over ${n} days` : "that day"
         }`;
@@ -163,7 +228,11 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
       data: h.cols.map(colLabel),
       splitArea: { show: false },
       axisLine: { show: false },
-      axisLabel: { interval: 0, rotate: col === "month" && h.cols.length > 12 ? 45 : 0 },
+      // Timelines (weeks, months across the range) label what fits; fixed sets label every column.
+      axisLabel:
+        h.colKind === "week" || h.colKind === "month"
+          ? { rotate: h.cols.length > 12 ? 45 : 0 }
+          : { interval: 0, rotate: 0 },
     },
     yAxis: {
       type: "category",
@@ -213,11 +282,20 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
     ],
   };
   const what = HEAT_METRICS[metric].toLowerCase();
-  const rowOptions = Object.fromEntries(
-    Object.entries(HEAT_ROWS).filter(
-      ([k]) => metric !== "requests" || !["tokenType", "channelType"].includes(k),
+  // Weekly and monthly have one calendar layout (week of month by month, month by year).
+  const calendarRows: Partial<Record<HeatRow, string>> =
+    grain === "day"
+      ? { week: "Calendar week", month: "Month" }
+      : { week: grain === "week" ? "Month" : "Year" };
+  const rowOptions = {
+    ...calendarRows,
+    ...Object.fromEntries(
+      Object.entries(DIMENSIONS).filter(
+        ([k]) => metric !== "requests" || !["tokenType", "channelType"].includes(k),
+      ),
     ),
-  ) as Record<HeatRow, string>;
+  } as Record<HeatRow, string>;
+  const shownRow: HeatRow = grain !== "day" && row === "month" ? "week" : row;
   const colOptions = (
     row === "week" || row === "month"
       ? Object.fromEntries(Object.entries(HEAT_COLS).filter(([k]) => k !== "month"))
@@ -258,7 +336,9 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
       </KpiRow>
 
       <Card
-        title={`${HEAT_METRICS[metric]} by day`}
+        title={
+          grain === "day" ? `${HEAT_METRICS[metric]} by day` : `${HEAT_METRICS[metric]} per day, by ${grain}`
+        }
         id="pt-heat"
         actions={
           <>
@@ -270,16 +350,19 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
             />
             <Select<HeatRow>
               label="Rows"
-              value={row}
+              value={shownRow}
               options={rowOptions}
               onChange={(v) => setMany({ hrow: v === "week" ? null : v })}
             />
-            <Select<HeatCol>
-              label="Columns"
-              value={col}
-              options={colOptions}
-              onChange={(v) => setMany({ hcol: v === "weekday" ? null : v })}
-            />
+            {/* Columns are a choice only by day; weekly and monthly columns are the periods themselves. */}
+            {grain === "day" && (
+              <Select<HeatCol>
+                label="Columns"
+                value={col}
+                options={colOptions}
+                onChange={(v) => setMany({ hcol: v === "weekday" ? null : v })}
+              />
+            )}
           </>
         }
       >
@@ -287,7 +370,7 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
           <EChart
             option={option}
             height={height}
-            label={`Heatmap of ${what} per day by ${HEAT_ROWS[row]} and ${HEAT_COLS[col]}`}
+            label={`Heatmap of ${what} per day by ${rowOptions[shownRow] ?? HEAT_ROWS[row]} and ${grain === "day" ? HEAT_COLS[col] : grain === "week" ? "week" : "month"}`}
             onClick={(p) => {
               const y = (p.value as number[] | undefined)?.[1];
               const name = y === undefined ? undefined : h.rows[y];

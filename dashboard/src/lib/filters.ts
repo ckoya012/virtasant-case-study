@@ -21,6 +21,18 @@ export const VIEWS = {
 } as const;
 export type View = keyof typeof VIEWS;
 
+/**
+ * Views where Day / Week / Month changes nothing, and why: their charts are monthly by design or
+ * have no timeline. The filter bar disables the grain there instead of offering a dead control.
+ */
+export const NO_GRAIN: Partial<Record<View, string>> = {
+  breakdown: "This view is monthly",
+  drivers: "This view is monthly",
+  budgets: "Budgets are monthly",
+  explore: "Pivot by month in the table",
+  channels: "Prices are averaged over the range",
+};
+
 export const RANGES = {
   "7d": "Last 7 days",
   "30d": "Last 30 days",

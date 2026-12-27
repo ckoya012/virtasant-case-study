@@ -62,7 +62,7 @@ export const CARD_INFO: Record<string, { what: string; read: string }> = {
   },
   // Spend patterns
   "pt-heat": {
-    what: "When spend (or tokens or requests) happens, as a grid: rows are weeks, months or a dimension such as team; columns are the day of week, day of month or month.",
+    what: "When spend (or tokens or requests) happens, as a grid. Daily: rows are weeks, months or a dimension such as team; columns are the day of week, day of month or month. Weekly: weeks across the range (or week of the month by month). Monthly: months across the range (or month of the year by year).",
     read: "Darker cells mean more per day. Each cell is an average per calendar day, so a busy Monday compares fairly with a quiet Sunday. Click a row to filter to it.",
   },
   "pt-weekday": {
@@ -71,7 +71,7 @@ export const CARD_INFO: Record<string, { what: string; read: string }> = {
   },
   // Channels & price
   "ch-heat": {
-    what: "The price paid for the same work: US dollars per million tokens for each model on each channel it was bought through.",
+    what: "The price paid for the same work: US dollars per million tokens for each model on each channel it was bought through, averaged over the range (so Day / Week / Month doesn't apply). Billed is after discounts and credits; list is before.",
     read: "Read across a row to compare channels for one model. Darker is dearer; an empty cell means the model isn't bought there. The models with the most spend come first.",
   },
   "ch-save": {
@@ -131,7 +131,7 @@ export const CARD_INFO: Record<string, { what: string; read: string }> = {
   },
   // Trust
   "tr-recon": {
-    what: "Each vendor's usage API against its billing API, per day and model: OpenAI by tokens, Claude by requests.",
+    what: "Each vendor's usage API against its billing API, per day and model: OpenAI by tokens, Claude by requests. By week or month, a cell shows the worst status of its days.",
     read: "Match means the two agree within 2%. Mismatch, billing-only or usage-only days are worth investigating; today's rows are provisional while data still arrives.",
   },
   "tr-dq": {

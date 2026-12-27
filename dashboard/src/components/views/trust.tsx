@@ -1,8 +1,19 @@
 "use client";
 
 import { slice } from "@/lib/cube";
-import { days } from "@/lib/filters";
-import { ago, channelLabel, dayLabel, localTime, monthLabel, num, pct, signedPct, usd } from "@/lib/format";
+import { bucket, buckets } from "@/lib/filters";
+import {
+  ago,
+  bucketLabel,
+  channelLabel,
+  dayLabel,
+  localTime,
+  monthLabel,
+  num,
+  pct,
+  signedPct,
+  usd,
+} from "@/lib/format";
 import type { DqRow, ReconRow } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { Badge, Card, DataTable, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
@@ -53,21 +64,43 @@ export function TrustView({ data, filters, win }: ViewProps) {
   const recon = slice(data.recon, win, filters.dims);
   const settled = recon.filter((r) => r.status !== "provisional");
   const matched = settled.filter((r) => r.status === "match").length;
-  const x = days(win);
+  // One cell per channel and period at the chosen grain: the worst status of its days, and how
+  // many of its days had that status.
+  const grain = filters.grain;
+  const x = buckets(win, grain);
   const channels = [...new Set(recon.map((r) => r.channel))].sort();
   const worst = new Map<string, ReconRow["status"]>();
+  const dayStatus = new Map<string, ReconRow["status"]>(); // per day and channel, worst first
   for (const r of recon) {
     const k = `${r.d}|${r.channel}`;
-    const cur = worst.get(k);
-    if (!cur || ORDER.indexOf(r.status) < ORDER.indexOf(cur)) worst.set(k, r.status);
+    const cur = dayStatus.get(k);
+    if (!cur || ORDER.indexOf(r.status) < ORDER.indexOf(cur)) dayStatus.set(k, r.status);
+  }
+  const cellOf = (k: string) => {
+    const [d = "", c = ""] = k.split("|");
+    return `${bucket(d, grain)}|${c}`;
+  };
+  for (const [k, s] of dayStatus) {
+    const cur = worst.get(cellOf(k));
+    if (!cur || ORDER.indexOf(s) < ORDER.indexOf(cur)) worst.set(cellOf(k), s);
+  }
+  const daysIn = new Map<string, { hit: number; of: number }>();
+  for (const [k, s] of dayStatus) {
+    const n = daysIn.get(cellOf(k)) ?? { hit: 0, of: 0 };
+    daysIn.set(cellOf(k), { hit: n.hit + (s === worst.get(cellOf(k)) ? 1 : 0), of: n.of + 1 });
   }
   const calendar = {
     tooltip: {
-      formatter: (p: { data: [number, number, number] }) =>
-        `${dayLabel(x[p.data[0]] ?? "")} · ${channelLabel(channels[p.data[1]] ?? "")}<br/><b>${LABEL[ORDER[p.data[2]] as ReconRow["status"]]}</b>`,
+      formatter: (p: { data: [number, number, number] }) => {
+        const [i, j, s] = p.data;
+        const k = `${x[i] ?? ""}|${channels[j] ?? ""}`;
+        const n = daysIn.get(k);
+        const days = grain === "day" || !n ? "" : ` on ${n.hit} of ${n.of} days`;
+        return `${bucketLabel(x[i] ?? "", grain)} · ${channelLabel(channels[j] ?? "")}<br/><b>${LABEL[ORDER[s] as ReconRow["status"]]}</b>${days}`;
+      },
     },
     grid: { left: 0, right: 0, top: 0, bottom: 0, containLabel: true },
-    xAxis: { ...timeAxis(x, "day"), axisLine: { show: false } },
+    xAxis: { ...timeAxis(x, grain), axisLine: { show: false } },
     yAxis: { type: "category", data: channels.map(channelLabel), axisLine: { show: false } },
     visualMap: {
       type: "piecewise",
@@ -132,7 +165,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
             <EChart
               option={calendar}
               height={Math.max(120, channels.length * 52 + 22)}
-              label="Reconciliation status by day and channel"
+              label={`Reconciliation status by ${grain} and channel`}
             />
             <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
               {ORDER.map((s) => (
