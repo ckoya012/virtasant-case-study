@@ -17,8 +17,12 @@ import pulumi_anthropic as anthropic
 from helias.registry import Channel, LookupRow, Registry
 
 
-def build(reg: Registry, workspaces: dict[str, anthropic.Workspace]) -> None:
+def build(
+    reg: Registry, workspaces: dict[str, anthropic.Workspace]
+) -> tuple[dict[str, anthropic.ServiceAccount], pulumi.ResourceOptions | None]:
+    """Service accounts by app name (app1401--spend-chat--prod), and the org-admin provider options."""
     lookup: list[LookupRow] = []
+    accounts: dict[str, anthropic.ServiceAccount] = {}
     profile = reg.platform("anthropic").get("service_account_profile")
     if not profile:
         pulumi.log.warn(
@@ -46,6 +50,7 @@ def build(reg: Registry, workspaces: dict[str, anthropic.Workspace]) -> None:
                 deletion_protection=reg.protect_resources,
                 opts=opts,
             )
+            accounts[name] = sa
             anthropic.WorkspaceServiceAccount(
                 f"{name}-membership",
                 workspace_id=workspaces[te.slug].id,
@@ -55,3 +60,4 @@ def build(reg: Registry, workspaces: dict[str, anthropic.Workspace]) -> None:
             )
 
     pulumi.export("helias_key_lookup", lookup)
+    return accounts, opts

@@ -179,6 +179,7 @@ Outside Pulumi (one-time, Pulumi can't do these):
 
 - `az provider register -n Microsoft.CostManagementExports` and `-n Microsoft.EventGrid` in the storage subscription.
 - Turn on the GCP Cloud Billing **Detailed usage cost** export for each billing account (Console → Billing → Billing export) to that account's `helias_billing` dataset (see `platforms.gcp.billing_export_projects`). Cloud Billing has no API for it.
+- Enable AWS outbound web identity federation once on the billing account (`aws iam enable-outbound-web-identity-federation`), then set `awsStsIssuer` (from `aws iam get-outbound-web-identity-federation-info`) and `dashboardRoleArn` in `anthropic/Pulumi.prod.yaml`: the dashboard chat's keyless Claude access (`anthropic/components/federation.py`).
 - Run an export now instead of waiting for the daily schedule: `az rest --method post --url "https://management.azure.com$(pulumi -C azure stack output cost_export_scope)/providers/Microsoft.CostManagement/exports/helias-focus-daily/run?api-version=2025-03-01"`.
 
 ### Backfilled history

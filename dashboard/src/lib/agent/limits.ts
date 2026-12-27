@@ -9,7 +9,10 @@ export function configuredProviders(): { anthropic: boolean; openai: boolean } {
   const path = (process.env.PATH ?? "").split(":");
   return {
     anthropic:
-      Boolean(key && !key.startsWith("sk-ant-admin")) || path.some((d) => d && existsSync(join(d, "ant"))),
+      Boolean(key && !key.startsWith("sk-ant-admin")) ||
+      // Keyless: workload identity federation from the ECS task role (harness.ts keepIdentityToken).
+      Boolean(process.env.ANTHROPIC_FEDERATION_RULE_ID && process.env.ANTHROPIC_IDENTITY_TOKEN_FILE) ||
+      path.some((d) => d && existsSync(join(d, "ant"))),
     openai: Boolean(process.env.OPENAI_API_KEY),
   };
 }

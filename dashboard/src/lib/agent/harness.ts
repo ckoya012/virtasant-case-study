@@ -1,9 +1,10 @@
 import "server-only";
 
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { GetWebIdentityTokenCommand, STSClient } from "@aws-sdk/client-sts";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
@@ -273,11 +274,50 @@ const authContext = {
   },
 };
 
+/**
+ * Keyless Claude on ECS: workload identity federation. When the task runs with the federation
+ * IDs (ANTHROPIC_FEDERATION_RULE_ID etc., from infra/anthropic) it asks AWS STS for a short-lived
+ * JWT (its task role is the subject, Anthropic the audience) and keeps it in
+ * ANTHROPIC_IDENTITY_TOKEN_FILE; the Anthropic SDK exchanges that for a short-lived access token
+ * and refreshes it itself. The JWT lives 15 minutes and is renewed every 5, so the file is never
+ * stale. There is no Claude API key to store, leak or rotate.
+ */
+const IDENTITY = { audience: "https://api.anthropic.com", lifetimeS: 900, refreshMs: 5 * 60_000 } as const;
+async function keepIdentityToken(): Promise<void> {
+  const file = process.env.ANTHROPIC_IDENTITY_TOKEN_FILE;
+  if (!file || !process.env.ANTHROPIC_FEDERATION_RULE_ID) return;
+  const sts = new STSClient({ region: process.env.AWS_REGION ?? "us-east-1" }); // regional endpoint only
+  const renew = async () => {
+    try {
+      const { WebIdentityToken: jwt } = await sts.send(
+        new GetWebIdentityTokenCommand({
+          Audience: [IDENTITY.audience],
+          SigningAlgorithm: "RS256",
+          DurationSeconds: IDENTITY.lifetimeS,
+        }),
+      );
+      if (jwt) {
+        // Written beside, then renamed: a reader never sees half a token.
+        writeFileSync(`${file}.tmp`, jwt, { mode: 0o600 });
+        renameSync(`${file}.tmp`, file);
+      }
+    } catch (err) {
+      console.error(
+        "helias agent: STS identity token refresh failed:",
+        err instanceof Error ? err.message : err,
+      );
+    }
+  };
+  await renew();
+  setInterval(renew, IDENTITY.refreshMs).unref();
+}
+
 type State = { harness: Harness; chats: Map<string, Conversation> };
 const shared = globalThis as { __heliasAgent?: Promise<State> };
 
 async function open(): Promise<State> {
   mkdirSync(DATA, { recursive: true });
+  await keepIdentityToken();
   const models = createModels({ authContext });
   models.setProvider(anthropicProvider()); // ANTHROPIC_API_KEY
   models.setProvider(openaiProvider()); // OPENAI_API_KEY

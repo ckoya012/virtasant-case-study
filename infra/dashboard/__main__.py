@@ -93,6 +93,27 @@ def stored(secret: str) -> str | None:
 
 
 agent_keys = {env: arn for env, name in AGENT_KEYS.items() if (arn := stored(name))}
+
+# Claude without a key: the federation rule's IDs (infra/anthropic). The task writes its STS token to
+# the file below and the Anthropic SDK exchanges it (dashboard/src/lib/agent/harness.ts).
+federation = pulumi.StackReference("anthropic", stack_name="organization/helias-anthropic/prod").get_output(
+    "dashboard_chat_federation"
+)
+IDENTITY_TOKEN_FILE: Final = "/app/.agent/anthropic-identity.jwt"  # noqa: S105 - a path, not a secret
+
+
+def federation_env(ids: dict[str, str] | None) -> list[dict[str, str]]:
+    if not ids:
+        return []
+    return [
+        {"name": "ANTHROPIC_FEDERATION_RULE_ID", "value": ids["federation_rule_id"]},
+        {"name": "ANTHROPIC_ORGANIZATION_ID", "value": ids["organization_id"]},
+        {"name": "ANTHROPIC_SERVICE_ACCOUNT_ID", "value": ids["service_account_id"]},
+        {"name": "ANTHROPIC_WORKSPACE_ID", "value": ids["workspace_id"]},
+        {"name": "ANTHROPIC_IDENTITY_TOKEN_FILE", "value": IDENTITY_TOKEN_FILE},
+    ]
+
+
 pulumi.log.info(f"agent keys attached: {sorted(agent_keys) or 'none'}")
 
 # --- roles -------------------------------------------------------------------------------
@@ -112,7 +133,16 @@ if agent_keys:
         ),
     )
 
-task = aws.iam.Role(f"{NAME}--task", assume_role_policy=assume("ecs-tasks.amazonaws.com"), tags=TAGS)
+# A fixed name: the Claude federation rule (infra/anthropic) matches this exact role ARN.
+task = aws.iam.Role(
+    f"{NAME}--task", name=f"{NAME}--task", assume_role_policy=assume("ecs-tasks.amazonaws.com"), tags=TAGS
+)
+# Keyless Claude: STS issues the task a short-lived JWT for Anthropic (outbound web identity federation).
+aws.iam.RolePolicy(
+    f"{NAME}--task-identity-token",
+    role=task.id,
+    policy=policy([{"Effect": "Allow", "Action": "sts:GetWebIdentityToken", "Resource": "*"}]),
+)
 glue = f"arn:aws:glue:{region}:{account}"
 results = f"arn:aws:s3:::helias-athena-results-{account}"
 table_bucket = f"arn:aws:s3tables:{region}:{account}:bucket/{TABLE_BUCKET}"
@@ -257,7 +287,7 @@ definition = aws.ecs.TaskDefinition(
     runtime_platform={"cpu_architecture": "ARM64", "operating_system_family": "LINUX"},
     execution_role_arn=execution.arn,
     task_role_arn=task.arn,
-    container_definitions=pulumi.Output.all(image_ref, logs.name).apply(
+    container_definitions=pulumi.Output.all(image_ref, logs.name, federation).apply(
         lambda a: json.dumps(
             [
                 {
@@ -268,6 +298,7 @@ definition = aws.ecs.TaskDefinition(
                     "environment": [
                         {"name": "AWS_REGION", "value": region},
                         {"name": "ATHENA_WORKGROUP", "value": WORKGROUP},
+                        *federation_env(a[2]),
                     ],
                     "secrets": [{"name": env, "valueFrom": arn} for env, arn in sorted(agent_keys.items())],
                     "logConfiguration": {
