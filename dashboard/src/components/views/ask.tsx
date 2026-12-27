@@ -20,6 +20,7 @@ import {
   MessageScrollerItem,
   MessageScrollerProvider,
   MessageScrollerViewport,
+  useMessageScroller,
 } from "@/components/ui/message-scroller";
 import {
   Trace,
@@ -154,8 +155,22 @@ function AssistantTurn({ message, streaming }: { message: UIMessage; streaming: 
   );
 }
 
-/** Ask: natural-language questions answered by the data agent (Pi Durable over the helias tools). */
+/**
+ * Ask: natural-language questions answered by the data agent. The thread follows the answer as it
+ * streams (Message Scroller autoScroll): it stays pinned to the bottom while text, tool calls and
+ * sources arrive, lets go when the reader scrolls up, and picks up again at the bottom or from the
+ * scroll-to-end button. Sending a question always returns to the bottom and follows.
+ */
 export function AskView({ providers }: ViewProps) {
+  return (
+    <MessageScrollerProvider autoScroll>
+      <Chat providers={providers} />
+    </MessageScrollerProvider>
+  );
+}
+
+function Chat({ providers }: Pick<ViewProps, "providers">) {
+  const { scrollToEnd } = useMessageScroller();
   const [chatId, setChatId] = useState(newId);
   const { messages, sendMessage, status, stop, error, setMessages } = useChat({ id: chatId, transport });
   const [draft, setDraft] = useState("");
@@ -176,6 +191,7 @@ export function AskView({ providers }: ViewProps) {
     if (!q || busy) return;
     void sendMessage({ text: q }, { body: { model, effort, harness } });
     setDraft("");
+    scrollToEnd({ behavior: "smooth" }); // back to the bottom, and follow the answer from there
   };
   const newChat = () => {
     stop();
@@ -184,144 +200,142 @@ export function AskView({ providers }: ViewProps) {
   };
 
   return (
-    <MessageScrollerProvider>
-      <section aria-label="Ask the data" className="-mb-14 flex h-[calc(100dvh-9rem)] min-h-[32rem] flex-col">
-        <header className="flex flex-wrap items-center gap-2 border-b border-border pb-4">
-          <HarnessSelector value={harness} onChange={setHarness} />
-          <ModelSelector value={model} onChange={setModel} providers={providers} />
-          <EffortSelector value={effort} onChange={setEffort} />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto h-9 gap-1.5 text-[14px]"
-            onClick={newChat}
-            disabled={!messages.length}
-          >
-            <RotateCcwIcon aria-hidden /> New chat
-          </Button>
-        </header>
-
-        <div className="relative min-h-0 flex-1">
-          {messages.length === 0 ? (
-            <div className="mx-auto flex h-full max-w-3xl flex-col justify-center overflow-y-auto py-6">
-              <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.025em]">
-                What do you want to know?
-              </h2>
-              <ul className="mt-6 border-t border-border">
-                {SUGGESTIONS.map((s) => (
-                  <li key={s} className="border-b border-border">
-                    <button
-                      type="button"
-                      onClick={() => ask(s)}
-                      className="group flex w-full items-center justify-between gap-4 rounded-sm py-3.5 text-left text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span className="decoration-1 underline-offset-4 group-hover:underline">{s}</span>
-                      <ChevronRightIcon
-                        className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
-                        aria-hidden
-                      />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <MessageScroller>
-              <MessageScrollerViewport>
-                <MessageScrollerContent aria-busy={busy} className="mx-auto max-w-3xl gap-6 px-5 py-6">
-                  {messages.map((m, i) => (
-                    <MessageScrollerItem key={m.id}>
-                      {m.role === "user" ? (
-                        <Message align="end">
-                          <MessageContent>
-                            <Bubble align="end" variant="muted">
-                              <BubbleContent>
-                                {m.parts.map((p) => (p.type === "text" ? p.text : "")).join("")}
-                              </BubbleContent>
-                            </Bubble>
-                          </MessageContent>
-                        </Message>
-                      ) : (
-                        <AssistantTurn message={m} streaming={busy && i === messages.length - 1} />
-                      )}
-                    </MessageScrollerItem>
-                  ))}
-                  {status === "submitted" && (
-                    <MessageScrollerItem>
-                      <Trace>
-                        <TraceLine status="running">
-                          <TraceIcon>
-                            <BrainIcon />
-                          </TraceIcon>
-                          <TraceTitle>Starting…</TraceTitle>
-                        </TraceLine>
-                      </Trace>
-                    </MessageScrollerItem>
-                  )}
-                  {error && (
-                    <MessageScrollerItem>
-                      <p role="alert" className="text-sm text-destructive">
-                        {error.message}
-                      </p>
-                    </MessageScrollerItem>
-                  )}
-                </MessageScrollerContent>
-              </MessageScrollerViewport>
-              <MessageScrollerButton />
-            </MessageScroller>
-          )}
-        </div>
-
-        <form
-          className="pt-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            ask(draft);
-          }}
+    <section aria-label="Ask the data" className="-mb-14 flex h-[calc(100dvh-9rem)] min-h-[32rem] flex-col">
+      <header className="flex flex-wrap items-center gap-2 border-b border-border pb-4">
+        <HarnessSelector value={harness} onChange={setHarness} />
+        <ModelSelector value={model} onChange={setModel} providers={providers} />
+        <EffortSelector value={effort} onChange={setEffort} />
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ml-auto h-9 gap-1.5 text-[14px]"
+          onClick={newChat}
+          disabled={!messages.length}
         >
-          <InputGroup className="mx-auto max-w-3xl rounded-2xl border-input bg-card shadow-[0_2px_12px_rgb(34_34_34/0.07)]">
-            <InputGroupTextarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  ask(draft);
-                }
-              }}
-              placeholder="Ask about spend, budgets, models, teams…"
-              aria-label="Question"
-              className="max-h-40 min-h-11 px-4 pt-3.5 pb-1 text-[15px]"
-            />
-            <InputGroupAddon align="block-end">
-              {busy ? (
-                <InputGroupButton
-                  type="button"
-                  size="icon-sm"
-                  variant="default"
-                  className="ml-auto rounded-full"
-                  onClick={() => stop()}
-                  aria-label="Stop"
-                >
-                  <SquareIcon className="fill-current" />
-                </InputGroupButton>
-              ) : (
-                <InputGroupButton
-                  type="submit"
-                  size="icon-sm"
-                  variant="default"
-                  className="ml-auto rounded-full bg-brand text-brand-foreground hover:bg-brand/90"
-                  // aria-disabled, not disabled: Input Group dims itself when it holds a disabled control.
-                  aria-disabled={!draft.trim()}
-                  aria-label="Send"
-                >
-                  <ArrowUpIcon />
-                </InputGroupButton>
-              )}
-            </InputGroupAddon>
-          </InputGroup>
-        </form>
-      </section>
-    </MessageScrollerProvider>
+          <RotateCcwIcon aria-hidden /> New chat
+        </Button>
+      </header>
+
+      <div className="relative min-h-0 flex-1">
+        {messages.length === 0 ? (
+          <div className="mx-auto flex h-full max-w-3xl flex-col justify-center overflow-y-auto py-6">
+            <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.025em]">
+              What do you want to know?
+            </h2>
+            <ul className="mt-6 border-t border-border">
+              {SUGGESTIONS.map((s) => (
+                <li key={s} className="border-b border-border">
+                  <button
+                    type="button"
+                    onClick={() => ask(s)}
+                    className="group flex w-full items-center justify-between gap-4 rounded-sm py-3.5 text-left text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="decoration-1 underline-offset-4 group-hover:underline">{s}</span>
+                    <ChevronRightIcon
+                      className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                      aria-hidden
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <MessageScroller>
+            <MessageScrollerViewport>
+              <MessageScrollerContent aria-busy={busy} className="mx-auto max-w-3xl gap-6 px-5 py-6">
+                {messages.map((m, i) => (
+                  <MessageScrollerItem key={m.id}>
+                    {m.role === "user" ? (
+                      <Message align="end">
+                        <MessageContent>
+                          <Bubble align="end" variant="muted">
+                            <BubbleContent>
+                              {m.parts.map((p) => (p.type === "text" ? p.text : "")).join("")}
+                            </BubbleContent>
+                          </Bubble>
+                        </MessageContent>
+                      </Message>
+                    ) : (
+                      <AssistantTurn message={m} streaming={busy && i === messages.length - 1} />
+                    )}
+                  </MessageScrollerItem>
+                ))}
+                {status === "submitted" && (
+                  <MessageScrollerItem>
+                    <Trace>
+                      <TraceLine status="running">
+                        <TraceIcon>
+                          <BrainIcon />
+                        </TraceIcon>
+                        <TraceTitle>Starting…</TraceTitle>
+                      </TraceLine>
+                    </Trace>
+                  </MessageScrollerItem>
+                )}
+                {error && (
+                  <MessageScrollerItem>
+                    <p role="alert" className="text-sm text-destructive">
+                      {error.message}
+                    </p>
+                  </MessageScrollerItem>
+                )}
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton />
+          </MessageScroller>
+        )}
+      </div>
+
+      <form
+        className="pt-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          ask(draft);
+        }}
+      >
+        <InputGroup className="mx-auto max-w-3xl rounded-2xl border-input bg-card shadow-[0_2px_12px_rgb(34_34_34/0.07)]">
+          <InputGroupTextarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                ask(draft);
+              }
+            }}
+            placeholder="Ask about spend, budgets, models, teams…"
+            aria-label="Question"
+            className="max-h-40 min-h-11 px-4 pt-3.5 pb-1 text-[15px]"
+          />
+          <InputGroupAddon align="block-end">
+            {busy ? (
+              <InputGroupButton
+                type="button"
+                size="icon-sm"
+                variant="default"
+                className="ml-auto rounded-full"
+                onClick={() => stop()}
+                aria-label="Stop"
+              >
+                <SquareIcon className="fill-current" />
+              </InputGroupButton>
+            ) : (
+              <InputGroupButton
+                type="submit"
+                size="icon-sm"
+                variant="default"
+                className="ml-auto rounded-full bg-brand text-brand-foreground hover:bg-brand/90"
+                // aria-disabled, not disabled: Input Group dims itself when it holds a disabled control.
+                aria-disabled={!draft.trim()}
+                aria-label="Send"
+              >
+                <ArrowUpIcon />
+              </InputGroupButton>
+            )}
+          </InputGroupAddon>
+        </InputGroup>
+      </form>
+    </section>
   );
 }
