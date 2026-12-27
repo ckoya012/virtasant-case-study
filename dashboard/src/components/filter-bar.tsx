@@ -223,7 +223,7 @@ export function FilterBar({ data, filters, set, setMany, win, cmp }: ViewProps) 
   const setDim = (dim: Dimension, next: string[]) => set(dim, next.length ? next.join(",") : null);
   const clearAll = () => setMany(Object.fromEntries(active.map((d) => [d, null])));
   const optionsFor = (dim: Dimension) => () => facet(data.spend, win, filters.dims, dim);
-  const noGrain = NO_GRAIN[filters.view];
+  const showGrain = !NO_GRAIN.includes(filters.view);
 
   return (
     <section aria-label="Filters" className="material z-20 border-b border-border lg:sticky lg:top-0">
@@ -253,31 +253,35 @@ export function FilterBar({ data, filters, set, setMany, win, cmp }: ViewProps) 
             <Period span={span(cmp)} thisYear={win[1].slice(0, 4)} />
           </MenuCell>
           <Divider />
-          <div className={CELL} title={noGrain}>
-            <span className={CELL_LABEL} id="grain-label">
-              Show
-            </span>
-            <ToggleGroup
-              type="single"
-              disabled={!!noGrain}
-              value={noGrain ? "" : filters.grain}
-              onValueChange={(v) => v && set("grain", v === "day" ? null : v)}
-              aria-labelledby="grain-label"
-              className="h-5 gap-3 rounded-none"
-            >
-              {(Object.entries(GRAINS) as [Grain, string][]).map(([k, name]) => (
-                <ToggleGroupItem
-                  key={k}
-                  value={k}
-                  // The ::after makes the tap target taller than the line of text.
-                  className="relative h-5 min-w-0 rounded-sm px-0 text-[13px] font-normal text-muted-foreground after:absolute after:-inset-x-1.5 after:-inset-y-1.5 hover:bg-transparent hover:text-foreground data-[state=on]:bg-transparent aria-checked:font-semibold aria-checked:text-foreground aria-checked:underline aria-checked:decoration-brand aria-checked:decoration-2 aria-checked:underline-offset-4 disabled:opacity-40"
+          {/* Only where it regroups something: hidden on views that are monthly or have no timeline. */}
+          {showGrain && (
+            <>
+              <div className={CELL}>
+                <span className={CELL_LABEL} id="grain-label">
+                  Show
+                </span>
+                <ToggleGroup
+                  type="single"
+                  value={filters.grain}
+                  onValueChange={(v) => v && set("grain", v === "day" ? null : v)}
+                  aria-labelledby="grain-label"
+                  className="h-5 gap-3 rounded-none"
                 >
-                  {name}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-          <Divider />
+                  {(Object.entries(GRAINS) as [Grain, string][]).map(([k, name]) => (
+                    <ToggleGroupItem
+                      key={k}
+                      value={k}
+                      // The ::after makes the tap target taller than the line of text.
+                      className="relative h-5 min-w-0 rounded-sm px-0 text-[13px] font-normal text-muted-foreground after:absolute after:-inset-x-1.5 after:-inset-y-1.5 hover:bg-transparent hover:text-foreground data-[state=on]:bg-transparent aria-checked:font-semibold aria-checked:text-foreground aria-checked:underline aria-checked:decoration-brand aria-checked:decoration-2 aria-checked:underline-offset-4"
+                    >
+                      {name}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
+              <Divider />
+            </>
+          )}
           <MenuCell<"asof" | "current">
             label="Attribute spend to the org"
             title="Organisation"
