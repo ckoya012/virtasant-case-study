@@ -213,7 +213,7 @@ export async function loadGold(): Promise<Dataset> {
     optional(`SELECT * FROM ${g}.pipeline_health`),
     optional(`SELECT * FROM ${g}.month_close`),
     optional(`SELECT * FROM ${g}.restatements`),
-    // Where the backfilled mock history ends, per provider (infra: backfill.py).
+    // The last day with mock lines, per provider (infra: backfill.py, rolled forward hourly).
     optional(
       `SELECT provider, max(usage_date) AS through FROM ${SILVER}.cost_line WHERE bronze_source LIKE 'backfill/%' GROUP BY 1`,
     ),

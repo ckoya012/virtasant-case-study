@@ -5,7 +5,19 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
-from helias_collectors import anthropic, aws_cur, azure_focus, fx, gcp_billing, lake, lock, medallion, monitor, openai
+from helias_collectors import (
+    anthropic,
+    aws_cur,
+    azure_focus,
+    backfill,
+    fx,
+    gcp_billing,
+    lake,
+    lock,
+    medallion,
+    monitor,
+    openai,
+)
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)
@@ -57,6 +69,11 @@ def gcp_handler(event: Event, context: object) -> dict[str, int]:
 
 def fx_handler(event: Event, context: object) -> dict[str, int]:
     return _run("fx", {"rates": fx.collect})
+
+
+def mock_handler(event: Event, context: object) -> dict[str, int]:
+    """The mock traffic, hourly: each table's mock lines through today (backfill.roll)."""
+    return _run("mock", {"roll": lambda: sum(backfill.roll().values())})
 
 
 def medallion_handler(event: Event, context: object) -> dict[str, int]:

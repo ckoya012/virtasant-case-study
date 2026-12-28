@@ -63,6 +63,8 @@ COLLECTORS: Final = (
     Collector("collect-anthropic", "helias_collectors.handler.anthropic_handler", SCHEDULE, SECRETS[1]),
     Collector("collect-gcp", "helias_collectors.handler.gcp_handler", SCHEDULE, gcp=True),
     Collector("collect-fx", "helias_collectors.handler.fx_handler", "rate(1 hour)"),
+    # Mock traffic for the estate's apps, rolled forward hourly (backfill.roll).
+    Collector("mock-traffic", "helias_collectors.handler.mock_handler", "rate(1 hour)"),
     Collector("refresh-medallion", "helias_collectors.handler.medallion_handler", SCHEDULE, athena=True),
     Collector("load-aws-cur", "helias_collectors.handler.aws_cur_handler", None, sweep=True, dead_letter=True),
     Collector(

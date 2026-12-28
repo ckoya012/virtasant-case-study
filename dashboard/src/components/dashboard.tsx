@@ -9,7 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { comparison, type Filters, readFilters, VIEWS, type View, window } from "@/lib/filters";
+import { addDays, comparison, type Filters, readFilters, VIEWS, type View, window } from "@/lib/filters";
 import { ago, channelLabel, dayLabel, localClock, localDayZone, localTime } from "@/lib/format";
 import type { Recent } from "@/lib/parts";
 import type { Dataset, Dimension } from "@/lib/types";
@@ -197,8 +197,10 @@ function Loaded({ recent, providers }: { recent: Recent; providers: Providers })
       </div>
     </div>
   );
-  // Backfilled mock history ends on a different day per provider (the day before its first real line).
+  // The last day with mock lines, per provider. The mock traffic is rolled forward hourly, so it
+  // normally reaches the newest day; "through <date>" shows only while a provider lags behind.
   const mockThrough = recent.mock.map((m) => m.through).sort();
+  const mockCurrent = mockThrough.length > 0 && (mockThrough[0] as string) >= addDays(latest, -1);
   // Checks show only when something needs attention (badges are for exceptions).
   const checks = failing
     ? { tone: "bad" as const, text: `${failing} quality check${failing > 1 ? "s" : ""} failing` }
@@ -249,11 +251,17 @@ function Loaded({ recent, providers }: { recent: Recent; providers: Providers })
               <Updated at={freshest} />
               {mockThrough.length > 0 && (
                 <span
-                  title={`Days up to these dates are backfilled mock data, real data after: ${recent.mock
-                    .map((m) => `${channelLabel(m.provider)} ${dayLabel(m.through)}`)
-                    .join(", ")}`}
+                  title={
+                    mockCurrent
+                      ? "Each provider's lines are mock traffic, generated hourly from January 2025 to now, plus the real test traffic since December 2026 (cents a day)."
+                      : `Days up to these dates are mock data: ${recent.mock
+                          .map((m) => `${channelLabel(m.provider)} ${dayLabel(m.through)}`)
+                          .join(", ")}`
+                  }
                 >
-                  Mock history through {dayLabel(mockThrough.at(-1) as string)}
+                  {mockCurrent
+                    ? "Mock data, updated hourly"
+                    : `Mock data through ${dayLabel(mockThrough.at(-1) as string)}`}
                 </span>
               )}
               {checks && <Status {...checks} />}

@@ -173,8 +173,8 @@ export interface RestatementRow {
   deltaUsd: number;
 }
 
-/** Per provider, the last day of backfilled mock history (bronze rows whose _source starts with
- * backfill/); its real data starts the day after. */
+/** Per provider, the last day with mock lines (bronze rows whose _source starts with backfill/).
+ * The mock traffic is rolled forward hourly, so this is normally today; real lines add to it. */
 export interface MockRow {
   provider: string;
   through: string;

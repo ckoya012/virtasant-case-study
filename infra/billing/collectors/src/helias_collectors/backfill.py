@@ -3,11 +3,14 @@
     HISTORY_START=2025-01-01 python -m helias_collectors.backfill            # write, then refresh
     HISTORY_START=2025-01-01 python -m helias_collectors.backfill --reset    # remove the backfill
     HISTORY_START=2025-01-01 python -m helias_collectors.backfill --restate 2025-10
+    python -m helias_collectors.backfill --roll                                # what the Lambda runs
 
 Writes raw rows into bronze in each provider's own shape (OpenAI costs and usage, Claude cost and
 usage reports, AWS CUR 2.0, Azure FOCUS, the GCP billing export) for every day from 2025-01-01 up
-to the day before each vendor's first real line, plus the real Bank of Canada FX history the
-collector hasn't fetched, and dated budgets for the mock years. Then the real medallion refresh
+through today, plus the real Bank of Canada FX history the collector hasn't fetched, and dated
+budgets for the mock years. The mock traffic then keeps running: the mock-traffic Lambda calls
+roll() hourly, which rewrites yesterday and today (today scaled by how much of it has passed) and
+fills any gap. Mock lines sit on the same days as the real dummy traffic and add to it. Then the real medallion refresh
 builds silver and gold from mock history and real data together: one dataset.
 
 Safe by construction. Every backfilled row's _source starts with backfill/ (lake.BACKFILL_PREFIX):
@@ -56,7 +59,7 @@ from typing import TYPE_CHECKING, Any, Final
 import boto3
 import pyarrow as pa
 from pyiceberg.exceptions import NoSuchTableError
-from pyiceberg.expressions import And, EqualTo, LessThan, StartsWith
+from pyiceberg.expressions import And, EqualTo, GreaterThanOrEqual, LessThan, NotStartsWith, StartsWith
 
 from helias_collectors import fx, gcp_billing, lake, lock, medallion, monitor
 from helias_collectors.sources import BY_TABLE
@@ -68,6 +71,10 @@ log = logging.getLogger(__name__)
 
 BACKFILL: Final = lake.BACKFILL_PREFIX
 START: Final = date(2025, 1, 1)
+# The day the history was first generated. The trend and every dated event ("three months ago")
+# count from it, not from the run date, so a re-run and the hourly roll (roll) reproduce the same
+# days, and days after it continue the trend. Templates average real lines from before it.
+ANCHOR: Final = date(2026, 12, 26)
 CAD_PER_USD: Final = 1.38  # only to size spend before the pipeline converts at real daily rates
 
 type Row = dict[str, Any]
@@ -713,18 +720,25 @@ def _row_key(*parts: object) -> str:
 
 
 def generate(
-    src: Source, lines: list[tuple[Row, float]], schema: pa.Schema, ctx: Row, *, today: date, until: date
+    src: Source,
+    lines: list[tuple[Row, float]],
+    schema: pa.Schema,
+    ctx: Row,
+    *,
+    until: date,
+    start: date = START,
+    partial: dict[date, float] | None = None,
 ) -> list[Row]:
-    """Every template line for every day from START up to (not including) `until`, the vendor's
-    first real day, scaled by the app's calendar. `ago` counts from today, so the trend is anchored
-    to the present."""
+    """Every template line for every day from `start` up to (not including) `until`, scaled by the
+    app's calendar. `ago` counts from ANCHOR, so a day comes out the same whenever it is generated.
+    `partial` scales a day still in progress (today) by the share of it that has passed."""
 
     types = {f.name: f.type for f in schema}
     out: list[Row] = []
-    d = START
+    d = start
     while d < until:
-        ago = (today - d).days
-        weekend = 0.55 if d.weekday() >= 5 else 1.0
+        ago = (ANCHOR - d).days
+        weekend = (0.55 if d.weekday() >= 5 else 1.0) * (partial or {}).get(d, 1.0)
         for n, (line, _usd) in enumerate(lines):
             app = ctx["app_of"][id(line)]
             cfg = APPS.get(app, APPS[""])
@@ -923,9 +937,10 @@ def _first_real_days(raw: dict[str, list[Row]]) -> dict[str, date]:
     return first
 
 
-def run() -> dict[str, int]:
-    today = datetime.now(UTC).date()
-    now = lake.now()
+def _prepare(now: datetime) -> tuple[list[tuple[Source, list[tuple[Row, float]], pa.Schema]], Row, Row, dict[str, str]]:
+    """The generation plan: each source's template lines (real lines from before ANCHOR, averaged
+    per day) for the registry's apps, and each app's share of its target spend per platform.
+    Returns (plan, ctx for generate, the registry document, team env per scope)."""
     s3 = boto3.client("s3")
     real_dims = json.loads(s3.get_object(Bucket=lake.LANDING_BUCKET, Key="_dims/helias-dims.json")["Body"].read())
     real_keys = json.loads(s3.get_object(Bucket=lake.LANDING_BUCKET, Key="_dims/key-lookup.json")["Body"].read())
@@ -941,11 +956,10 @@ def run() -> dict[str, int]:
     raw: dict[str, tuple[list[Row], pa.Schema]] = {}
     for src in SOURCES:
         real = cat.load_table((lake.NAMESPACE, src.table))
-        rows = [r for r in real.scan().to_arrow().to_pylist() if not str(r.get("_source") or "").startswith(BACKFILL)]
+        delivered = real.scan(row_filter=NotStartsWith(term="_source", literal=BACKFILL))  # ty: ignore[missing-argument]
+        rows = delivered.to_arrow().to_pylist()
         raw[src.table] = (rows, real.schema().as_arrow())
-    until = _first_real_days({k: v[0] for k, v in raw.items()})
-    log.info("backfilling up to each vendor's first real day: %s", {k: str(v) for k, v in until.items()})
-    days = {src.table: full_days(src, raw[src.table][0], today) for src in SOURCES}
+    days = {src.table: full_days(src, raw[src.table][0], ANCHOR) for src in SOURCES}
     for cost, usage in (("openai_costs", "openai_usage"), ("anthropic_cost", "anthropic_usage")):
         days[cost] = days[usage] = (days[cost] & days[usage]) or days[cost]
     plan: list[tuple[Source, list[tuple[Row, float]], pa.Schema]] = []
@@ -985,11 +999,21 @@ def run() -> dict[str, int]:
         target = APPS.get(app, APPS[""])["usd"] * weight
         ctx["share"][(app, platform)] = target / total if total > 0 else 1.0
 
+    return kept_plan, ctx, real_dims, team_env_of
+
+
+def run() -> dict[str, int]:
+    """The whole history, START through today (today as far as it has gone), every table replaced."""
+    now = lake.now()
+    today = now.date()
+    s3 = boto3.client("s3")
+    cat = lake.catalog()
+    kept_plan, ctx, real_dims, team_env_of = _prepare(now)
     written: dict[str, int] = {}
     spend: dict[tuple[str, date], list[float]] = defaultdict(list)
     monthly: dict[tuple[str, str], float] = defaultdict(float)
     for src, lines, schema in kept_plan:
-        rows = generate(src, lines, schema, ctx, today=today, until=until[src.table])
+        rows = generate(src, lines, schema, ctx, until=today + DAY, partial={today: day_passed(now)})
         for r in rows:
             scope = src.scope(r)
             te = team_env_of.get(scope or "", "")
@@ -997,7 +1021,7 @@ def run() -> dict[str, int]:
                 monthly[(te, _day(r, src).strftime("%Y-%m"))] += src.usd(r)
         _land(src.table, rows)
         written[src.table] = _write(src.table, schema, rows)
-        log.info("bronze.%s: %d backfilled rows, to %s", src.table, written[src.table], until[src.table])
+        log.info("bronze.%s: %d backfilled rows, through %s", src.table, written[src.table], today)
     for (te, month), usd in monthly.items():
         spend[(te, _budget_period(month))].append(usd)
     budgets = {te: budget_for(spend.get((te, date(2026, 1, 1)), [])) for te in sorted({te for te, _ in spend})}
@@ -1013,6 +1037,79 @@ def run() -> dict[str, int]:
         s3.put_object(Bucket=lake.LANDING_BUCKET, Key=f"{lake.DIMS_PREFIX}helias-dims.json",
                       Body=json.dumps(doc).encode(), ContentType="application/json")  # fmt: skip
         time.sleep(2)
+    return written
+
+
+def day_passed(now: datetime) -> float:
+    """How much of now's UTC day has gone: today's mock lines grow through the day, as a
+    provider's running day does, and are complete at the next run after midnight."""
+    return (now - _ts(now.date())).total_seconds() / 86400
+
+
+def roll_start(last: date | None, today: date) -> date:
+    """The first day a roll rewrites: the day after the last mock day (filling any gap a missed
+    run, or the old cut-over at each vendor's first real day, left), and always yesterday, whose
+    last write was partial. A table with no mock lines at all starts at ANCHOR; the years before
+    it are the full backfill's (run)."""
+    yesterday = today - DAY
+    return min(last + DAY if last else ANCHOR, yesterday)
+
+
+def _time_literal(tbl_schema: pa.Schema, column: str, d: date) -> str:
+    """`d` at midnight in the column's own flavour: CUR and FOCUS store naive UTC timestamps."""
+    typ = tbl_schema.field(column).type
+    return (_ts(d) if getattr(typ, "tz", None) else _naive(d)).isoformat()
+
+
+def _last_mock_day(src: Source) -> date | None:
+    try:
+        tbl = lake.catalog().load_table((lake.NAMESPACE, src.table))
+    except NoSuchTableError:
+        return None
+    col = src.time_cols[0]
+    mine = StartsWith(term="_source", literal=BACKFILL)  # ty: ignore[missing-argument]
+    days = tbl.scan(row_filter=mine, selected_fields=(col,)).to_arrow()[col].to_pylist()
+    return max((_day({col: v}, src) for v in days if v is not None), default=None)
+
+
+def _replace_days(src: Source, schema: pa.Schema, rows: list[Row], start: date) -> int:
+    """Swap the mock lines from `start` on for `rows`, in one commit (a refresh never sees the
+    days missing). Provider rows are untouched."""
+    tbl = lake.table(src.table, schema)
+    arrow = tbl.schema().as_arrow()
+    col = src.time_cols[0]
+    window = And(
+        StartsWith(term="_source", literal=BACKFILL),  # ty: ignore[missing-argument]
+        GreaterThanOrEqual(term=col, literal=_time_literal(arrow, col, start)),  # ty: ignore[missing-argument]
+    )
+    with tbl.transaction() as tx:
+        tx.delete(delete_filter=window)
+        if rows:
+            tx.append(pa.Table.from_pylist(rows, schema=arrow))
+    return len(rows)
+
+
+def roll(now: datetime | None = None, *, wait: float = 120) -> dict[str, int]:
+    """Keep the mock traffic running: every table's mock lines from roll_start through today, today
+    as far as it has gone. Run hourly (the mock-traffic Lambda); each run is idempotent and
+    catches up after a gap. A table whose collector holds its lock is skipped until the next run."""
+    now = now or lake.now()
+    today = now.date()
+    plan, ctx, _, _ = _prepare(now)
+    written: dict[str, int] = {}
+    for src, lines, schema in plan:
+        start = roll_start(_last_mock_day(src), today)
+        rows = generate(src, lines, schema, ctx, start=start, until=today + DAY, partial={today: day_passed(now)})
+        for r in rows:  # one original per day, rewritten while the day is in progress
+            r["_source"] = f"{BACKFILL}{src.table}/day={_day(r, src)}.json.gz"
+        try:
+            with lock.exclusive(BY_TABLE[src.table].collector, wait=wait):
+                written[src.table] = _replace_days(src, schema, rows, start)
+        except lock.LockBusyError:
+            log.info("bronze.%s: its collector is busy; the next roll catches up", src.table)
+            continue
+        _land(src.table, rows)
+        log.info("bronze.%s: %d mock rows, %s through %s", src.table, len(rows), start, today)
     return written
 
 
@@ -1082,6 +1179,9 @@ def main(argv: Iterable[str] | None = None) -> None:
         with lock.exclusive("medallion", wait=900):
             log.info("medallion (incremental): %s tables written", medallion.refresh())
             monitor.run()
+        return
+    elif "--roll" in args:
+        log.info("rolled: %s", roll())
         return
     else:
         log.info("backfilled: %s", run())

@@ -40,4 +40,13 @@ BY_TABLE: Final = {s.table: s for s in SOURCES}
 SILVER_SOURCES: Final = tuple(s for s in SOURCES if s.silver)
 
 # Collectors and how stale their heartbeat may get (minutes) before it means they're broken.
-HEARTBEATS: Final = {"openai": 20, "anthropic": 20, "gcp": 20, "fx": 130, "aws_cur": 130, "azure": 130, "medallion": 20}
+HEARTBEATS: Final = {
+    "openai": 20,
+    "anthropic": 20,
+    "gcp": 20,
+    "fx": 130,
+    "aws_cur": 130,
+    "azure": 130,
+    "medallion": 20,
+    "mock": 130,
+}

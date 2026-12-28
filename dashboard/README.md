@@ -11,7 +11,7 @@ bun install
 bun run dev                     # http://localhost:3000
 ```
 
-It needs AWS credentials that can run Athena in the `helias-billing` workgroup, e.g. `AWS_PROFILE=helias-deployer bun run dev`, and shows one dataset: the live gold tables, cached on the server. History before each provider's first real day is backfilled mock data run through the real pipeline (`infra/billing/collectors/.../backfill.py`); the header says up to which day, and the Trust view lists it per channel. If the load fails, the page says why rather than showing zeros.
+It needs AWS credentials that can run Athena in the `helias-billing` workgroup, e.g. `AWS_PROFILE=helias-deployer bun run dev`, and shows one dataset: the live gold tables, cached on the server. Each provider's lines are mock traffic from January 2025, rolled forward hourly by the `mock-traffic` Lambda and run through the real pipeline (`infra/billing/collectors/.../backfill.py`), plus the real test traffic since December 2026. The header says "Mock data, updated hourly", or up to which day while a provider lags behind. If the load fails, the page says why rather than showing zeros.
 
 Environment variables (all optional):
 

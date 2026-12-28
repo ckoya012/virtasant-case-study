@@ -116,6 +116,7 @@ A separate Pulumi project for the data platform: every provider's usage and cost
 | `collectors/azure-billing` | Created and filled by Pulumi: read/list SAS for the container and the webhook code. The SAS runs `SAS_START`..`SAS_EXPIRY` in `billing/components/azure_focus.py`; move both and `pulumi up` to rotate. |
 | `collectors/openai-admin-key`, `collectors/anthropic-admin-key` | Created by Pulumi; values set with `aws secretsmanager put-secret-value` |
 | `collect-fx` | Hourly: Bank of Canada daily rates (Valet API, CAD per USD, plus EUR and GBP crossed through CAD) into `bronze.fx_rates` as `units_per_usd` |
+| `mock-traffic` | Hourly: the mock provider traffic rolled forward (`backfill.roll`): every bronze table's mock lines for yesterday and today, today scaled by how much of the UTC day has passed, plus any days a missed run left. One commit per table, under its collector's lock |
 | Run lock `_locks/<collector>.json` | One run per collector at a time (S3 conditional writes, `helias_collectors/lock.py`). Polling runs skip when locked; CUR and Azure loads wait, then fail into Lambda's retry. Reserved concurrency isn't an option: the account's Lambda limit is 10 (increase requested). |
 
 Bronze tables: `openai_costs`, `openai_usage`, `anthropic_cost`, `anthropic_usage`, `azure_costs` (FOCUS 1.0 columns as exported), `gcp_billing` (from Google's first export delivery), `aws_cur`, `fx_rates`. Every row has typed columns plus `raw` (original JSON), `_row_key`, `_ingested_at` and `_source` (landing file).
@@ -184,16 +185,17 @@ Outside Pulumi (one-time, Pulumi can't do these):
 
 ### Backfilled history
 
-Bronze holds mock provider history from 2025-01-01 up to the day before each vendor's first real line, built in each provider's own shape from the real lines and run through the real pipeline (see ARCHITECTURE.md 3.4). No line is billed to a model before its release date, and budgets come from the registry's `finance_budget_usd` (the `monthly_budget_usd` caps stay $10). Every backfilled row's `_source` starts with `backfill/`; collectors never replace or prune those rows, and a re-run rewrites only them. From `infra/billing/collectors`, with the same environment as the collectors (`TABLE_BUCKET_ARN`, `LANDING_BUCKET`, `ATHENA_RESULTS_BUCKET`, `ATHENA_WORKGROUP`) and an AWS profile:
+Bronze holds mock provider traffic from 2025-01-01 through today (the real test traffic adds to it on the same days), built in each provider's own shape from the real lines and run through the real pipeline (see ARCHITECTURE.md 3.4). No line is billed to a model before its release date, and budgets come from the registry's `finance_budget_usd` (the `monthly_budget_usd` caps stay $10). Every backfilled row's `_source` starts with `backfill/`; collectors never replace or prune those rows, and a re-run rewrites only them. From `infra/billing/collectors`, with the same environment as the collectors (`TABLE_BUCKET_ARN`, `LANDING_BUCKET`, `ATHENA_RESULTS_BUCKET`, `ATHENA_WORKGROUP`) and an AWS profile:
 
 ```sh
 export HISTORY_START=2025-01-01                                   # as deployed (components/collectors.py)
 .venv/bin/python -m helias_collectors.backfill                    # write the backfill, full refresh (about 5 min)
 .venv/bin/python -m helias_collectors.backfill --restate 2025-10  # a provider credit to a closed month: logged as a restatement
 .venv/bin/python -m helias_collectors.backfill --reset            # remove every backfilled row, full refresh
+.venv/bin/python -m helias_collectors.backfill --roll             # what the mock-traffic Lambda runs hourly
 ```
 
-The rules the generator follows (the retail calendar, launches, events, model choice, model generations by release date, where each vendor's mock history stops) are in `backfill.py` and tested in `tests/test_backfill.py`.
+The rules the generator follows (the retail calendar, launches, events, model choice, model generations by release date, the fixed `ANCHOR` days count from, which days a roll rewrites) are in `backfill.py` and tested in `tests/test_backfill.py`.
 
 ## Local configuration (not in git)
 

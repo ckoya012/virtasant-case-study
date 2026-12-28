@@ -84,7 +84,7 @@ def test_scaling_keeps_each_columns_type() -> None:
     assert backfill._scale(None, 2, pa.float64()) is None
 
 
-def test_backfill_stops_before_each_vendors_first_real_day() -> None:
+def test_first_real_days_pair_a_vendors_cost_and_usage() -> None:  # month close re-baselines before them
     from datetime import datetime  # noqa: PLC0415
 
     def at(d: str) -> datetime:
@@ -209,3 +209,48 @@ def test_budget_periods_are_a_mid_year_reforecast_then_the_registry() -> None:
     assert backfill._budget_period("2026-11") == date(2026, 1, 1)
     assert backfill.budget_for([100, 400, 200]) == 250  # the median month plus 20%, to $50
     assert backfill.budget_for([]) == 50
+
+
+NOW = backfill.ANCHOR + 5 * backfill.DAY  # five days after the history was generated
+
+
+@pytest.mark.parametrize(
+    ("last", "start"),
+    [
+        (date(2026, 12, 17), date(2026, 12, 18)),  # the gap after the old cut-over is filled
+        (NOW, NOW - backfill.DAY),  # an hour later: yesterday is finished, today rewritten
+        (NOW - backfill.DAY, NOW - backfill.DAY),  # just after midnight: yesterday completed
+        (None, backfill.ANCHOR),  # no mock lines yet: from the anchor, not two years back
+    ],
+)
+def test_roll_rewrites_from_the_gap_or_yesterday(last: date | None, start: date) -> None:
+    assert backfill.roll_start(last, NOW) == start
+
+
+def test_today_grows_through_the_day_and_a_day_is_the_same_whenever_generated() -> None:
+    from datetime import UTC, datetime  # noqa: PLC0415
+
+    src = backfill.OpenAICosts()
+    line = {"bucket_start": None, "bucket_end": None, "project_id": "proj", "api_key_id": "k",
+            "model": "text-embedding-3-small", "token_type": "input", "quantity": 100.0, "amount": 1.0,
+            "list_amount": 1.0}  # fmt: skip
+    schema = pa.schema([("bucket_start", pa.timestamp("us", tz="UTC")), ("bucket_end", pa.timestamp("us", tz="UTC")),
+                        ("project_id", pa.string()), ("api_key_id", pa.string()), ("model", pa.string()),
+                        ("token_type", pa.string()), ("quantity", pa.float64()), ("amount", pa.float64()),
+                        ("list_amount", pa.float64()), ("_row_key", pa.string()), ("_ingested_at", pa.timestamp("us")),
+                        ("_source", pa.string())])  # fmt: skip
+    ctx = {"now": None, "app_of": {id(line): "search"}, "share": {("search", "openai"): 1.0}}
+    six_am = datetime(NOW.year, NOW.month, NOW.day, 6, tzinfo=UTC)
+    assert backfill.day_passed(six_am) == 0.25
+
+    def day(partial: dict[date, float] | None = None) -> dict:
+        [row] = backfill.generate(src, [(line, 1.0)], schema, ctx, start=NOW, until=NOW + backfill.DAY, partial=partial)
+        return row
+
+    full, quarter = day(), day({NOW: 0.25})
+    assert quarter["quantity"] == pytest.approx(full["quantity"] * 0.25)
+    assert quarter["amount"] == pytest.approx(full["amount"] * 0.25)
+    assert quarter["_row_key"] == full["_row_key"]  # the same line, rewritten as the day goes on
+    # Generated alone or as part of a longer run, a day comes out the same (ANCHOR, not the clock).
+    week = backfill.generate(src, [(line, 1.0)], schema, ctx, start=NOW - 6 * backfill.DAY, until=NOW + backfill.DAY)
+    assert week[-1]["quantity"] == full["quantity"]
