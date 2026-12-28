@@ -1,0 +1,2 @@
+# Keep HTML (design page, infographic shell) out of GitHub's language stats
+*.html linguist-detectable=false
