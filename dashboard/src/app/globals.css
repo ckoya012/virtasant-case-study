@@ -8,6 +8,9 @@
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
   /* A critically damped spring (no overshoot), sampled for CSS: Apple's default for UI that wasn't flicked. */
   --ease-spring: linear(0, 0.21 6%, 0.53 15%, 0.78 26%, 0.91 38%, 0.97 52%, 0.99 68%, 1);
+  /* Two heights off the page: a control that sits on it, and a surface that floats over it. */
+  --shadow-raised: 0 2px 12px rgb(34 34 34 / 0.07);
+  --shadow-float: 0 0 0 1px rgb(34 34 34 / 0.06), 0 10px 32px rgb(34 34 34 / 0.12);
 }
 
 /*
@@ -34,8 +37,15 @@
   --destructive: #c4000e;
   --border: #e6e1da;
   --input: #d6cfc6;
+  /* A row under the pointer, and the well an empty state sits in. */
+  --subtle: #faf8f5;
   --ring: #222222;
   --radius: 0.5rem;
+  /* The rhythm of a view, shared with its skeleton (DESIGN.md). */
+  --section-gap: 3rem;
+  --section-pad: 1.5rem;
+  --head-gap: 1.25rem;
+  --kpi-pad: 1.5rem;
   --brand: #e50010;
   --brand-foreground: #ffffff;
   --good: #2e6b45;
@@ -81,6 +91,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-subtle: var(--subtle);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-good: var(--good);
@@ -104,11 +115,13 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  /* By size of the thing: a mark, a cell, a menu item, a control, a floating surface, a composer. */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
 }
 
 @layer base {
@@ -130,32 +143,23 @@
   }
 }
 
-/* Type scale: size-specific tracking (tighter as type grows; small text stays open). */
-.text-display {
+/* Titles and figures: Archivo, condensed and bold, as on the design page. Everything else is Hanken Grotesk. */
+.text-display,
+.text-section,
+.text-figure {
+  font-family: var(--font-archivo), "Arial Narrow", Arial, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  word-spacing: 0.1em;
+}
+.text-display,
+.text-figure {
   font-size: 2rem;
   line-height: 1.1;
-  font-weight: 650;
-  letter-spacing: -0.028em;
 }
 .text-section {
   font-size: 1.25rem;
   line-height: 1.25;
-  font-weight: 600;
-  letter-spacing: -0.016em;
-}
-.text-figure {
-  font-size: 2rem;
-  line-height: 1.1;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
-@media (width < 40rem) {
-  .text-display {
-    font-size: 1.75rem;
-  }
-  .text-figure {
-    font-size: 1.625rem;
-  }
 }
 
 /* The page's gutters, shared by the header, the toolbar and the view; capped on very wide screens. */
@@ -180,19 +184,61 @@
  */
 .view {
   display: grid;
-  gap: 3rem;
+  gap: var(--section-gap);
 }
 .view-pair {
   display: grid;
   align-items: start;
-  gap: 3rem;
+  gap: var(--section-gap);
 }
 .view > * {
   min-width: 0;
 }
-.view > [data-slot="card"]:first-child {
+.view > [data-slot="card"]:first-child,
+.view > .view-pair:first-child > [data-slot="card"]:first-child {
   border-top: 0;
   padding-top: 0;
+}
+@media (width >= 80rem) {
+  .view > .view-pair:first-child > [data-slot="card"] {
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+
+/*
+ * A box that scrolls sideways shades the edge that hides more. The shade is fixed to the box and a
+ * page-coloured cover scrolls with the content, so the shade shows only while there is more that way.
+ */
+.scroll-cue {
+  background:
+    linear-gradient(to right, var(--card) 40%, transparent) left / 2.5rem 100% local,
+    linear-gradient(to left, var(--card) 40%, transparent) right / 2.5rem 100% local,
+    linear-gradient(to right, rgb(34 34 34 / 0.12), transparent) left / 0.75rem 100% scroll,
+    linear-gradient(to left, rgb(34 34 34 / 0.12), transparent) right / 0.75rem 100% scroll;
+  background-repeat: no-repeat;
+}
+
+/*
+ * Headline figures parted by hairlines. They wrap to fit; the row is pulled left by one gutter and
+ * clipped, so the first figure of each line has no rule and starts at the page's edge.
+ */
+.kpis {
+  overflow: hidden;
+}
+.kpis > div {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 2rem;
+  margin-left: calc(-1px - var(--kpi-pad));
+}
+.kpi {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 var(--kpi);
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  padding-inline: var(--kpi-pad);
 }
 
 /* Floating surfaces (menus, popovers, the lifted toolbar): one soft, wide shadow. */
@@ -200,9 +246,7 @@
 [data-slot="select-content"],
 [data-slot="dropdown-menu-content"],
 [data-slot="hover-card-content"] {
-  box-shadow:
-    0 0 0 1px rgb(34 34 34 / 0.06),
-    0 10px 32px rgb(34 34 34 / 0.12);
+  box-shadow: var(--shadow-float);
 }
 
 /* Translucent chrome: content scrolls under it, blurred (Apple's materials). */
@@ -229,6 +273,14 @@
     background-color 150ms ease,
     color 150ms ease,
     box-shadow 150ms ease;
+}
+/* Keyboard focus looks the same on every control: two pixels of ink. */
+/* .group/button, not its data-slot: a menu or sheet that wraps a button renames the slot. */
+.group\/button:focus-visible,
+[data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible),
+[data-slot="toggle-group"] > :focus-visible,
+[data-slot="select-trigger"]:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
 }
 [data-slot="button"]:active:not(:disabled),
 [data-slot="toggle-group-item"]:active,
@@ -276,4 +328,24 @@ a,
   select {
     font-size: max(16px, 1em);
   }
+}
+
+/* Answers in Ask are Markdown with sizes of their own. Hold them to the type scale. */
+.agent-answer [data-markdown="h1"],
+.agent-answer [data-markdown="h2"] {
+  font-family: var(--font-archivo), "Arial Narrow", Arial, sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  word-spacing: 0.1em;
+}
+.agent-answer strong {
+  font-weight: 600;
+}
+.agent-answer [data-markdown="h3"] {
+  font-size: 16px;
+}
+.agent-answer [data-markdown="table"],
+.agent-answer [data-markdown="code"] {
+  font-size: 14px;
 }

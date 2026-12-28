@@ -56,6 +56,14 @@ export const CHART_KINDS = {
   pie: "Donut (period total)",
 } as const;
 export type ChartKind = keyof typeof CHART_KINDS;
+/** The one word beside a chart kind's icon. */
+export const CHART_WORD: Record<ChartKind, string> = {
+  bar: "Bars",
+  line: "Lines",
+  area: "Area",
+  share: "Share",
+  pie: "Donut",
+};
 
 /** Spend patterns heatmap: rows, columns and measure. */
 export const HEAT_COLS = { weekday: "Day of week", monthday: "Day of month", month: "Month" } as const;

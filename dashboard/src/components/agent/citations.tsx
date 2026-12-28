@@ -47,7 +47,7 @@ export function Citation({ n, source }: { n: number; source: Source | undefined 
       <HoverCardTrigger asChild>
         <button
           type="button"
-          className="mx-0.5 inline-flex h-[1.15em] min-w-[1.4em] translate-y-[-0.1em] items-center justify-center rounded-[4px] bg-secondary px-1 align-middle text-[0.72em] font-semibold text-foreground tabular-nums outline-none hover:bg-border focus-visible:ring-2 focus-visible:ring-ring"
+          className="mx-0.5 inline-flex h-[1.15em] min-w-[1.4em] translate-y-[-0.1em] items-center justify-center rounded-sm bg-secondary px-1 align-middle text-[12px] font-semibold text-foreground tabular-nums outline-none hover:bg-border focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={`Source ${n}: ${source.title}`}
         >
           {n}
@@ -80,7 +80,7 @@ export function Sources({ sources }: { sources: Source[] }) {
           <ol className="flex flex-col gap-3 pt-1">
             {sources.map((s) => (
               <li key={s.cite} className="flex gap-2">
-                <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-secondary text-[11px] font-semibold">
+                <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-sm bg-secondary text-[12px] font-semibold">
                   {s.cite}
                 </span>
                 <div className="min-w-0 flex-1">

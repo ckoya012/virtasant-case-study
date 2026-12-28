@@ -97,7 +97,7 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
           <div className="flex h-full items-end gap-[3%] px-1">
             {Array.from({ length: bars }, (_, i) => BARS[i % BARS.length] as number).map((h, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-              <span key={i} className={cn("flex-1 rounded-t-[3px]", ink)} style={{ height: `${h}%` }} />
+              <span key={i} className={cn("flex-1 rounded-t-xs", ink)} style={{ height: `${h}%` }} />
             ))}
           </div>
         </Axes>
@@ -109,7 +109,7 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
             // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
             <div key={i} className="flex items-center gap-3">
               <span className={cn("h-2.5 w-20 shrink-0 rounded-full", ink)} />
-              <span className={cn("h-3.5 rounded-r-[3px]", ink)} style={{ width: `${w * 0.8}%` }} />
+              <span className={cn("h-3.5 rounded-r-xs", ink)} style={{ width: `${w * 0.8}%` }} />
             </div>
           ))}
         </div>
@@ -174,7 +174,7 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
               <span
                 // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
                 key={i}
-                className="rounded-[3px] bg-foreground/[0.07]"
+                className="rounded-sm bg-foreground/[0.07]"
                 style={{ opacity: 0.45 + ((i * 37) % 11) / 20 }}
               />
             ))}
@@ -210,7 +210,7 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
             <div key={r} className="flex h-10 gap-[2px]">
               {Array.from({ length: 60 }, (_, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-                <span key={i} className={cn("flex-1 rounded-[2px]", ink)} />
+                <span key={i} className={cn("flex-1 rounded-sm", ink)} />
               ))}
             </div>
           ))}
@@ -250,21 +250,28 @@ function Bar({ className, style }: { className?: string; style?: React.CSSProper
 function CardSkeleton({
   children,
   actions = 0,
+  picker = false,
   className,
 }: {
   children: ReactNode;
   actions?: number;
+  /** The first control is a chart picker, which is wider and grows words in a wide card. */
+  picker?: boolean;
   className?: string;
 }) {
   return (
     <div
       data-slot="card"
-      className={cn("flex min-w-0 flex-col gap-5 border-t border-border pt-6", className)}
+      className={cn(
+        "flex min-w-0 flex-col gap-(--head-gap) border-t border-border pt-(--section-pad)",
+        className,
+      )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="@container/card-header flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <Bar className="my-1 h-5 w-44" />
-        {actions > 0 && (
+        {(picker || actions > 0) && (
           <div className="flex flex-wrap gap-3">
+            {picker && <Bar className="h-9 w-[188px] rounded-full @4xl/card-header:w-[391px]" />}
             {Array.from({ length: actions }, (_, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
               <Bar key={i} className="h-9 w-28 rounded-lg" />
@@ -279,13 +286,13 @@ function CardSkeleton({
 
 function KpisSkeleton({ count }: { count: number }) {
   return (
-    <div className={cn("overflow-hidden", count <= 4 ? "[--kpi:10rem]" : "[--kpi:10rem] sm:[--kpi:12rem]")}>
-      <div className="-ml-[25px] flex flex-wrap gap-y-8">
+    <div className={cn("kpis", count <= 4 ? "[--kpi:10rem]" : "[--kpi:10rem] sm:[--kpi:12rem]")}>
+      <div>
         {Array.from({ length: count }, (_, i) => (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
             key={i}
-            className="flex min-w-0 flex-[1_1_var(--kpi)] flex-col border-l border-border px-6"
+            className="kpi"
           >
             <Bar className="my-1 h-3 w-24" />
             <Bar className="mt-2.5 h-7 w-28" />
@@ -324,7 +331,7 @@ function ListSkeleton({ rows }: { rows: number }) {
     <div className="flex flex-col">
       {Array.from({ length: rows }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-        <div key={i} className="flex items-center gap-3 py-3">
+        <div key={i} className="flex min-h-11 items-center gap-3 border-b border-border py-2 last:border-b-0">
           <div className="flex flex-1 flex-col gap-1.5">
             <Bar className="h-3 w-36" />
             <Bar className="h-2.5 w-52" />
@@ -351,9 +358,11 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
   overview: () => (
     <>
       <KpisSkeleton count={5} />
-      <CardSkeleton actions={2}>{chart("bar", 340, true)}</CardSkeleton>
+      <CardSkeleton picker actions={1}>
+        {chart("bar", 340, true)}
+      </CardSkeleton>
       {two(
-        <CardSkeleton className="xl:col-span-3">{chart("treemap", 340)}</CardSkeleton>,
+        <CardSkeleton className="xl:col-span-3">{chart("treemap", 410)}</CardSkeleton>,
         <CardSkeleton className="xl:col-span-2">
           <Bar className="mb-4 h-10 w-full rounded-lg" />
           <ListSkeleton rows={6} />
@@ -379,9 +388,9 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
   usage: () => (
     <>
       <KpisSkeleton count={4} />
-      <CardSkeleton actions={1}>{chart("area", 300, true)}</CardSkeleton>
+      <CardSkeleton picker>{chart("area", 300, true)}</CardSkeleton>
       {two(
-        <CardSkeleton actions={1}>{chart("bar", 300, true)}</CardSkeleton>,
+        <CardSkeleton picker>{chart("bar", 300, true)}</CardSkeleton>,
         <CardSkeleton>
           <TableSkeleton rows={7} cols={5} />
         </CardSkeleton>,
@@ -394,7 +403,7 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
         <Bar className="mb-7 mt-1 h-4 w-96 max-w-full" />
         {chart("bar", 320)}
       </CardSkeleton>
-      <CardSkeleton>{chart("bar", 470)}</CardSkeleton>
+      <CardSkeleton>{chart("bar", 448)}</CardSkeleton>
       <CardSkeleton>
         <TableSkeleton rows={8} cols={8} />
       </CardSkeleton>
@@ -409,9 +418,6 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
   ),
   channels: () => (
     <>
-      <div>
-        <Bar className="h-9 w-48 rounded-full" />
-      </div>
       {two(
         <CardSkeleton className="xl:col-span-3">{chart("heatmap", 520)}</CardSkeleton>,
         <CardSkeleton className="xl:col-span-2">
@@ -427,11 +433,11 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
   ),
   budgets: () => (
     <>
-      <div>
+      <div className="flex flex-col gap-(--section-pad)">
         <Bar className="h-9 w-44 rounded-lg" />
+        <KpisSkeleton count={4} />
       </div>
-      <KpisSkeleton count={4} />
-      <CardSkeleton>{chart("hbar", 340)}</CardSkeleton>
+      <CardSkeleton>{chart("hbar", 406, true)}</CardSkeleton>
       {two(
         <CardSkeleton>{chart("bar", 360, true)}</CardSkeleton>,
         <CardSkeleton>
@@ -462,7 +468,7 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
   attribution: () => (
     <>
       <KpisSkeleton count={3} />
-      <CardSkeleton actions={1}>{chart("bar", 300, true)}</CardSkeleton>
+      <CardSkeleton picker>{chart("bar", 300, true)}</CardSkeleton>
       {two(
         <CardSkeleton>
           <TableSkeleton rows={6} cols={3} />
@@ -545,8 +551,12 @@ export function PageSkeleton({ view, title }: { view: string; title: string }) {
       </aside>
       <div className="min-w-0">
         <header className="page-x flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-5 pt-6 lg:pt-8">
-          <h1 className="text-display">{title}</h1>
-          <Bar className="h-3 w-72" />
+          <div className="flex items-center gap-3">
+            <Bar className="size-5 lg:hidden" />
+            <h1 className="text-display">{title}</h1>
+          </div>
+          {/* Two lines on a phone, where the real one wraps. */}
+          <Bar className="h-8 w-56 sm:h-3 sm:w-72" />
         </header>
         {view !== "ask" && (
           <div className="border-b border-border">

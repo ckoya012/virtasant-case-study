@@ -1,11 +1,10 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import { group, slice, sum } from "@/lib/cube";
 import { bucket, buckets } from "@/lib/filters";
 import { channelLabel, pct, usd, usdTick } from "@/lib/format";
 import type { SpendRow } from "@/lib/types";
-import { Brand, Card, ClickRow, DataTable, Empty, Kpi, KpiRow, Td, Th, ThAction } from "../blocks";
+import { Brand, Card, ClickRow, DataTable, Empty, Kpi, KpiRow, RowButton, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, INK, STATUS } from "../echart";
 import { prices, savings, timeAxis } from "./common";
@@ -99,6 +98,8 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
         },
         data: cache.map((c) => ({
           value: c.hit,
+          // A 0% bar has no length to colour, so its figure carries the red.
+          label: { color: c.hit < 0.1 ? STATUS.bad : INK },
           itemStyle: { color: c.hit < 0.1 ? STATUS.bad : c.hit < 0.25 ? STATUS.warn : INK },
         })),
       },
@@ -211,28 +212,18 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
         </Card>
         <Card className="xl:col-span-2" title="Cheaper channels" id="wa-save">
           {opportunities.length === 0 && <Empty>No cheaper channel for the models used here</Empty>}
-          <ul className="-mx-3">
+          <ul>
             {opportunities.map((s) => (
-              <li key={s.model}>
-                <button
-                  type="button"
-                  onClick={() => pick({ model: s.model })}
-                  className="group/row flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[14px] outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="font-semibold">{s.model}</span>
-                    <span className="text-muted-foreground">
-                      {" "}
-                      on <Brand name={s.best.channel}>{channelLabel(s.best.channel)}</Brand>
-                    </span>
+              <RowButton key={s.model} onSelect={() => pick({ model: s.model })}>
+                <span className="min-w-0 flex-1">
+                  <span className="font-semibold">{s.model}</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    on <Brand name={s.best.channel}>{channelLabel(s.best.channel)}</Brand>
                   </span>
-                  <span className="shrink-0 font-semibold text-good tabular-nums">Save {usd(s.save)}</span>
-                  <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground group-hover/row:text-foreground"
-                    aria-hidden
-                  />
-                </button>
-              </li>
+                </span>
+                <span className="shrink-0 font-semibold text-good tabular-nums">Save {usd(s.save)}</span>
+              </RowButton>
             ))}
           </ul>
         </Card>

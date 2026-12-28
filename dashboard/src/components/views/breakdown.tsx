@@ -110,7 +110,7 @@ export function BreakdownView({ data, filters, win, set, pick }: ViewProps) {
         <DataTable className="max-h-[480px]">
           <thead>
             <tr>
-              <Th>{DIMENSIONS[rowDim]}</Th>
+              <Th inset>{DIMENSIONS[rowDim]}</Th>
               {cols.map((c) => (
                 <Th key={c} right>
                   {col === "month" ? monthLabel(c) : <Brand name={c} />}

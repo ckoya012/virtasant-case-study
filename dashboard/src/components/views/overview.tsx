@@ -13,7 +13,9 @@ import {
   Empty,
   Kpi,
   KpiRow,
+  RowButton,
   Select,
+  Swatch,
   Td,
   Th,
   ThAction,
@@ -225,7 +227,7 @@ export function OverviewView({ data, filters, win, cmp, latest, set, pick }: Vie
           {spend.length ? (
             <EChart
               option={treemap}
-              height={340}
+              height={410} // level with the list beside it
               label="Spend by department, team and app"
               onClick={(p) => {
                 // The tile's level comes from its path (root › department › team › app), not its
@@ -322,34 +324,28 @@ function BoughtThrough({
       </div>
       {groups.map((g) => (
         <div key={g.name}>
-          <div className="flex items-baseline justify-between gap-4 border-b border-border pb-2 text-[14px] font-semibold">
+          {/* The right padding is the rows' chevron, so the shares line up. */}
+          <div className="flex items-baseline justify-between gap-4 border-b border-border pr-8 pb-2 text-[14px] font-semibold">
             <span>{g.name}</span>
             <span className="tabular-nums">{pct(g.usd / total, 0)}</span>
           </div>
           <ul>
             {g.channels.map((c) => (
-              <li key={c.channel}>
-                <button
-                  type="button"
-                  onClick={() => onPick(c.channel)}
-                  aria-pressed={picked.length === 1 && picked[0] === c.channel}
-                  className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-3 rounded-lg px-3 py-2 text-left text-[14px] outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span
-                    aria-hidden
-                    className="size-2.5 rounded-[3px]"
-                    style={{ background: color(c.channel) }}
-                  />
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="sr-only">Filter to </span>
-                    <Brand name={c.channel}>{channelLabel(c.channel)}</Brand>
-                  </span>{" "}
-                  <span className="tabular-nums">{usd(c.usd)}</span>{" "}
-                  <span className="w-12 text-right text-muted-foreground tabular-nums">
-                    {pct(c.usd / total)}
-                  </span>
-                </button>
-              </li>
+              <RowButton
+                key={c.channel}
+                onSelect={() => onPick(c.channel)}
+                pressed={picked.length === 1 && picked[0] === c.channel}
+              >
+                <Swatch color={color(c.channel)} />
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="sr-only">Filter to </span>
+                  <Brand name={c.channel}>{channelLabel(c.channel)}</Brand>
+                </span>{" "}
+                <span className="tabular-nums">{usd(c.usd)}</span>{" "}
+                <span className="w-12 text-right text-muted-foreground tabular-nums">
+                  {pct(c.usd / total)}
+                </span>
+              </RowButton>
             ))}
           </ul>
         </div>

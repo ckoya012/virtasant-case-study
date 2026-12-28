@@ -157,7 +157,7 @@ function MenuCell<T extends string>({
         {title !== label && <span className="sr-only">{label}: </span>}
         <span className={CELL_LABEL}>
           {title}
-          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </span>
         <span className="max-w-full truncate text-[13px] leading-5 text-muted-foreground">{children}</span>
       </DropdownMenuTrigger>
@@ -231,7 +231,7 @@ export function FilterBar({ data, filters, set, setMany, win, cmp }: ViewProps) 
   return (
     <section aria-label="Filters" className="material z-20 border-b border-border lg:sticky lg:top-0">
       <div className="page-x py-3">
-        <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card p-1.5 shadow-[0_2px_12px_rgb(34_34_34/0.07)] md:flex md:w-fit md:max-w-full md:gap-0.5 md:rounded-full">
+        <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card p-1.5 shadow-raised md:flex md:w-fit md:max-w-full md:gap-0.5 md:rounded-full">
           <MenuCell<Range>
             label="Range"
             title={RANGES[filters.range]}
@@ -372,7 +372,7 @@ function FilterSurface({
             className="max-h-[85dvh] gap-0 rounded-t-2xl p-0 pb-[env(safe-area-inset-bottom)]"
           >
             <SheetHeader className="px-4 pb-1 pt-4">
-              <SheetTitle className="text-[17px] font-semibold">{title}</SheetTitle>
+              <SheetTitle className="text-[16px] font-semibold">{title}</SheetTitle>
             </SheetHeader>
             {/* The lists size themselves to this, as they do to a popover's available height. */}
             <div
@@ -430,7 +430,7 @@ function AddFilter({
             onClick={() => setDim(null)}
             className="flex w-full items-center gap-1 px-3 pt-3 text-[13px] text-muted-foreground hover:text-foreground"
           >
-            <ChevronLeft className="size-3.5" aria-hidden /> All filters
+            <ChevronLeft className="size-4" aria-hidden /> All filters
           </button>
           <FilterOptions
             dim={dim}
@@ -532,7 +532,7 @@ function FilterChip({
         className="grid h-full w-8 place-items-center rounded-r-full outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`Remove the ${name} filter`}
       >
-        <X className="size-3.5" aria-hidden />
+        <X className="size-4" aria-hidden />
       </button>
     </span>
   );
@@ -609,11 +609,11 @@ function FilterOptions({
                   <span
                     aria-hidden
                     className={cn(
-                      "mt-0.5 grid size-4 shrink-0 place-items-center rounded-[4px] border",
+                      "grid size-5 shrink-0 place-items-center rounded-sm border",
                       on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card",
                     )}
                   >
-                    {on && <Check className="size-3 text-primary-foreground" strokeWidth={3} />}
+                    {on && <Check className="size-4 text-primary-foreground" strokeWidth={2.5} />}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">

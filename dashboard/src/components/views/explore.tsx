@@ -7,7 +7,7 @@ import { slice } from "@/lib/cube";
 import { monthLabel, num, perM, usd } from "@/lib/format";
 import { DIMENSIONS, type Dimension, type SpendRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { BarCell, Brand, Card, DataTable, Empty, Select, Td } from "../blocks";
+import { BarCell, Brand, Card, DataTable, Empty, Select, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { dimLabel, GROUPS } from "./common";
 
@@ -155,12 +155,7 @@ export function ExploreView({ data, filters, win }: ViewProps) {
         <DataTable className="max-h-[640px]">
           <thead>
             <tr>
-              <th
-                scope="col"
-                className="h-10 border-b border-border bg-card pl-2.5 text-left text-[13px] font-medium text-muted-foreground"
-              >
-                {rowsBy.map((d) => DIMENSIONS[d]).join(" › ")}
-              </th>
+              <Th inset>{rowsBy.map((d) => DIMENSIONS[d]).join(" › ")}</Th>
               {all.map((c) => (
                 <th
                   key={c}
@@ -178,7 +173,7 @@ export function ExploreView({ data, filters, win }: ViewProps) {
                     )}
                   >
                     {c === "__total" ? "Total" : colBy === "month" ? monthLabel(c) : <Brand name={c} />}
-                    {sortCol === c && <ArrowDown className="size-3" aria-hidden />}
+                    {sortCol === c && <ArrowDown className="size-4" aria-hidden />}
                   </Button>
                 </th>
               ))}
@@ -186,7 +181,7 @@ export function ExploreView({ data, filters, win }: ViewProps) {
           </thead>
           <tbody>
             {sorted.map(([k, r]) => (
-              <tr key={k} className="group/row hover:bg-(--row-hover)">
+              <tr key={k}>
                 <BarCell share={(value(r.get("__total")) ?? 0) / max}>
                   {/* Each level of the row key, with its logo if it is a channel or vendor. */}
                   {rowsBy.map((d, i) => {

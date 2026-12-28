@@ -88,7 +88,7 @@ export const bucketTick = (label: string) => label.replace(/^Week of /, "").repl
 export const CHANNEL: Record<string, string> = {
   openai: "OpenAI",
   anthropic: "Anthropic",
-  gemini: "Gemini (AI Studio)",
+  gemini: "Google AI Studio",
   bedrock: "AWS Bedrock",
   "azure-openai": "Azure OpenAI",
   vertex: "GCP Vertex AI",

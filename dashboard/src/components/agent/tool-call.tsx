@@ -100,7 +100,7 @@ function Result({ d }: { d: ToolDetails }) {
           </tbody>
         </table>
       </div>
-      <div className="border-t border-border bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground">
+      <div className="border-t border-border bg-muted/40 px-2 py-1 text-[12px] text-muted-foreground">
         {d.rowCount} row{d.rowCount === 1 ? "" : "s"}
         {d.truncated ? " (first 200 returned)" : rows.length > 25 ? " (first 25 shown)" : ""} · {d.ms} ms ·{" "}
         {d.tables?.join(", ") || "snapshot"}

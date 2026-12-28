@@ -110,6 +110,7 @@ function registerTheme(echarts: typeof import("./echarts")) {
       itemWidth: LEGEND.icon,
       itemHeight: LEGEND.icon,
       itemGap: LEGEND.gap,
+      itemStyle: { borderWidth: 0 }, // without the white edge bars wear, which shrinks the swatch
     },
     dataZoom: {
       borderColor: "transparent",
@@ -138,8 +139,7 @@ function registerTheme(echarts: typeof import("./echarts")) {
         lineStyle: { color: STONE.mark, type: "solid" },
         shadowStyle: { color: "rgba(34,34,34,0.04)" },
       },
-      extraCssText:
-        "border-radius:10px;box-shadow:0 0 0 1px rgba(34,34,34,.06),0 10px 32px rgba(34,34,34,.12);",
+      extraCssText: "border-radius:12px;box-shadow:var(--shadow-float);",
     },
   });
 }
@@ -504,8 +504,11 @@ export function EChart({
   );
   if (!minWidth) return chart;
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
-    <div className="overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0}>
+    <div
+      className="scroll-cue overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
+      tabIndex={0}
+    >
       {chart}
     </div>
   );

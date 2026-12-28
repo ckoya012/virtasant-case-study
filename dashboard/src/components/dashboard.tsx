@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Menu } from "lucide-react";
+import { AlertTriangle, ChevronRight, Menu } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -175,7 +175,7 @@ function Loaded({ recent, providers }: { recent: Recent; providers: Providers })
                     {...(key === "ask" && { onPointerEnter: loadAsk, onFocus: loadAsk })}
                     aria-current={on ? "page" : undefined}
                     className={cn(
-                      "flex h-9 items-center rounded-lg px-3 text-[14px] text-foreground outline-none transition-colors hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                      "flex h-9 items-center rounded-lg px-3 text-[14px] text-foreground outline-none transition-colors hover:bg-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                       on && "bg-secondary font-semibold hover:bg-secondary",
                     )}
                   >
@@ -192,8 +192,8 @@ function Loaded({ recent, providers }: { recent: Recent; providers: Providers })
   const brand = (
     <div className="flex items-center gap-2.5">
       <Mark />
-      <div className="text-[17px] leading-tight tracking-[-0.02em]">
-        <span className="font-bold">Helias</span> <span className="text-muted-foreground">AI spend</span>
+      <div className="text-[16px] leading-tight tracking-[-0.02em]">
+        <span className="font-semibold">Helias</span> <span className="text-muted-foreground">AI spend</span>
       </div>
     </div>
   );
@@ -264,15 +264,34 @@ function Loaded({ recent, providers }: { recent: Recent; providers: Providers })
                     : `Mock data through ${dayLabel(mockThrough.at(-1) as string)}`}
                 </span>
               )}
-              {checks && <Status {...checks} />}
+              {checks &&
+                (filters.view === "trust" ? (
+                  <Status {...checks} />
+                ) : (
+                  <Link
+                    href={viewHref("trust")}
+                    scroll={false}
+                    prefetch={false}
+                    onClick={(e) => go(e, viewHref("trust"))}
+                    className="group/status -my-1.5 -mr-1 flex items-center gap-0.5 rounded-md py-1.5 pl-1 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Status {...checks} />
+                    <ChevronRight
+                      className="size-4 text-muted-foreground group-hover/status:text-foreground"
+                      aria-hidden
+                    />
+                  </Link>
+                ))}
             </div>
           </header>
           {data.error && (
-            <Alert variant="destructive" className="mx-5 mb-5 w-auto rounded-xl sm:mx-8 xl:mx-10">
-              <AlertTriangle aria-hidden />
-              <AlertTitle>Live data couldn't be loaded</AlertTitle>
-              <AlertDescription>{data.error}. Nothing is shown rather than zeros.</AlertDescription>
-            </Alert>
+            <div className="page-x pb-5">
+              <Alert variant="destructive">
+                <AlertTriangle aria-hidden />
+                <AlertTitle>Live data couldn't be loaded</AlertTitle>
+                <AlertDescription>{data.error}. Nothing is shown rather than zeros.</AlertDescription>
+              </Alert>
+            </div>
           )}
           {filters.view !== "ask" && <FilterBar {...props} />}
           <main id="main" className="page-x pb-20 pt-8">

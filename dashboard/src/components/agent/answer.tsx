@@ -42,7 +42,7 @@ export function Answer({
       animated={{ animation: "fadeIn", duration: 160 }}
       caret={streaming ? "circle" : undefined}
       islands={islands}
-      className="agent-answer text-[15px] leading-relaxed"
+      className="agent-answer text-[16px] leading-relaxed"
     >
       {source}
     </Markdown>

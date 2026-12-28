@@ -203,7 +203,7 @@ export function DriversView({ data, filters, latest, set, pick }: ViewProps) {
       </Card>
       <Card title="Spend, tokens and price by month" id="dr-trend">
         {trend.length ? (
-          <EChart option={trendChart} height={470} label="Monthly spend, tokens and price" />
+          <EChart option={trendChart} height={448} label="Monthly spend, tokens and price" />
         ) : (
           <Empty>No months</Empty>
         )}

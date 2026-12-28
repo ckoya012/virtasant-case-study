@@ -2,13 +2,20 @@
 
 import { matches } from "@/lib/cube";
 import { monthLabel, pct, usd, usdTick } from "@/lib/format";
-import { Card, ClickRow, DataTable, Empty, Kpi, KpiRow, Select, Td, Th, ThAction } from "../blocks";
+import { Card, ClickRow, DataTable, Empty, Key, Kpi, KpiRow, Select, Td, Th, ThAction } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, INK, PALETTE, STATUS, SURFACE } from "../echart";
 import { pickMonth } from "./common";
 
 /** The legend mark for the budget line: two dashes, not a swatch. */
 const DASH = "path://M0 4h4v2h-4zM6 4h4v2h-4z";
+
+/** The marks of one budget row, as the chart draws them. */
+const BULLET_KEY = [
+  { name: "Spend so far", mark: <span aria-hidden className="h-2 w-4 bg-foreground" /> },
+  { name: "Run-rate forecast", mark: <span aria-hidden className="h-3.5 w-4 bg-foreground/20" /> },
+  { name: "Budget", mark: <span aria-hidden className="mx-1.5 h-3.5 w-1 bg-foreground" /> },
+];
 
 export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
   const rows = data.budget.filter((b) => matches(b, filters.dims));
@@ -117,54 +124,54 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
 
   return (
     <div className="view">
-      <div>
+      {/* Closer than a section apart: the month sets these figures. */}
+      <div className="flex flex-col gap-(--section-pad)">
         <Select
           label="Month"
           value={month}
           options={Object.fromEntries(months.map((m) => [m, monthLabel(m)]))}
           onChange={(v) => set("month", v)}
         />
-      </div>
-      <KpiRow>
-        <Kpi label={`Budget · ${monthLabel(month)}`} value={usd(budget)} />
-        <Kpi
-          label="Spend so far"
-          value={usd(spent)}
-          hint={`${pct(budget ? spent / budget : null, 0)} of budget`}
-        />
-        <Kpi
-          label="Forecast (run rate)"
-          value={usd(forecast)}
-          tone={forecast > budget ? "bad" : forecast > 0.8 * budget ? "warn" : "good"}
-          hint={`${pct(budget ? forecast / budget : null, 0)} of budget by month end`}
-        />
-        <Kpi
-          label="Over budget (forecast)"
-          value={String(now.filter((b) => status(b) === "bad").length)}
-          tone={now.some((b) => status(b) === "bad") ? "bad" : "good"}
-          hint={
-            now
-              .filter((b) => status(b) === "bad")
-              .map((b) => b.teamEnv)
-              .join(", ") || "none"
-          }
-        />
-      </KpiRow>
-      <Card
-        title="Budget vs actual"
-        subtitle="Solid = spend so far · light = run-rate forecast · dark tick = budget"
-        id="bu-bullet"
-      >
-        {now.length ? (
-          <EChart
-            option={bullet}
-            height={Math.max(220, now.length * 34)}
-            label="Budget against spend and forecast per team env"
-            onClick={(p) => {
-              const teamEnv = bars[p.dataIndex ?? -1]?.teamEnv;
-              if (teamEnv) pick({ teamEnv });
-            }}
+        <KpiRow>
+          <Kpi label={`Budget · ${monthLabel(month)}`} value={usd(budget)} />
+          <Kpi
+            label="Spend so far"
+            value={usd(spent)}
+            hint={`${pct(budget ? spent / budget : null, 0)} of budget`}
           />
+          <Kpi
+            label="Forecast (run rate)"
+            value={usd(forecast)}
+            tone={forecast > budget ? "bad" : forecast > 0.8 * budget ? "warn" : "good"}
+            hint={`${pct(budget ? forecast / budget : null, 0)} of budget by month end`}
+          />
+          <Kpi
+            label="Over budget (forecast)"
+            value={String(now.filter((b) => status(b) === "bad").length)}
+            tone={now.some((b) => status(b) === "bad") ? "bad" : "good"}
+            hint={
+              now
+                .filter((b) => status(b) === "bad")
+                .map((b) => b.teamEnv)
+                .join(", ") || "none"
+            }
+          />
+        </KpiRow>
+      </div>
+      <Card title="Budget vs actual" id="bu-bullet">
+        {now.length ? (
+          <>
+            <Key className="mb-3" items={BULLET_KEY} />
+            <EChart
+              option={bullet}
+              height={Math.max(220, now.length * 34)}
+              label="Budget against spend and forecast per team env"
+              onClick={(p) => {
+                const teamEnv = bars[p.dataIndex ?? -1]?.teamEnv;
+                if (teamEnv) pick({ teamEnv });
+              }}
+            />
+          </>
         ) : (
           <Empty>No budgets for {monthLabel(month)}</Empty>
         )}

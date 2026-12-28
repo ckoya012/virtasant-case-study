@@ -17,7 +17,7 @@ import {
 } from "@/lib/format";
 import type { DqRow, ReconRow } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
-import { Badge, Brand, Card, DataTable, Empty, Kpi, KpiRow, Td, Th } from "../blocks";
+import { Badge, Brand, Card, DataTable, Empty, Key, Kpi, KpiRow, Swatch, Td, Th } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { EChart, STATUS, STONE, SURFACE } from "../echart";
 import { timeAxis } from "./common";
@@ -122,7 +122,8 @@ export function TrustView({ data, filters, win }: ViewProps) {
   const issues = settled
     .filter((r) => r.status !== "match")
     .sort((a, b) => Math.abs(b.deltaPct ?? 1) - Math.abs(a.deltaPct ?? 1));
-  const failing = data.dq.filter((c) => c.status === "fail");
+  const failing = data.dq.filter((c) => c.status === "fail").length;
+  const warning = data.dq.filter((c) => c.status === "warn").length;
   const checks = summariseChecks(data.dq);
   const now = useNow();
 
@@ -138,8 +139,14 @@ export function TrustView({ data, filters, win }: ViewProps) {
         />
         <Kpi
           label="Data-quality checks"
-          value={failing.length ? `${failing.length} failing` : "All pass"}
-          tone={failing.length ? "bad" : "good"}
+          value={
+            failing
+              ? `${failing} failing`
+              : warning
+                ? `${warning} warning${warning > 1 ? "s" : ""}`
+                : "All pass"
+          }
+          tone={failing ? "bad" : warning ? "warn" : "good"}
           hint={
             now ? (
               `Latest run ${ago(data.dq[0]?.runAt ?? null, now)}`
@@ -168,14 +175,10 @@ export function TrustView({ data, filters, win }: ViewProps) {
               height={Math.max(120, channels.length * 52 + 22)}
               label={`Reconciliation status by ${grain} and channel`}
             />
-            <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
-              {ORDER.map((s) => (
-                <li key={s} className="flex items-center gap-1.5">
-                  <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: COLOR[s] }} />
-                  {LABEL[s]}
-                </li>
-              ))}
-            </ul>
+            <Key
+              className="mt-4"
+              items={ORDER.map((s) => ({ mark: <Swatch color={COLOR[s]} />, name: LABEL[s] }))}
+            />
           </>
         ) : (
           <Empty>No reconciliation data</Empty>
@@ -269,7 +272,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
                 <Th>Channel · model</Th>
                 <Th right>Usage</Th>
                 <Th right>Billing</Th>
-                <Th right>Δ</Th>
+                <Th right>Change</Th>
               </tr>
             </thead>
             <tbody>
@@ -290,10 +293,11 @@ export function TrustView({ data, filters, win }: ViewProps) {
           </DataTable>
           {issues.length === 0 && <Empty>Every settled day reconciles</Empty>}
         </Card>
-        <Card title="Month close and restatements" id="tr-close">
-          <p className="mb-2 text-[14px] text-muted-foreground">
-            {closedLine(data.closes.map((c) => c.month))}
-          </p>
+        <Card
+          title="Month close and restatements"
+          id="tr-close"
+          subtitle={closedLine(data.closes.map((c) => c.month))}
+        >
           <DataTable>
             <thead>
               <tr>
@@ -301,7 +305,7 @@ export function TrustView({ data, filters, win }: ViewProps) {
                 <Th>Team env · channel</Th>
                 <Th right>Reported</Th>
                 <Th right>Now</Th>
-                <Th right>Δ</Th>
+                <Th right>Change</Th>
               </tr>
             </thead>
             <tbody>

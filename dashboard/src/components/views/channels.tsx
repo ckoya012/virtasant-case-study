@@ -1,11 +1,10 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { logoHtml, vendorLabel } from "@/lib/brands";
 import { slice } from "@/lib/cube";
 import { channelLabel, num, pct, perM, usd, usdTick } from "@/lib/format";
-import { Brand, Card, Empty, Segmented } from "../blocks";
+import { Brand, Card, Empty, RowButton, Segmented } from "../blocks";
 import type { ViewProps } from "../dashboard";
 import { CHANNEL_COLOR, EChart, INK, OTHER, RAMP, SURFACE, VENDOR_COLOR } from "../echart";
 import { prices, savings } from "./common";
@@ -210,45 +209,35 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
         </Card>
         <Card className="xl:col-span-2" title="Cheapest channel per model" id="ch-save">
           {save.length === 0 && <Empty>No model is bought through more than one channel</Empty>}
-          <ul className="-mx-3">
+          <ul>
             {save.map((s) => (
-              <li key={s.model}>
-                {/* The whole row opens the model: filter the dashboard to it. */}
-                <button
-                  type="button"
-                  onClick={() => pick({ model: s.model })}
-                  className="group/row flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[14px] outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">{s.model}</span>
-                    <span className="block text-[13px] text-muted-foreground">
-                      <Brand name={s.best.channel} size={13}>
-                        {channelLabel(s.best.channel)} {perM(s.best.perM)}
-                      </Brand>{" "}
-                      ·{" "}
-                      <Brand name={s.worst.channel} size={13}>
-                        {channelLabel(s.worst.channel)} {perM(s.worst.perM)}
-                      </Brand>
-                    </span>
+              // The whole row opens the model: filter the dashboard to it.
+              <RowButton key={s.model} onSelect={() => pick({ model: s.model })}>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{s.model}</span>
+                  <span className="block text-[13px] text-muted-foreground">
+                    <Brand name={s.best.channel} size={13}>
+                      {channelLabel(s.best.channel)} {perM(s.best.perM)}
+                    </Brand>{" "}
+                    ·{" "}
+                    <Brand name={s.worst.channel} size={13}>
+                      {channelLabel(s.worst.channel)} {perM(s.worst.perM)}
+                    </Brand>
                   </span>
-                  <span className="shrink-0 text-right tabular-nums">
-                    {s.save > 0 ? (
-                      <>
-                        <span className="font-semibold text-good">Save {usd(s.save)}</span>
-                        <span className="block text-[13px] text-muted-foreground">
-                          {pct(s.spent ? s.save / s.spent : 0)} of spend
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-muted-foreground">Already cheapest</span>
-                    )}
-                  </span>
-                  <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground group-hover/row:text-foreground"
-                    aria-hidden
-                  />
-                </button>
-              </li>
+                </span>
+                <span className="shrink-0 text-right tabular-nums">
+                  {s.save > 0 ? (
+                    <>
+                      <span className="font-semibold text-good">Save {usd(s.save)}</span>
+                      <span className="block text-[13px] text-muted-foreground">
+                        {pct(s.spent ? s.save / s.spent : 0)} of spend
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">Already cheapest</span>
+                  )}
+                </span>
+              </RowButton>
             ))}
           </ul>
         </Card>

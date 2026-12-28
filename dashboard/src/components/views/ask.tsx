@@ -219,16 +219,14 @@ function Chat({ providers }: Pick<ViewProps, "providers">) {
       <div className="relative min-h-0 flex-1">
         {messages.length === 0 ? (
           <div className="mx-auto flex h-full max-w-3xl flex-col justify-center overflow-y-auto py-6">
-            <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.025em]">
-              What do you want to know?
-            </h2>
+            <h2 className="text-display">What do you want to know?</h2>
             <ul className="mt-6 border-t border-border">
               {SUGGESTIONS.map((s) => (
-                <li key={s} className="border-b border-border">
+                <li key={s} className="border-b border-border last:border-b-0">
                   <button
                     type="button"
                     onClick={() => ask(s)}
-                    className="group flex w-full items-center justify-between gap-4 rounded-sm py-3.5 text-left text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group flex w-full items-center justify-between gap-4 rounded-sm py-3.5 text-left text-[16px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="decoration-1 underline-offset-4 group-hover:underline">{s}</span>
                     <ChevronRightIcon
@@ -294,7 +292,7 @@ function Chat({ providers }: Pick<ViewProps, "providers">) {
           ask(draft);
         }}
       >
-        <InputGroup className="mx-auto max-w-3xl rounded-2xl border-input bg-card shadow-[0_2px_12px_rgb(34_34_34/0.07)]">
+        <InputGroup className="mx-auto max-w-3xl rounded-2xl border-input bg-card shadow-raised">
           <InputGroupTextarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -306,7 +304,7 @@ function Chat({ providers }: Pick<ViewProps, "providers">) {
             }}
             placeholder="Ask about spend, budgets, models, teams…"
             aria-label="Question"
-            className="max-h-40 min-h-11 px-4 pt-3.5 pb-1 text-[15px]"
+            className="max-h-40 min-h-11 px-4 pt-3.5 pb-1 text-[16px]"
           />
           <InputGroupAddon align="block-end">
             {busy ? (

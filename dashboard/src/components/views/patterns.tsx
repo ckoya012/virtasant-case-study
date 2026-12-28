@@ -270,7 +270,7 @@ export function PatternsView({ data, filters, win, setMany, pick }: ViewProps) {
   };
   const weekdayOption = {
     tooltip: { trigger: "axis", valueFormatter: (v: number) => `${fmt(v)} a day` },
-    grid: { left: 0, right: 0, top: 16, bottom: 0, containLabel: true },
+    grid: { left: 0, right: 0, top: 8, bottom: 0, containLabel: true },
     xAxis: { type: "category", data: WEEKDAYS },
     yAxis: { type: "value", axisLabel: { formatter: metric === "usd" ? usdTick : num } },
     series: [

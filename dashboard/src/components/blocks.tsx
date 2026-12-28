@@ -4,6 +4,8 @@
  * Views compose these and never raw colours: status comes from the --good / --warn / --bad tokens.
  */
 import {
+  ArrowDown,
+  ArrowUp,
   ChartArea,
   ChartColumnStacked,
   ChartLine,
@@ -29,7 +31,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { logoFor } from "@/lib/brands";
 import { CARD_INFO } from "@/lib/card-info";
-import { CHART_KINDS, type ChartKind } from "@/lib/filters";
+import { CHART_KINDS, CHART_WORD, type ChartKind } from "@/lib/filters";
 import { cn } from "@/lib/utils";
 
 /** A titled section of a view. It draws no box: the page is the surface, a hairline starts the section. */
@@ -55,17 +57,18 @@ export function Card({
       aria-labelledby={title ? id : undefined}
       // Visible overflow: chart tooltips render inside the chart and must not be clipped by the card.
       className={cn(
-        "min-w-0 gap-5 overflow-visible rounded-none border-t border-border bg-transparent pt-6 pb-0 shadow-none ring-0",
+        "min-w-0 gap-(--head-gap) overflow-visible rounded-none border-t border-border bg-transparent pt-(--section-pad) pb-0 shadow-none ring-0",
         className,
       )}
     >
       {(title || actions) && (
         // A wrapping row, not a two-column grid: the title keeps a readable width (at least
-        // 16rem) and the controls drop below it when they don't fit beside it.
+        // 14rem) and the controls drop below it when they don't fit beside it.
         <CardHeader className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 rounded-none px-0">
           {title && (
-            <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1">
-              <div className="flex items-center gap-1.5">
+            <div className="flex min-w-0 flex-[1_1_14rem] flex-col gap-1">
+              {/* As tall as the controls beside it, so the two share a centre line. */}
+              <div className={cn("flex items-center gap-1.5", actions && "sm:min-h-9")}>
                 <CardTitle id={id} className="text-section text-balance">
                   {title}
                 </CardTitle>
@@ -86,7 +89,7 @@ export function Card({
  * An info icon that explains something. A Popover, not a Tooltip: tooltips never open on a tap, so
  * on phones the explanation was unreachable. It opens on tap, click or Enter, and also on hover
  * with a mouse (pointerType "mouse" only, so a tap doesn't open and immediately close it). The
- * visible icon is 14px; its hit area is 44px (the ::after inset), without moving the layout.
+ * visible icon is 16px; its hit area is 44px (the ::after inset), without moving the layout.
  */
 export function InfoTip({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -103,7 +106,7 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
           onPointerLeave={hover(false)}
           className="relative grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground outline-none after:absolute after:-inset-3 after:content-[''] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Info className="size-3.5" aria-hidden />
+          <Info className="size-4" aria-hidden />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -140,16 +143,13 @@ function AboutCard({ about }: { about: { what: string; read: string } }) {
 type Tone = "neutral" | "good" | "warn" | "bad";
 const DOT: Record<Tone, string> = { neutral: "", good: "bg-good", warn: "bg-chart-3", bad: "bg-brand" };
 
-/**
- * A row of headline figures, set straight on the page and parted by hairlines. The figures wrap to fit;
- * the row is pulled left by one gutter and clipped, so the first figure of each line has no rule.
- */
+/** A row of headline figures, set straight on the page (.kpis in globals.css). */
 export function KpiRow({ children }: { children: ReactNode }) {
   // Up to four figures share a tablet's width; five need wider cells, or the last would sit alone.
   const few = Children.toArray(children).length <= 4;
   return (
-    <div className={cn("overflow-hidden", few ? "[--kpi:10rem]" : "[--kpi:10rem] sm:[--kpi:12rem]")}>
-      <div className="-ml-[25px] flex flex-wrap gap-y-8">{children}</div>
+    <div className={cn("kpis", few ? "[--kpi:10rem]" : "[--kpi:10rem] sm:[--kpi:12rem]")}>
+      <div>{children}</div>
     </div>
   );
 }
@@ -174,10 +174,11 @@ export function Kpi({
 }) {
   const shown = delta !== null && delta !== undefined && Number.isFinite(delta) && Math.abs(delta) > 0.0005;
   const up = shown && (delta as number) > 0;
+  const Arrow = up ? ArrowUp : ArrowDown;
   const judged =
     goodWhenDown === undefined ? "text-foreground" : up === goodWhenDown ? "text-bad" : "text-good";
   return (
-    <div className="flex min-w-0 flex-[1_1_var(--kpi)] flex-col border-l border-border px-6">
+    <div className="kpi">
       <div className="flex items-start gap-1.5 text-[14px] leading-5 text-muted-foreground">
         {/* A dot only when the figure needs attention: good is the normal state, not an exception. */}
         {(tone === "warn" || tone === "bad") && (
@@ -196,7 +197,9 @@ export function Kpi({
         <div className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
           {shown && (
             <span className={cn("mr-1.5 font-semibold tabular-nums", judged)}>
-              <span aria-hidden>{up ? "↑" : "↓"}</span> {Math.abs((delta as number) * 100).toFixed(1)}%
+              {/* Drawn a little left, so the arrow and not its box starts at the figure's edge. */}
+              <Arrow className="mr-0.5 -ml-0.5 inline size-4 align-[-0.2em]" strokeWidth={2.5} aria-hidden />
+              {Math.abs((delta as number) * 100).toFixed(1)}%
               <span className="sr-only">{up ? " increase" : " decrease"}</span>
             </span>
           )}
@@ -227,7 +230,7 @@ export function Badge({
     <UiBadge
       variant="outline"
       className={cn(
-        "h-5 gap-1 rounded-full border-0 px-2 text-[11px] font-medium tabular-nums",
+        "h-5 gap-1 rounded-full border-0 px-2 text-[12px] font-medium tabular-nums",
         BADGE_TONE[tone],
       )}
     >
@@ -245,7 +248,7 @@ export function Logo({ src, label = "", size = 16 }: { src: string; label?: stri
       alt={label}
       width={size}
       height={size}
-      className="inline-block shrink-0 rounded-[3px] align-[-0.15em]"
+      className="inline-block shrink-0 rounded-xs align-[-0.15em]"
       style={{ width: size, height: size }}
     />
   );
@@ -278,10 +281,36 @@ export function Brand({
 
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-32 place-items-center rounded-lg bg-secondary/60 p-6 text-center text-[14px] text-muted-foreground">
+    // Under a table's header row it stands clear of the rule.
+    <div className="grid min-h-32 place-items-center rounded-lg bg-subtle p-6 text-center text-[14px] text-muted-foreground not-first:mt-4">
       {children}
     </div>
   );
+}
+
+/** What a chart's marks mean, drawn like the legends ECharts draws: the mark, then its name. */
+export function Key({
+  items,
+  className,
+}: {
+  items: { mark: ReactNode; name: string }[];
+  className?: string;
+}) {
+  return (
+    <ul className={cn("flex flex-wrap gap-x-4.5 gap-y-1.5 text-[13px]", className)}>
+      {items.map(({ mark, name }) => (
+        <li key={name} className="flex items-center gap-1.25">
+          {mark}
+          {name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The square that stands for a colour, in a key or beside a name. */
+export function Swatch({ color }: { color: string }) {
+  return <span aria-hidden className="size-2.5 shrink-0 rounded-xs" style={{ background: color }} />;
 }
 
 /**
@@ -358,17 +387,62 @@ export function Select<T extends string>({
   );
 }
 
-export function Th({ children, right = false }: { children: ReactNode; right?: boolean }) {
+export function Th({
+  children,
+  right = false,
+  inset = false,
+}: {
+  children: ReactNode;
+  right?: boolean;
+  /** Over a BarCell column: starts where its names start, inside the bar. */
+  inset?: boolean;
+}) {
   return (
     <TableHead
       scope="col"
       className={cn(
         "h-10 border-b border-border bg-card px-0 pl-5 text-[13px] font-medium text-muted-foreground first:pl-0",
         right ? "text-right" : "whitespace-normal text-left",
+        inset && "first:pl-2.5",
       )}
     >
       {children}
     </TableHead>
+  );
+}
+
+/** A row under the pointer: a tint that runs into the gutters on both sides. */
+const ROW_HOVER = "hover:bg-subtle hover:shadow-[-12px_0_0_var(--subtle),12px_0_0_var(--subtle)]";
+
+/**
+ * A list row that opens something: ClickRow for a list. The same height, rule, tint and chevron, so a
+ * row that can be clicked looks like one wherever it is. Goes straight inside a <ul>.
+ */
+export function RowButton({
+  onSelect,
+  pressed,
+  children,
+}: {
+  onSelect: () => void;
+  /** Set when the row is a filter that can be on. */
+  pressed?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li className="flex min-h-11 border-b border-border last:border-b-0">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={pressed}
+        className="group/row -mx-3 flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left text-[14px] outline-none hover:bg-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        {children}
+        {/* The same 24px box as ClickRow's chevron, so lists and tables share their right edge. */}
+        <span className="-ml-1 grid size-6 shrink-0 place-items-center text-muted-foreground group-hover/row:text-foreground">
+          <ChevronRight className="size-4" aria-hidden />
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -389,10 +463,7 @@ export function ClickRow({
   children: ReactNode;
 }) {
   return (
-    <tr
-      onClick={onSelect}
-      className="group/row cursor-pointer hover:bg-(--row-hover) hover:shadow-[-12px_0_0_var(--row-hover),12px_0_0_var(--row-hover)]"
-    >
+    <tr onClick={onSelect} className={cn("group/row cursor-pointer", ROW_HOVER)}>
       {children}
       <td className="w-8 border-b border-border py-2 pl-2 text-right">
         <button
@@ -402,7 +473,7 @@ export function ClickRow({
             onSelect();
           }}
           aria-label={label}
-          className="inline-grid size-6 place-items-center rounded-md text-muted-foreground outline-none group-hover/row:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-grid size-6 place-items-center rounded-md align-middle text-muted-foreground outline-none group-hover/row:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight className="size-4" aria-hidden />
         </button>
@@ -457,7 +528,7 @@ export function DataTable({ children, className }: { children: ReactNode; classN
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
       tabIndex={0}
       className={cn(
-        "-mx-3 overflow-auto rounded-md px-3 outline-none [--row-hover:#faf8f5] focus-visible:ring-2 focus-visible:ring-ring",
+        "scroll-cue -mx-3 overflow-auto rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >
@@ -491,7 +562,7 @@ const CHART_ICON: Record<ChartKind, LucideIcon> = {
   pie: ChartPie,
 };
 
-/** Icon-only segmented control for how a time series is drawn (each item labelled and tipped). */
+/** How a time series is drawn: icon and word, or the icon alone in a narrow card. The full name is on hover. */
 export function ChartPicker({
   value,
   onChange,
@@ -514,8 +585,13 @@ export function ChartPicker({
         return (
           <Tooltip key={k}>
             <TooltipTrigger asChild>
-              <ToggleGroupItem value={k} aria-label={CHART_KINDS[k]} className={cn(SEGMENT, "w-9 px-0")}>
+              <ToggleGroupItem
+                value={k}
+                aria-label={CHART_KINDS[k]}
+                className={cn(SEGMENT, "w-9 gap-1.5 px-0 @4xl/card-header:w-auto @4xl/card-header:px-3")}
+              >
                 <Icon className="size-4" aria-hidden />
+                <span className="hidden font-medium @4xl/card-header:inline">{CHART_WORD[k]}</span>
               </ToggleGroupItem>
             </TooltipTrigger>
             <TooltipContent>{CHART_KINDS[k]}</TooltipContent>
