@@ -82,6 +82,7 @@ flowchart LR
 | [`dashboard/`](dashboard/README.md) | The Next.js dashboard and the chat agent |
 | [`infographic/`](infographic/README.md) | The source of the one-page design, built into `helias-ai-spend-design.html` |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | The full design: tables, rules, security and what is left to do |
+| [`DESIGN.md`](DESIGN.md) | The design system of the dashboard and the design page: spacing, rules, corners and shared parts |
 
 ## Run it
 

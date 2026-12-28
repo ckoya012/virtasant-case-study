@@ -1,5 +1,5 @@
 import type { LogoName } from "@/components/logo";
-import { Section, Swipe, Tap } from "@/components/section";
+import { Hint, Section } from "@/components/section";
 import icons from "@/data/icons.json";
 import { type Layer, LINEAGE, type Node, NODES, related, type Sample } from "@/data/lineage";
 import { cn } from "@/lib/utils";
@@ -49,7 +49,7 @@ function Lineage({ sel, onPick }: { sel: string | null; onPick: (id: string) => 
   const near = sel ? related(sel) : null;
   const lines = LINEAGE.map(([a, b]) => ({ key: `${a}>${b}`, d: edge(byId.get(a) as Node, byId.get(b) as Node), on: !!near && near.has(a) && near.has(b) }));
   return (
-    <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Data lineage">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Data lineage">
       <svg viewBox={`0 0 ${W} ${H}`} className="block w-full min-w-[1080px] font-sans">
         {LAYERS.map((l) => (
           <g key={l.id}>
@@ -90,7 +90,7 @@ function Lineage({ sel, onPick }: { sel: string | null; onPick: (id: string) => 
             >
               <rect x={p.x} y={p.y} width={p.w} height={BOX} fill={on ? "#e50010" : FILL[n.layer]} className={on ? undefined : "group-hover:stroke-hm-ink group-hover:stroke-2"} />
               {n.logo && !on && <Mark name={n.logo} x={p.x + 10} y={p.y + 6} />}
-              <text x={p.x + (n.logo && !on ? 36 : 12)} y={p.y + 20} fontSize={15} fontWeight={600} fill={on ? "#fff" : "#222222"} className={cn("fade", near && !near.has(n.id) && "opacity-45")}>
+              <text x={p.x + (n.logo && !on ? 36 : 12)} y={p.y + 20} fontSize={16} fontWeight={600} fill={on ? "#fff" : "#222222"} className={cn("fade", near && !near.has(n.id) && "opacity-45")}>
                 {n.id}
               </text>
             </g>
@@ -112,7 +112,7 @@ function Count({ s }: { s: Sample }) {
 function Rows({ s }: { s: Sample }) {
   if (s.json)
     return (
-      <ol className="p-4 font-mono text-[13px] leading-6">
+      <ol className="p-4 font-mono text-sm leading-6">
         {s.json.map((line, i) => (
           <li key={i} className="whitespace-pre pr-4">
             {line}
@@ -123,7 +123,7 @@ function Rows({ s }: { s: Sample }) {
   const rows = s.rows ?? [];
   const right = s.head?.map((_, j) => typeof rows.find((r) => r[j] !== null)?.[j] === "number") ?? [];
   return (
-    <table className="w-full whitespace-nowrap text-left text-[14px] tabular-nums">
+    <table className="w-full whitespace-nowrap text-left text-sm tabular-nums">
       <thead>
         <tr>
           {s.head?.map((h, j) => (
@@ -162,24 +162,21 @@ export function Tables({ sel, onPick }: { sel: string | null; onPick: (id: strin
   const n = sel ? byId.get(sel) : undefined;
   return (
     <Section id="tables" title="Data lineage" lede="Every table from landing to gold, with sample rows.">
-      <p className="no-print flex items-center gap-3">
-        <Tap /> Click a table to see its path and up to 100 of its rows. Click it again to clear.
-      </p>
-      <Swipe />
+      <Hint swipe>Click a table to see its path and up to 100 of its rows. Click it again to clear.</Hint>
       <Lineage sel={sel} onPick={onPick} />
       <div id="table-rows" className="mt-6 scroll-mb-4 scroll-mt-20 border-b-2 border-hm-ink">
         <div className="flex h-32 flex-wrap content-center items-baseline justify-between gap-x-8 gap-y-1 md:h-16" aria-live="polite">
           <p>
-            {n && <span className="display mr-3 text-[1.75rem]">{n.id}</span>}
+            {n && <span className="display mr-3 h4">{n.id}</span>}
             {n ? n.what : "No table selected."}
           </p>
-          <p className="text-[15px]">{n && <Count s={n.sample} />}</p>
+          <p className="text-sm">{n && <Count s={n.sample} />}</p>
         </div>
         <div key={sel} tabIndex={0} role="region" aria-label={n ? `Sample rows of ${n.id}` : "Sample rows"} className="h-72 overflow-auto overscroll-x-contain">
           {n && <Rows s={n.sample} />}
         </div>
       </div>
-      <p className="mt-4 max-w-4xl text-[15px]">
+      <p className="note max-w-4xl">
         The pink row follows one Azure charge through the tables. Most rows run back from 24 December 2026, so some are mock. Keys and account numbers are replaced with stand-ins.
       </p>
     </Section>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChannelLogo, Logo, type LogoName } from "@/components/logo";
-import { Section, Side, Swipe, Tap } from "@/components/section";
+import { Hint, Section, Side } from "@/components/section";
 import { CHANNELS, type ChannelId, channel, EDGES, SPELLINGS, TABLES } from "@/data/content";
 import { BILL_LINES } from "@/data/lake";
 import { cn } from "@/lib/utils";
@@ -42,10 +42,8 @@ function Journey() {
   const all = CHANNELS.map((c) => ({ id: c.id, steps: steps(c.id) }));
   return (
     <div>
-      <p className="no-print flex items-center gap-3">
-        <Tap /> Click a provider to see a line from its bill.
-      </p>
-      <div role="group" aria-label="Provider" className="mt-5 grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-6 lg:gap-x-0">
+      <Hint>Click a provider to see a line from its bill.</Hint>
+      <div role="group" aria-label="Provider" className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-6 lg:gap-x-0">
         {CHANNELS.map((c) => (
           <button
             key={c.id}
@@ -117,11 +115,8 @@ function Schema() {
   const near = new Set(sel ? EDGES.filter((e) => e.includes(sel)).flat() : []);
   return (
     <div>
-      <p className="no-print flex items-center gap-3">
-        <Tap /> Click a table to see what it joins.
-      </p>
-      <Swipe />
-      <div className="mt-6 overflow-x-auto" tabIndex={0} role="region" aria-label="Schema diagram">
+      <Hint swipe>Click a table to see what it joins.</Hint>
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Schema diagram">
         <svg viewBox={`0 0 ${W} 600`} className="block w-full min-w-[1080px] font-sans">
           {(
             [
@@ -166,19 +161,19 @@ function Schema() {
                 className={cn("fade cursor-pointer", sel && sel !== t.id && !near.has(t.id) && "opacity-25")}
               >
                 <rect x={p.x} y={p.y} width={p.w} height={heightOf(t.id)} fill={hero ? "#e50010" : dark ? "#222222" : "#f4f1ec"} />
-                <text x={p.x + 18} y={p.y + (t.tier === "gold" ? 34 : 24)} fontSize={17} fontWeight={650} fill={ink}>
+                <text x={p.x + 18} y={p.y + (t.tier === "gold" ? 34 : 24)} fontSize={18} fontWeight={600} fill={ink}>
                   {t.id}
                 </text>
-                <text x={p.x + 18} y={p.y + (t.tier === "gold" ? 56 : 45)} fontSize={14.5} fill={ink}>
+                <text x={p.x + 18} y={p.y + (t.tier === "gold" ? 56 : 45)} fontSize={14} fill={ink}>
                   {t.row}
                 </text>
                 {t.tier !== "gold" && (
-                  <text x={p.x + 18} y={p.y + 65} fontSize={13.5} fill={ink} opacity={0.85}>
+                  <text x={p.x + 18} y={p.y + 65} fontSize={14} fill={ink} opacity={0.85}>
                     Key: {t.key}
                   </text>
                 )}
                 {COLUMNS[t.id]?.map((c, i) => (
-                  <text key={c} x={p.x + 18} y={p.y + 97 + i * 23} fontSize={14.5} fill={ink}>
+                  <text key={c} x={p.x + 18} y={p.y + 97 + i * 23} fontSize={14} fill={ink}>
                     {c}
                   </text>
                 ))}
@@ -196,19 +191,19 @@ export function DataModel() {
     <Section id="model" title="How a bill becomes a row" lede="One line from each bill. OpenAI's is mock, the rest are real lines from 24 December 2026.">
       <Journey />
 
-      <div className="mt-20 grid gap-x-8 gap-y-3 md:mt-28 lg:grid-cols-12 lg:items-end">
+      <div className="part grid gap-x-8 gap-y-4 lg:grid-cols-12 lg:items-end">
         <h3 className="display h3 lg:col-span-8">How the tables connect</h3>
         <p className="max-w-md leading-snug lg:col-span-4">Teams, apps and accounts carry dates, so a reorg does not change past months.</p>
       </div>
       <div className="mt-6">
         <Schema />
       </div>
-      <p className="mt-5 text-[15px]">These six gold tables are keyed by grain_key. Four more watch the pipeline: month_close, restatements, dq_results and pipeline_health.</p>
+      <p className="note">These six gold tables are keyed by grain_key. Four more watch the pipeline: month_close, restatements, dq_results and pipeline_health.</p>
 
       <Side title="Same model, different names" note="dim_model gives each model one name, so I can compare its price across channels.">
         <ul className="border-t-2 border-hm-ink">
           {SPELLINGS.map((s) => (
-            <li key={s.model} className="grid items-center gap-x-6 gap-y-3 border-b border-hm-stone py-4 md:grid-cols-[1.35fr_5rem_1fr]">
+            <li key={s.model} className="grid items-center gap-x-6 gap-y-3 row row-tall md:grid-cols-[1.35fr_5rem_1fr]">
               <ul className="space-y-3">
                 {s.bills.map(([id, name]) => {
                   const c = channel(id);
@@ -227,12 +222,12 @@ export function DataModel() {
         </ul>
       </Side>
 
-      <h3 className="display h3 mt-20 md:mt-24">One row of spend_daily</h3>
-      <dl className="mt-6 grid grid-cols-2 gap-x-6 border-y-2 border-hm-ink sm:grid-cols-4 xl:grid-cols-8">
+      <h3 className="display h3 part">One row of spend_daily</h3>
+      <dl className="part-body grid grid-cols-2 gap-x-6 border-y-2 border-hm-ink sm:grid-cols-4 xl:grid-cols-8">
         {GRAIN.map(([label, v]) => (
-          <div key={label} className="py-4">
-            <dt className="text-[15px]">{label}</dt>
-            <dd className="display mt-2 text-[1.75rem]">{v}</dd>
+          <div key={label} className="py-3.5">
+            <dt className="text-sm">{label}</dt>
+            <dd className="display mt-2 h4">{v}</dd>
           </div>
         ))}
       </dl>
@@ -247,7 +242,7 @@ export function DataModel() {
         ].map(([t, d]) => (
           <li key={t} className="relative border-t-2 border-hm-ink pr-6 pt-5">
             <span className={cn("absolute left-0 top-[-1px] -translate-y-1/2", t === "Day" ? "size-5 bg-hm-red" : "h-4 w-0.5 bg-hm-ink")} aria-hidden />
-            <span className={cn("display block text-[1.75rem]", t === "Day" && "text-hm-red")}>{t}</span>
+            <span className={cn("display block h4", t === "Day" && "text-hm-red")}>{t}</span>
             <span className="mt-1 block leading-snug">{d}</span>
           </li>
         ))}

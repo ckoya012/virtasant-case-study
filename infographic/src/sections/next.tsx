@@ -42,7 +42,7 @@ const ASSUMED = [
 
 export function Watch() {
   return (
-    <section id="watch" aria-labelledby="watch-title" className="py-20 md:py-28">
+    <section id="watch" aria-labelledby="watch-title" className="section">
       <div className="wrap">
         <Side first id="watch-title" title="What could go wrong">
           <Rows head={["Risk", "Response"]} rows={HARD} />
@@ -80,7 +80,7 @@ function LogoTip({ name, tip }: { name: LogoName; tip: string }) {
       <Logo name={name} className="size-7" />
       <span
         role="tooltip"
-        className="pointer-events-none invisible absolute bottom-full left-0 z-10 mb-2 w-max max-w-[17rem] bg-hm-ink px-3 py-1.5 text-left text-[16px] font-semibold leading-snug tracking-normal text-white group-focus-visible:visible group-[:hover]:visible"
+        className="pointer-events-none invisible absolute bottom-full left-0 z-10 mb-2 w-max max-w-[17rem] bg-hm-ink px-3 py-1.5 text-left text-sm font-semibold leading-snug tracking-normal text-white group-focus-visible:visible group-[:hover]:visible"
       >
         {tip}
       </span>

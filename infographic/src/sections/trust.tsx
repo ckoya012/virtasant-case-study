@@ -39,7 +39,7 @@ export function Trust() {
           <ul className="mt-5">
             {CHECKS.map((c) => (
               <li key={c.name} className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-baseline gap-x-3 py-2">
-                <span className="figure text-[1.75rem]">{c.n}</span>
+                <span className="figure h4">{c.n}</span>
                 <span>
                   {c.name}
                   {/* One square for each check. */}
@@ -56,9 +56,9 @@ export function Trust() {
         </article>
       </div>
 
-      <h3 className="display h3 mt-20 md:mt-24">How a month closes</h3>
+      <h3 className="display h3 part">How a month closes</h3>
       {/* Ten days of settling, then frozen. The red mark is a correction that arrives after that. */}
-      <ol className="mt-7 grid gap-y-8 md:grid-cols-3">
+      <ol className="part-body grid gap-y-8 md:grid-cols-3">
         {[
           ["Month ends", "Bills are still settling"],
           ["Day 10", "The month is frozen"],
@@ -69,7 +69,7 @@ export function Trust() {
               {i === 0 ? Array.from({ length: 10 }, (_, day) => <span key={day} className="grow bg-hm-grey last:md:mr-1" />) : <span className="grow bg-white" />}
               {i === 2 && <span className="absolute -bottom-2 -top-2 left-0 w-2.5 bg-hm-red" />}
             </span>
-            <span className="display mt-5 block text-[1.75rem]">{t}</span>
+            <span className="display mt-5 block h4">{t}</span>
             <span className="mt-1 block pr-6 leading-snug">{d}</span>
           </li>
         ))}

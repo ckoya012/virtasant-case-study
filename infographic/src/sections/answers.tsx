@@ -35,7 +35,7 @@ const TOP = Math.max(...MONTHS.map((m) => m.direct + m.cloud));
 function Spend() {
   const last = MONTHS[MONTHS.length - 1];
   return (
-    <div className="grid gap-x-5 lg:grid-cols-[minmax(0,1fr)_9rem]" role="img" aria-label={`Monthly AI spend, 2026: ${MONTHS.map((m) => `${m.m} ${k(m.direct + m.cloud)}`).join(", ")}`}>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-x-5 lg:grid-cols-[minmax(0,1fr)_9rem]" role="img" aria-label={`Monthly AI spend, 2026: ${MONTHS.map((m) => `${m.m} ${k(m.direct + m.cloud)}`).join(", ")}`}>
       <div className="flex gap-1.5 md:gap-3">
         {MONTHS.map((m, i) => {
           const end = i === 0 || i === MONTHS.length - 1;
@@ -46,7 +46,11 @@ function Spend() {
                 <span className="block bg-hm-red" style={{ height: `${(m.cloud / TOP) * 88}%` }} />
                 <span className="block bg-hm-ink" style={{ height: `${(m.direct / TOP) * 88}%` }} />
               </div>
-              <span className="mt-2 block text-[13px] md:text-base">{m.m}</span>
+              {/* One letter on a phone, where eleven short names do not fit. */}
+              <span className="mt-2 block text-sm">
+                {m.m[0]}
+                <span className="max-md:hidden">{m.m.slice(1)}</span>
+              </span>
             </div>
           );
         })}
@@ -54,10 +58,10 @@ function Spend() {
       {/* Beside November's bar, each label level with its part. */}
       <div className="flex gap-x-8 max-lg:mt-4 lg:h-96 lg:flex-col lg:justify-end">
         <span className="leading-tight text-hm-red lg:flex lg:flex-col lg:justify-center" style={{ flexBasis: `${(last.cloud / TOP) * 88}%` }}>
-          <span className="figure block text-[1.75rem]">{k(last.cloud)}</span> Through a cloud
+          <span className="figure block h4">{k(last.cloud)}</span> Through a cloud
         </span>
         <span className="leading-tight lg:flex lg:flex-col lg:justify-center" style={{ flexBasis: `${(last.direct / TOP) * 88}%` }}>
-          <span className="figure block text-[1.75rem]">{k(last.direct)}</span> Direct
+          <span className="figure block h4">{k(last.direct)}</span> Direct
         </span>
       </div>
     </div>
@@ -82,7 +86,7 @@ function Bridge() {
                 {b.total ? k(b.usd) : `+${usd(b.usd)}`}
               </span>
             </div>
-            <span className="mt-2 block pr-2 text-[15px] leading-tight md:text-base">{b.name}</span>
+            <span className="mt-2 block pr-2 text-sm leading-tight">{b.name}</span>
           </div>
         );
       })}
@@ -94,13 +98,13 @@ function Bridge() {
 function Prices() {
   return (
     <div>
-      <p className="text-[15px]">Price per 1M tokens, input and output</p>
+      <p className="text-sm">Price per 1M tokens, input and output</p>
       <ul className="mt-3 border-t border-hm-stone">
         {PRICES.map((p) => {
           const more = p.b[1] / p.a[1] - 1;
           return (
-            <li key={p.model} className="grid grid-cols-[1fr_auto] items-center gap-x-8 gap-y-3 border-b border-hm-stone py-5 md:grid-cols-[13rem_1fr_6rem]">
-              <h4 className="display text-[1.75rem]">{p.model}</h4>
+            <li key={p.model} className="grid grid-cols-[1fr_auto] items-center gap-x-8 gap-y-3 row row-tall md:grid-cols-[13rem_1fr_6rem]">
+              <h4 className="display h4">{p.model}</h4>
               <p className={cn("figure text-right text-[2.25rem] md:order-3", p.gap === "+10%" && "text-hm-red")}>{p.gap}</p>
               <ul className="space-y-2 max-md:col-span-2">
                 {[p.a, p.b].map(([id, i, o], n) => (
@@ -128,11 +132,11 @@ function Split({ by, rows }: { by: string; rows: [string, number][] }) {
   const max = Math.max(...rows.map((r) => r[1]));
   return (
     <div>
-      <h4 className="display text-[1.75rem]">{by}</h4>
+      <h4 className="display h4">{by}</h4>
       <ul className="mt-3 space-y-2.5">
         {rows.map(([name, v], i) => (
           <li key={name}>
-            <span className="flex justify-between gap-3 text-[15px]">
+            <span className="flex justify-between gap-3 text-sm">
               {name} <span className="font-semibold tabular-nums">{k(v)}</span>
             </span>
             <span className={cn("mt-1 block h-2", i === rows.length - 1 ? "bg-hm-stone" : "bg-hm-ink")} style={{ width: `${(v / max) * 100}%` }} aria-hidden />
@@ -166,17 +170,17 @@ function Waste() {
 /** One real question, asked on 28 December 2026. Each step points at its place in the screenshot:
  *  `from` is where the note sits and `to` where its line lands, both in % of the picture's height. */
 const ASK: { t: string; d: string; logos?: LogoName[]; from: number; to: number }[] = [
-  { t: "You ask", d: "“What did the care bot cost last month, by model?”", from: 0, to: 15 },
-  { t: "Pi Durable runs the agent", d: "It uses an Anthropic or OpenAI model, and saves every step.", logos: ["pi", "thesvg:anthropic", "logos:openai-icon"], from: 19.1, to: 20.5 },
-  { t: "It finds the right names", d: "“Care bot” is stored as care-bot. “Last month” is November.", from: 38, to: 23.4 },
-  { t: "It writes the SQL", d: "Read-only, on a DuckDB copy of the lake's tables.", logos: ["logos:duckdb-icon"], from: 57, to: 33 },
-  { t: "It answers, with its source", d: "$2,457, linked to the query behind it.", from: 76, to: 69.5 },
+  { t: "You ask", d: "“What did the care bot cost last month, by model?”", from: 0, to: 14.2 },
+  { t: "Pi Durable runs the agent", d: "It uses an Anthropic or OpenAI model, and saves every step.", logos: ["pi", "thesvg:anthropic", "logos:openai-icon"], from: 19.1, to: 19 },
+  { t: "It finds the right names", d: "“Care bot” is stored as care-bot. “Last month” is November.", from: 38, to: 22.3 },
+  { t: "It writes the SQL", d: "Read-only, on a DuckDB copy of the lake's tables.", logos: ["logos:duckdb-icon"], from: 57, to: 31.3 },
+  { t: "It answers, with its source", d: "$2,457, linked to the query behind it.", from: 76, to: 65.3 },
 ];
 
 function Ask() {
   return (
     <>
-      <div className="mt-24 grid gap-x-8 gap-y-4 md:mt-32 lg:grid-cols-12 lg:items-end">
+      <div className="part grid gap-x-8 gap-y-4 lg:grid-cols-12 lg:items-end">
         <h3 className="display h3 lg:col-span-6">Query it in natural language</h3>
         <p className="max-w-2xl text-lg leading-snug lg:col-span-6">
           This is <strong className="font-semibold">agentic retrieval-augmented generation (RAG)</strong>, with <strong className="font-semibold">Pi Durable</strong> as the harness. The agent decides what to look up, retrieves it, and answers from what it found.
@@ -186,7 +190,7 @@ function Ask() {
         <ol className="relative max-lg:space-y-5">
           {ASK.map((s) => (
             <li key={s.t} className="lg:absolute lg:inset-x-0 lg:top-(--from)" style={{ "--from": `${s.from}%` } as CSSProperties}>
-              <h4 className="display text-[1.75rem]">{s.t}</h4>
+              <h4 className="display h4">{s.t}</h4>
               <p className="mt-1.5 max-w-sm leading-snug">{s.d}</p>
               {s.logos && (
                 <span className="mt-2.5 flex gap-3">
@@ -203,7 +207,7 @@ function Ask() {
             <path key={s.t} d={`M-20,${s.from + 1.4} H20 L80,${s.to} H100`} fill="none" stroke="#e50010" strokeWidth={2} vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
-        <Shot src={ask} alt="Dashboard: the agent answers what the care bot cost last month, by model, showing its SQL and source" className="outline-1 outline-hm-stone" imgClassName="aspect-[1904/2888]" tall />
+        <Shot src={ask} alt="Dashboard: the agent answers what the care bot cost last month, by model, showing its SQL and source" className="outline-1 outline-hm-stone" imgClassName="aspect-[1904/3040]" tall />
       </div>
     </>
   );
@@ -218,7 +222,7 @@ export function Answers() {
           a="$9.8K in November, up from $6.4K in January"
           below={
             <>
-              <p className="text-[15px]">January to November 2026</p>
+              <p className="text-sm">January to November 2026</p>
               <div className="mt-2 grid gap-x-8 gap-y-8 sm:grid-cols-3">
                 {SPLITS.map((x) => (
                   <Split key={x.by} {...x} />
@@ -238,7 +242,7 @@ export function Answers() {
                 <div key={u.name}>
                   <dt>{u.name}</dt>
                   <dd className="figure mt-1 flex items-center gap-3 text-[2.25rem]">
-                    {u.from} <ArrowRight className="size-6 text-hm-red" strokeWidth={2.5} role="img" aria-label="to" /> {u.to}
+                    {u.from} <ArrowRight className="size-6 text-hm-red" role="img" aria-label="to" /> {u.to}
                   </dd>
                 </div>
               ))}
@@ -246,7 +250,7 @@ export function Answers() {
           }
         >
           <Bridge />
-          <p className="mt-5 text-[15px]">The same model cost the same in both months.</p>
+          <p className="note">The same model cost the same in both months.</p>
         </Answer>
         <Answer q="Which channel has the best price?" a="Claude Haiku costs 10% more on Bedrock">
           <Prices />
@@ -256,26 +260,26 @@ export function Answers() {
         </Answer>
       </div>
 
-      <div className="mt-24 flex flex-wrap items-end justify-between gap-x-8 gap-y-5 md:mt-32">
+      <div className="part flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <h3 className="display h3">The dashboard</h3>
         <a
           href="https://d1gk3n3qrmkuk.cloudfront.net/"
           target="_blank"
           rel="noopener noreferrer"
-          className="press inline-flex min-h-13 items-center gap-2 bg-hm-red px-6 py-3 text-lg font-semibold text-white hover:bg-hm-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hm-ink"
+          className="press inline-flex min-h-13 items-center gap-2 bg-hm-red px-6 py-3 font-semibold text-white hover:bg-hm-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hm-ink"
         >
           Open the live dashboard
           <ArrowUpRight className="size-5" aria-hidden />
         </a>
       </div>
-      <Shot src={overview} alt="Dashboard overview: spend, budget, tokens and attribution" className="mt-7 outline-1 outline-hm-stone" imgClassName="aspect-[2000/1200]" />
+      <Shot src={overview} alt="Dashboard overview: spend, budget, tokens and attribution" className="part-body outline-1 outline-hm-stone" imgClassName="aspect-[2000/1200]" />
       <div className="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-3">
         {[
           { src: breakdown, t: "Who spends it", alt: "Dashboard: spend by department, team and app" },
           { src: drivers, t: "Why it changed", alt: "Dashboard: why spend changed month over month" },
           { src: trust, t: "Does it match the invoice", alt: "Dashboard: usage API compared with the bill, day by day" },
         ].map((s) => (
-          <Shot key={s.t} src={s.src} alt={s.alt} title={s.t} className="outline-1 outline-hm-stone" imgClassName="aspect-[2208/934]" />
+          <Shot key={s.t} src={s.src} alt={s.alt} title={s.t} className="outline-1 outline-hm-stone" imgClassName="aspect-[2208/960]" />
         ))}
       </div>
 

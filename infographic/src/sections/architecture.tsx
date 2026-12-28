@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { ArrowDown, X } from "lucide-react";
 import { type PointerEvent, type ReactNode, useState } from "react";
 import overview from "@/assets/dashboard/overview.webp";
 import type { LogoName } from "@/components/logo";
@@ -80,7 +80,7 @@ function Corner({ x, y, open }: { x: number; y: number; open?: boolean }) {
   return (
     <g>
       <rect x={x - 18} y={y} width={18} height={18} fill={RED} />
-      <path d={`M${x - 13.5},${y + 9} H${x - 4.5}${open ? "" : ` M${x - 9},${y + 4.5} V${y + 13.5}`}`} stroke="#fff" strokeWidth={2.25} />
+      <path d={`M${x - 13.5},${y + 9} H${x - 4.5}${open ? "" : ` M${x - 9},${y + 4.5} V${y + 13.5}`}`} stroke="#fff" strokeWidth={1.75} />
     </g>
   );
 }
@@ -98,7 +98,7 @@ function TipLabel({ label, x, y }: Tip) {
   return (
     <foreignObject x={cx - w / 2} y={y - 44} width={w} height={40} className="pointer-events-none">
       <div className="flex h-full items-center justify-center">
-        <span role="tooltip" className="whitespace-nowrap bg-hm-ink px-3 py-1 text-[16px] font-semibold leading-snug text-white ring-2 ring-white">
+        <span role="tooltip" className="whitespace-nowrap bg-hm-ink px-3 py-1 text-sm font-semibold leading-snug text-white ring-2 ring-white">
           {label}
         </span>
       </div>
@@ -113,11 +113,11 @@ function Box({ x, y, w, h, logo, cloud, title, sub, fill = "#fff", dark }: { x: 
       <rect x={x} y={y - h / 2} width={w} height={h} fill={fill} />
       {logo && <SvgLogo name={logo} x={cloud ? x + 9 : x + 13} y={y - 16} size={32} />}
       {cloud && <CloudBadge name={cloud} cx={x + 40} cy={y + 14} fill="#ebe6df" />}
-      <text x={tx} y={sub ? y - 4 : y + 6} fontSize={16.5} fontWeight={600} fill={dark ? "#fff" : INK}>
+      <text x={tx} y={sub ? y - 4 : y + 6} fontSize={16} fontWeight={600} fill={dark ? "#fff" : INK}>
         {title}
       </text>
       {sub && (
-        <text x={tx} y={y + 17} fontSize={14.5} fill={dark ? "#ffffffcc" : GREY}>
+        <text x={tx} y={y + 17} fontSize={14} fill={dark ? "#ffffffcc" : GREY}>
           {sub}
         </text>
       )}
@@ -233,7 +233,7 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
   return (
     <div>
       {/* Stays under the menu while the diagram is on screen, so a click always shows its answer. */}
-      <div className="flex items-start gap-2.5 bg-white py-2 text-base md:sticky md:top-14 md:z-30">
+      <div className="flex items-start gap-3 bg-white py-2 text-base md:sticky md:top-14 md:z-30">
         <Tap />
         {/* Every message sits in the same cell, so the tallest one sets the height and the diagram never moves. */}
         <p className="grid pt-0.5" aria-live="polite">
@@ -276,7 +276,7 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
               Direct LLM calls
             </text>
             <rect x={0} y={340} width={214} height={272} fill={SAND} />
-            <text x={16} y={594} fontSize={15.5} fontWeight={600} fill={INK}>
+            <text x={16} y={594} fontSize={16} fontWeight={600} fill={INK}>
               LLM calls through a cloud
             </text>
 
@@ -287,10 +287,10 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
             {/* The Iceberg tables */}
             <rect x={LAKE.x - 9} y={TABLES_BOX.top} width={LAKE.w + 18} height={TABLES_BOX.bottom - TABLES_BOX.top} fill="#fff" />
             <SvgLogo name="logos:aws-s3" x={LAKE.line + 14} y={TABLES_BOX.top + 12} size={34} label="Amazon S3 Tables" />
-            <text x={LAKE.line + 56} y={TABLES_BOX.top + 26} fontSize={17} fontWeight={650} fill={INK}>
+            <text x={LAKE.line + 56} y={TABLES_BOX.top + 26} fontSize={18} fontWeight={600} fill={INK}>
               S3 Tables
             </text>
-            <text x={LAKE.line + 56} y={TABLES_BOX.top + 45} fontSize={14.5} fill={INK}>
+            <text x={LAKE.line + 56} y={TABLES_BOX.top + 45} fontSize={14} fill={INK}>
               Apache Iceberg
             </text>
 
@@ -345,7 +345,7 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
 
             {/* Collectors */}
             <SvgLogo name="logos:aws-eventbridge" x={550} y={57} size={30} />
-            <text x={590} y={78} fontSize={15.5} fill={INK}>
+            <text x={590} y={78} fontSize={16} fill={INK}>
               EventBridge starts these Lambda functions
             </text>
             {COLLECTORS.map((c) => (
@@ -366,20 +366,20 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
               Landing
             </text>
             {["S3 bucket", "Original files,", "kept as sent"].map((t, i) => (
-              <text key={t} x={LANDING.x + 14} y={LANDING.top + 110 + i * 20} fontSize={13.5} fill={GREY}>
+              <text key={t} x={LANDING.x + 14} y={LANDING.top + 110 + i * 20} fontSize={14} fill={GREY}>
                 {t}
               </text>
             ))}
             <Fn id="load-aws-cur" x={LAKE.x} w={LAKE.w} on={fn === "load-aws-cur"} onOpen={openFn}>
               <rect x={LAKE.x} y={LOAD.y} width={LAKE.w} height={LOAD.h} fill="#fff" />
               <SvgLogo name="logos:aws-lambda" x={LAKE.x + 12} y={LOAD.y + 20} size={32} />
-              <text x={LAKE.x + 54} y={LOAD.y + 24} fontSize={16.5} fontWeight={600} fill={INK}>
+              <text x={LAKE.x + 54} y={LOAD.y + 24} fontSize={16} fontWeight={600} fill={INK}>
                 Load as rows
               </text>
-              <text x={LAKE.x + 54} y={LOAD.y + 43} fontSize={13.5} fill={GREY}>
+              <text x={LAKE.x + 54} y={LOAD.y + 43} fontSize={14} fill={GREY}>
                 Bedrock: load-aws-cur
               </text>
-              <text x={LAKE.x + 54} y={LOAD.y + 61} fontSize={13.5} fill={GREY}>
+              <text x={LAKE.x + 54} y={LOAD.y + 61} fontSize={14} fill={GREY}>
                 Others: same Lambda
               </text>
             </Fn>
@@ -389,17 +389,17 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
             <Fn id="refresh-medallion" x={LAKE.line + 8} w={LAKE.x + LAKE.w - LAKE.line - 8} on={fn === "refresh-medallion"} onOpen={openFn}>
               <rect x={LAKE.line + 8} y={REFRESH.y - REFRESH.h / 2} width={LAKE.x + LAKE.w - LAKE.line - 8} height={REFRESH.h} fill="#fff" />
               <SvgLogo name="logos:aws-lambda" x={LAKE.line + 14} y={REFRESH.y - 14} size={28} />
-              <text x={LAKE.line + 49} y={REFRESH.y + 3} fontSize={14.5} fontWeight={600} fill={INK}>
+              <text x={LAKE.line + 49} y={REFRESH.y + 3} fontSize={14} fontWeight={600} fill={INK}>
                 refresh-medallion
               </text>
               <text x={LAKE.line + 49} y={REFRESH.y + 20} fontSize={14} fill={GREY}>
                 Every 5 minutes
               </text>
             </Fn>
-            <text x={LAKE.line + 14} y={560} fontSize={15} fontWeight={600} fill={INK}>
+            <text x={LAKE.line + 14} y={560} fontSize={16} fontWeight={600} fill={INK}>
               Then 29 checks
             </text>
-            <text x={LAKE.line + 14} y={579} fontSize={14.5} fill={GREY}>
+            <text x={LAKE.line + 14} y={579} fontSize={14} fill={GREY}>
               Great Expectations
             </text>
             <Box x={LAKE.x} y={TIER_Y.athena} w={LAKE.w} h={62} logo="logos:aws-athena" title="Athena" sub="SQL, Glue catalog" />
@@ -408,10 +408,10 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
             {[`M572,${FX + 41} V${FAIL_Y - 31}`, `M762,${FAIL_Y} H800`, `M950,${FAIL_Y} H990`].map((d) => (
               <path key={d} d={d} fill="none" stroke={INK} strokeWidth={2} strokeDasharray="5 4" markerEnd="url(#arrow-ink)" />
             ))}
-            <text x={586} y={691} fontSize={15} fill={INK}>
+            <text x={586} y={691} fontSize={16} fill={INK}>
               Failed loads, after 2 retries
             </text>
-            <text x={800} y={691} fontSize={15} fill={INK}>
+            <text x={800} y={691} fontSize={16} fill={INK}>
               Also failed runs, stale data and failed checks
             </text>
             <Box x={550} y={FAIL_Y} w={212} h={62} logo="logos:aws-sqs" title="Dead-letter queue" sub="SQS, kept 14 days" />
@@ -422,7 +422,7 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
             {OPS.map((o) => (
               <g key={o.name} {...tipFor(o.logo, o.x, 794, 28, o.label)}>
                 <SvgLogo name={o.logo} x={o.x} y={794} size={28} label={o.label} />
-                <text x={o.x + 35} y={813} fontSize={14.5} fill={INK}>
+                <text x={o.x + 35} y={813} fontSize={14} fill={INK}>
                   {o.name}
                 </text>
               </g>
@@ -430,12 +430,12 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
 
             {/* Spend limits */}
             <rect x={0} y={676} width={494} height={166} fill={SAND} />
-            <text x={16} y={710} fontSize={16.5} fontWeight={600} fill={INK}>
+            <text x={16} y={710} fontSize={16} fontWeight={600} fill={INK}>
               Monthly spend limits
             </text>
             {LIMITS.map((l) => (
               <g key={l.does}>
-                <text x={16} y={l.y} fontSize={15} fill={INK}>
+                <text x={16} y={l.y} fontSize={16} fill={INK}>
                   {l.does}
                 </text>
                 {l.ids.map(channel).map(({ id, logo, cloud, name }, i) => (
@@ -454,7 +454,7 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
             <text x={1214} y={136} fontSize={30} className="svg-title" fill="#fff">
               Dashboard
             </text>
-            <text x={1214} y={157} fontSize={15} fill="#ffffffcc">
+            <text x={1214} y={157} fontSize={16} fill="#ffffffcc">
               12 views
             </text>
             <svg x={1214} y={176} width={168} height={156} viewBox="0 0 168 156" aria-hidden>
@@ -470,21 +470,21 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
             {HOSTING.map((h, i) => (
               <SvgLogo key={h} name={h} x={1214 + i * 38} y={593} size={28} />
             ))}
-            <text x={1214} y={642} fontSize={15} fill="#ffffffcc">
+            <text x={1214} y={642} fontSize={16} fill="#ffffffcc">
               Runs on ECS Fargate
             </text>
 
             {/* The alternative to EventBridge and Lambda: outlined, because it is not built */}
             <rect x={1197} y={677} width={202} height={164} fill="none" stroke={INK} strokeWidth={2} strokeDasharray="5 4" />
             <SvgLogo name="logos:airflow-icon" x={1212} y={693} size={34} />
-            <text x={1256} y={708} fontSize={16.5} fontWeight={600} fill={INK}>
+            <text x={1256} y={708} fontSize={16} fontWeight={600} fill={INK}>
               Or use Airflow
             </text>
-            <text x={1256} y={727} fontSize={13.5} fill={GREY}>
+            <text x={1256} y={727} fontSize={14} fill={GREY}>
               MWAA or Astronomer
             </text>
             {["Runs the same steps", "as one DAG. I chose", "EventBridge to stay", "fully AWS-native."].map((t, i) => (
-              <text key={t} x={1212} y={761 + i * 21} fontSize={14.5} fill={INK}>
+              <text key={t} x={1212} y={761 + i * 21} fontSize={14} fill={INK}>
                 {t}
               </text>
             ))}
@@ -495,28 +495,28 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
             <text x={88} y={912} fontSize={29} className="svg-title" fill="#fff">
               Built with Pulumi
             </text>
-            <text x={88} y={936} fontSize={15} fill="#ffffffcc">
+            <text x={88} y={936} fontSize={16} fill="#ffffffcc">
               Infrastructure as code, in Python
             </text>
-            <text x={344} y={890} fontSize={15} fill="#ffffffcc">
+            <text x={344} y={890} fontSize={16} fill="#ffffffcc">
               One registry file names every team, app, key and budget. The first seven stacks read it.
             </text>
             {STACKS.map((k, n) => (
               <g key={k.name}>
                 <rect x={stackX(n)} y={904} width={k.w} height={48} fill="#fff" />
                 <SvgLogo name={k.logo} x={stackX(n) + 8} y={919} size={18} />
-                <text x={stackX(n) + 32} y={933} fontSize={13.5} fontWeight={600} fill={INK}>
+                <text x={stackX(n) + 32} y={933} fontSize={14} fontWeight={600} fill={INK}>
                   {k.name}
                 </text>
               </g>
             ))}
             <SvgLogo name="logos:aws-kms" x={1174} y={879} size={30} />
-            <text x={1214} y={899} fontSize={15} fill="#fff">
+            <text x={1214} y={899} fontSize={16} fill="#fff">
               Encrypted state in S3
             </text>
             <rect x={1174} y={923} width={30} height={30} fill="#fff" />
             <SvgLogo name="logos:github-actions" x={1178} y={927} size={22} />
-            <text x={1214} y={943} fontSize={15} fill="#fff">
+            <text x={1214} y={943} fontSize={16} fill="#fff">
               Tests on every push
             </text>
 
@@ -568,8 +568,8 @@ function FunctionPanel({ id, onClose, onOpenTable }: { id: FunctionId; onClose: 
       "Writes",
       f.also ??
         f.writes.map((t) => (
-          <button key={t} type="button" onClick={() => onOpenTable(t)} aria-label={`See the rows of ${t}`} className="mr-4 font-semibold text-hm-red hover:underline">
-            {t} ↓
+          <button key={t} type="button" onClick={() => onOpenTable(t)} aria-label={`See the rows of ${t}`} className="mr-4 inline-flex items-center gap-1 font-semibold text-hm-red hover:underline">
+            {t} <ArrowDown className="size-4" aria-hidden />
           </button>
         )),
     ],
@@ -588,7 +588,7 @@ function FunctionPanel({ id, onClose, onOpenTable }: { id: FunctionId; onClose: 
       }}
     >
       <div className="flex items-start justify-between gap-4">
-        <h3 className="display text-[1.75rem]">{id}</h3>
+        <h3 className="display h4">{id}</h3>
         <button type="button" onClick={onClose} aria-label="Close" className="press grid size-9 shrink-0 place-items-center hover:text-hm-red">
           <X className="size-5" />
         </button>
@@ -626,7 +626,7 @@ function Tier({ y, name, sub, fill, on, onOpen }: { y: number; name: string; sub
       <text x={LAKE.x + 16} y={y - 4} fontSize={26} className="svg-title" fill={INK}>
         {name}
       </text>
-      <text x={LAKE.x + 16} y={y + 17} fontSize={14.5} fill={INK}>
+      <text x={LAKE.x + 16} y={y + 17} fontSize={14} fill={INK}>
         {sub}
       </text>
     </g>
@@ -645,12 +645,12 @@ function LayerPanel({ id, onOpenTable }: { id: LayerId; onOpenTable: (table: str
     <g ref={reveal}>
       <rect x={x} y={y} width={W - x - 2} height={h} fill="#fff" stroke={RED} strokeWidth={3} />
       <g role="status">
-        <text x={x + 14} y={y + 31} fontSize={19} fontWeight={650} fill={INK}>
+        <text x={x + 14} y={y + 31} fontSize={18} fontWeight={600} fill={INK}>
           {title}
         </text>
         {rows.map(([from, to], i) => (
           <g key={from}>
-            <text x={x + 14} y={y + 60 + i * 49} fontSize={13.5} fill={GREY}>
+            <text x={x + 14} y={y + 60 + i * 49} fontSize={14} fill={GREY}>
               {from}
             </text>
             <text x={x + 14} y={y + 80 + i * 49} fontSize={16} fontWeight={600} fill={INK}>
@@ -670,8 +670,9 @@ function LayerPanel({ id, onOpenTable }: { id: LayerId; onOpenTable: (table: str
       >
         <rect x={x + 6} y={y + h - 40} width={W - x - 14} height={34} fill="#fff" />
         <text x={x + 14} y={y + h - 17} fontSize={16} fontWeight={600} fill={RED} className="group-hover:underline">
-          See the rows ↓
+          See the rows
         </text>
+        <ArrowDown x={x + 108} y={y + h - 31} size={16} color={RED} aria-hidden />
       </a>
     </g>
   );

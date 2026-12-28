@@ -46,7 +46,7 @@ function Sankey() {
         return (
           <g key={id}>
             <Mark name={c.logo} x={0} y={mid - 14} size={28} />
-            <text x={40} y={mid + 6} fontSize={17} fontWeight={600} fill="#222222">
+            <text x={40} y={mid + 6} fontSize={18} fontWeight={600} fill="#222222">
               {c.name}
             </text>
           </g>
@@ -79,14 +79,16 @@ const NAME = [
 export function Owners() {
   return (
     <Section id="owners" title="How spend is tied to teams" lede="Share of spend by how its owner was found, 2025 and 2026. Mostly mock history." tone="sand">
-      <div className="grid gap-x-8 gap-y-14 lg:grid-cols-12">
-        <div className="overflow-x-auto lg:col-span-8 lg:pr-8" tabIndex={0} role="region" aria-label="Spend by owner clue">
+      <div className="grid gap-x-8 gap-y-16 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-8 lg:pr-8">
           <Swipe />
-          <Sankey />
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Spend by owner clue">
+            <Sankey />
+          </div>
         </div>
         <table className="w-full self-start text-left lg:col-span-4">
           <thead>
-            <tr className="border-b-2 border-hm-ink text-[15px]">
+            <tr className="table-head">
               <th className="pb-2">
                 <span className="sr-only">Provider</span>
               </th>
@@ -96,34 +98,34 @@ export function Owners() {
           </thead>
           <tbody>
             {CHANNELS.map((c) => (
-              <tr key={c.id} className="border-b border-hm-stone">
-                <th scope="row" className="w-20 py-4">
+              <tr key={c.id} className="border-b border-hm-stone last:border-b-0">
+                <th scope="row" className="w-20 py-3.5">
                   <ChannelLogo logo={c.logo} cloud={c.cloud} onSand className="size-8" title={c.name} />
                 </th>
-                <td className="py-4 pr-4 text-lg font-semibold">{CONTAINERS[c.id].team}</td>
-                <td className="py-4">{CONTAINERS[c.id].app}</td>
+                <td className="py-3.5 pr-4 font-semibold">{CONTAINERS[c.id].team}</td>
+                <td className="py-3.5">{CONTAINERS[c.id].app}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <h3 className="display h3 mt-20 md:mt-24">Key naming convention</h3>
+      <h3 className="display h3 part">Key naming convention</h3>
       {/* A real key's name, taken apart. */}
-      <div className="mt-6 hidden items-start whitespace-nowrap text-[min(calc((100vw-5rem)/11.8),8.75rem)] md:flex" role="img" aria-label="Key name app2201--care-bot--prod--01: app id, short name, environment, rotation">
+      <div className="part-body hidden items-start whitespace-nowrap text-[min(calc((100vw-5rem)/11.8),8.75rem)] md:flex" role="img" aria-label="Key name app2201--care-bot--prod--01: app id, short name, environment, rotation">
         {NAME.map(([text, label], i) => (
           <span key={text} className="flex items-start">
             {i > 0 && <span className="figure text-[#b3a99d]">--</span>}
             <span className="flex flex-col">
               <span className="figure">{text}</span>
-              <span className="mt-[0.12em] border-t-4 border-hm-red pt-2 text-base leading-tight lg:text-lg">{label}</span>
+              <span className="mt-[0.12em] border-t-4 border-hm-red pt-2 text-base leading-tight">{label}</span>
             </span>
           </span>
         ))}
       </div>
-      <dl className="mt-5 border-t-2 border-hm-ink md:hidden">
+      <dl className="part-body border-t-2 border-hm-ink md:hidden">
         {NAME.map(([text, label]) => (
-          <div key={text} className="flex items-baseline justify-between gap-4 border-b border-hm-stone py-3">
+          <div key={text} className="flex items-baseline justify-between gap-4 row">
             <dt className="figure text-[2.25rem]">{text}</dt>
             <dd>{label}</dd>
           </div>

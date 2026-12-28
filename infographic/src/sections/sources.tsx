@@ -6,7 +6,7 @@ import { channel, type Has, SOURCES } from "@/data/content";
 function Mark({ has, what }: { has: Has; what: string }) {
   return has === "yes" ? (
     <span role="img" aria-label={`${what}: yes`}>
-      <Check className="size-6" strokeWidth={3} />
+      <Check className="size-6" />
     </span>
   ) : (
     <span role="img" aria-label={`${what}: no`} className="text-[#a79d92]">
@@ -21,12 +21,12 @@ export function Sources() {
   return (
     <Section id="sources" title="What each provider sends" lede="For money, I trust the bill. OpenAI and Anthropic also have a usage API, so their bills get a second check.">
       <Swipe />
-      <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Provider comparison">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Provider comparison">
         <table className="w-full min-w-[1160px] text-left">
           <thead>
-            <tr className="border-b-2 border-hm-ink">
+            <tr className="table-head">
               {HEAD.map((h) => (
-                <th key={h || "provider"} scope="col" className="pb-2 pr-6 align-bottom text-[15px] font-normal leading-tight last:pr-0">
+                <th key={h || "provider"} scope="col" className="pb-2 pr-6 align-bottom font-normal leading-tight last:pr-0">
                   {h || <span className="sr-only">Provider</span>}
                 </th>
               ))}
@@ -36,9 +36,9 @@ export function Sources() {
             {SOURCES.map((s) => {
               const c = channel(s.id);
               return (
-                <tr key={s.id} className="border-b border-hm-stone [&>*:last-child]:pr-0 [&>*]:py-3.5 [&>*]:pr-6">
+                <tr key={s.id} className="border-b border-hm-stone last:border-b-0 [&>*:last-child]:pr-0 [&>*]:py-3.5 [&>*]:pr-6">
                   <th scope="row">
-                    <span className="display flex items-center gap-4 whitespace-nowrap text-[1.75rem]">
+                    <span className="display flex items-center gap-4 whitespace-nowrap h4">
                       <ChannelLogo logo={c.logo} cloud={c.cloud} className="size-8" /> {c.name}
                     </span>
                   </th>
@@ -66,7 +66,7 @@ export function Sources() {
           </tbody>
         </table>
       </div>
-      <p className="mt-4 text-[15px]">Age is from the call to my tables, measured on my own test calls from 24 to 28 December.</p>
+      <p className="note">Age is from the call to my tables, measured on my own test calls from 24 to 28 December.</p>
     </Section>
   );
 }

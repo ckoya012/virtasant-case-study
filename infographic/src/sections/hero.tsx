@@ -24,7 +24,7 @@ export function Problem() {
       <div className="wrap">
         <h1 className="display text-[13.5vw] leading-[0.88]! md:text-[min(calc((100vw-5rem)/10.4),9.9rem)]">Helias can't see its AI spend</h1>
         <div className="mt-8 flex flex-wrap items-baseline justify-between gap-x-10 gap-y-1 md:mt-10">
-          <h2 className="display text-[1.75rem]">Teams buy AI six ways</h2>
+          <h2 className="display h4">Teams buy AI six ways</h2>
           <p>One line from each bill</p>
         </div>
         <ul className="mt-4 grid grid-cols-2 items-start gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-6">
@@ -36,14 +36,14 @@ export function Problem() {
                   <ChannelLogo logo={c.logo} cloud={c.cloud} className="size-7" /> {c.name}
                 </span>
                 <span className="figure mt-5 whitespace-nowrap text-[1.55rem] sm:text-[1.75rem] min-[87.5rem]:text-[2.25rem]">{bill.value}</span>
-                <span className="mt-3 text-[15px] leading-snug [overflow-wrap:anywhere]">{breakable(bill.name)}</span>
-                <span className="mt-1 text-[15px] leading-snug">{bill.amount}</span>
+                <span className="mt-3 text-sm leading-snug [overflow-wrap:anywhere]">{breakable(bill.name)}</span>
+                <span className="mt-1 text-sm leading-snug">{bill.amount}</span>
               </li>
             );
           })}
         </ul>
         <div className="mt-9 grid gap-x-8 gap-y-6 md:mt-11 lg:grid-cols-12">
-          <h2 className="display text-[1.75rem] lg:col-span-4">Finance gets monthly totals. Nobody can answer leadership</h2>
+          <h2 className="display h4 lg:col-span-4">Finance gets monthly totals. Nobody can answer leadership</h2>
           <ul className="grid gap-x-8 gap-y-2 text-lg font-medium leading-snug sm:grid-cols-2 lg:col-span-8 xl:grid-cols-4">
             {QUESTIONS.map((q) => (
               <li key={q}>{q}</li>

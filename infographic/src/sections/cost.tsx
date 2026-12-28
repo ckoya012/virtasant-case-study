@@ -1,7 +1,6 @@
-import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import { Logo } from "@/components/logo";
-import { Section, Tap } from "@/components/section";
+import { Hint, Section, Tap } from "@/components/section";
 import { AI_SPEND_USD, FIXED, FIXED_USD, type Part, TENFOLD_USD, VARIABLE, VARIABLE_USD, YEAR_USD } from "@/data/cost";
 import { cn } from "@/lib/utils";
 
@@ -13,17 +12,15 @@ const MAX = Math.max(...[...FIXED, ...VARIABLE].map((p) => p.usd));
 function Line({ part, open, onToggle }: { part: Part; open: boolean; onToggle: () => void }) {
   const id = `cost-${part.name.replace(/\W+/g, "-").toLowerCase()}`;
   return (
-    <li className="border-t border-hm-stone">
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} className="group grid w-full grid-cols-[1.75rem_minmax(0,1fr)_auto_1.5rem] items-center gap-x-4 gap-y-2 py-3 text-left md:grid-cols-[1.75rem_14rem_minmax(0,1fr)_4rem_1.5rem]">
+    <li className="border-b border-hm-stone last:border-b-0">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} className="group grid w-full grid-cols-[1.75rem_minmax(0,1fr)_auto_1.5rem] items-center gap-x-4 gap-y-2 py-3.5 text-left md:grid-cols-[1.75rem_14rem_minmax(0,1fr)_4rem_1.5rem]">
         <Logo name={part.logo} className="size-7" />
-        <span className="text-lg font-semibold leading-snug group-hover:text-hm-red">{part.name}</span>
+        <span className="font-semibold leading-snug group-hover:text-hm-red">{part.name}</span>
         <span className="max-md:order-last max-md:col-span-4" aria-hidden>
           <span className={cn("block h-4", open ? "bg-hm-red" : "bg-hm-ink")} style={{ width: `${(part.usd / MAX) * 100}%` }} />
         </span>
-        <span className="figure text-right text-[1.75rem]">{usd(part.usd)}</span>
-        <span className="grid size-6 place-items-center bg-hm-red text-white" aria-hidden>
-          {open ? <Minus className="size-4" strokeWidth={3} /> : <Plus className="size-4" strokeWidth={3} />}
-        </span>
+        <span className="figure text-right h4">{usd(part.usd)}</span>
+        <Tap open={open} />
       </button>
       <div id={id} hidden={!open} className="pb-5 md:pl-11">
         <p className="max-w-xl leading-snug">{part.how}</p>
@@ -46,10 +43,10 @@ function Group({ title, total, parts, open, onToggle }: { title: string; total: 
   return (
     <div className="not-first:mt-12">
       <h3 className="flex items-baseline justify-between gap-6 border-b-2 border-hm-ink pb-2 pr-10">
-        <span className="display text-[1.75rem]">{title}</span>
-        <span className="figure text-[1.75rem]">{usd(total)}</span>
+        <span className="display h4">{title}</span>
+        <span className="figure h4">{usd(total)}</span>
       </h3>
-      <ul className="[&>li:first-child]:border-t-0">
+      <ul>
         {parts.map((p) => (
           <Line key={p.name} part={p} open={open === p.name} onToggle={() => onToggle(p.name)} />
         ))}
@@ -77,11 +74,11 @@ export function Cost() {
           </p>
 
           <h3 className="display h3 mt-16">If Helias grows</h3>
-          <dl className="mt-6 max-w-lg space-y-5">
+          <dl className="part-body max-w-lg space-y-5">
             {growth.map(([name, v]) => (
               <div key={name}>
-                <dt className="flex items-baseline justify-between gap-6 text-lg font-semibold">
-                  {name} <span className="figure text-[1.75rem]">{about(v, 50)}</span>
+                <dt className="flex items-baseline justify-between gap-6 font-semibold">
+                  {name} <span className="figure h4">{about(v, 50)}</span>
                 </dt>
                 <dd className="mt-2 flex h-6" aria-hidden>
                   <span className="bg-hm-ink" style={{ width: `${(FIXED_USD / TENFOLD_USD) * 100}%` }} />
@@ -102,12 +99,10 @@ export function Cost() {
         </div>
 
         <div className="min-w-0 lg:col-span-7">
-          <p className="mb-8 flex items-center gap-3">
-            <Tap /> Interactive: click a part to see how I worked it out.
-          </p>
+          <Hint>Interactive: click a part to see how I worked it out.</Hint>
           <Group title="Always on" total={FIXED_USD} parts={FIXED} open={open} onToggle={toggle} />
           <Group title="Moves with the data" total={VARIABLE_USD} parts={VARIABLE} open={open} onToggle={toggle} />
-          <p className="mt-8 max-w-2xl text-[15px] leading-snug">
+          <p className="note max-w-2xl leading-snug">
             AWS prices and usage on 28 December 2026, before tax. CloudFront, EventBridge, SNS, SQS and Glue stay inside AWS's free allowance. The AI behind the chat is extra, capped at $20 a month.
           </p>
         </div>

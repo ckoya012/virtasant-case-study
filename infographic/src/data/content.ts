@@ -24,7 +24,7 @@ export const CHANNELS: Channel[] = [
   { id: "anthropic", name: "Anthropic", logo: "thesvg:anthropic", direct: true },
   { id: "gemini", name: "Google AI Studio", logo: "thesvg:ai-studio-google", direct: true },
   { id: "vertex", name: "GCP Vertex AI", logo: "thesvg:vertexai-google", cloud: "thesvg:google-cloud", direct: false },
-  { id: "azure-openai", name: "Azure Foundry", logo: "thesvg:azure-ai-foundry", cloud: "thesvg:microsoft-azure", direct: false },
+  { id: "azure-openai", name: "Azure OpenAI", logo: "thesvg:azure-ai-foundry", cloud: "thesvg:microsoft-azure", direct: false },
   { id: "bedrock", name: "AWS Bedrock", logo: "logos:aws-bedrock", cloud: "thesvg:aws", direct: false },
 ];
 export const channel = (id: ChannelId) => CHANNELS.find((c) => c.id === id) ?? CHANNELS[0];
