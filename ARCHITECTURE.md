@@ -8,12 +8,11 @@ Everything is infrastructure as code (Pulumi, Python). Keep this document curren
 
 ```
 virtasant-case-study/
+├── README.md                       what this is, how it works, how to run it
 ├── ARCHITECTURE.md                 this document
 ├── Candidate_Brief.pdf             the case study brief (local only, not in git)
-├── AWS, Azure and GCP account structure.png   target org structure (team env containers, tags)
-├── openai-hierarchy-infographic.html          explainer of the OpenAI org/project/key hierarchy
 ├── helias-ai-spend-design.html   the design infographic: one self-contained page (built from infographic/)
-├── infographic/                    React + shadcn/Radix source of that page (README.md there)
+├── infographic/                    React + shadcn/Radix source of that page (README.md there); S3 + CloudFront (infra/infographic)
 ├── .github/workflows/ci.yml        lint, type checks, tests, builds and the prose check on every push
 ├── proseguard.toml                prose check for the docs and infographic copy (hook: .pre-commit-config.yaml)
 ├── dashboard/                      Next.js dashboard over gold (README.md there); ECS Fargate (infra/dashboard)
@@ -178,7 +177,7 @@ Per-app provider keys for the dummy traffic; collector credentials (`collectors/
 
 Cloud providers: AWS (one management account and organization, us-east-1), Azure (MG `helias`, MCA billing), GCP (a Cloud Identity organization, two billing accounts), plus OpenAI, Anthropic and Google AI Studio orgs.
 
-Key services: Lambda (container images), ECS Fargate, Application Load Balancer, CloudFront (the dashboard), EventBridge Scheduler, S3, S3 Tables, Glue Data Catalog, Athena, Secrets Manager, Data Exports, Cost Explorer cost allocation tags, Budgets, Organizations/SCPs; Azure Cost Management, Event Grid, Blob Storage, AI Foundry; GCP BigQuery, Workload Identity Federation, Vertex AI, Org Policy.
+Key services: Lambda (container images), ECS Fargate, Application Load Balancer, CloudFront (the dashboard and the infographic), EventBridge Scheduler, S3, S3 Tables, Glue Data Catalog, Athena, Secrets Manager, Data Exports, Cost Explorer cost allocation tags, Budgets, Organizations/SCPs; Azure Cost Management, Event Grid, Blob Storage, AI Foundry; GCP BigQuery, Workload Identity Federation, Vertex AI, Org Policy.
 
 CI/CD: none. Stacks deploy from a workstation with `pulumi up` (one `prod` stack per project). State lives in a versioned S3 bucket (`backend.url` in each `Pulumi.yaml`); stack secrets are encrypted with the KMS key `alias/helias-pulumi`. Both were bootstrapped with the AWS CLI. The gitignored local files are backed up in Secrets Manager `helias/local-config` (`helias-local-config push|pull`). `billing/` needs `BUILDX_NO_DEFAULT_ATTESTATIONS=1` (Lambda wants single-platform Docker v2 images). Pulumi builds and pushes the collector image. A few one-time steps can't be done by Pulumi (Azure resource provider registration, enabling GCP billing exports in the console); they are in `infra/README.md`.
 
@@ -213,13 +212,13 @@ Testing: pytest suites for the library (`infra/lib/tests`) and the collectors (`
 - Write-audit-publish with Iceberg branches, so a failed data-quality check blocks publishing instead of alarming after it.
 - Deploy the dashboard (container or Lambda with a read-only role on gold and the Athena workgroup, behind SSO).
 - Delete two empty GCP folder trees left from an earlier registry (`commerce/checkout/payments`, `engineering/product-engineering/search`); nothing is in them.
-- Trim temporary broad GCP grants; rotate the Claude keys that were exposed in chat.
+- Trim temporary broad GCP grants.
 
 ## 10. Project Identification
 
 Project name: Helias AI spend visibility (Virtasant case study)
 
-Repository: `virtasant-case-study` (private GitHub repository)
+Repository: `virtasant-case-study`
 
 
 Primary contact: Charita Koya

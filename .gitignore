@@ -19,5 +19,6 @@ infra/registry/helias.local.yaml
 infra/registry/key-lookup.csv
 infra/*/Pulumi.prod.yaml
 Candidate_Brief.pdf
+helias-provider-reports/
 manifest.json
 part_*.snappy.parquet

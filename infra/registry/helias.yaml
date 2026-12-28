@@ -1,5 +1,5 @@
 # Helias team registry: the single source for every name and tag the Pulumi
-# projects in infra/ create. Follows "AWS, Azure and GCP account structure.png".
+# projects in infra/ create.
 #
 #   Clouds        Company -> Department -> Sub-department -> Team -> one env container per team
 #                 AWS:   org root     -> OU     -> OU     -> OU     -> account

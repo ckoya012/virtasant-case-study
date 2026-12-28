@@ -29,7 +29,7 @@ Both providers also manage much more than these starting resources:
 
 ## Helias org structure
 
-Every project also builds the sample Helias structure from `AWS, Azure and GCP account structure.png` (repo root). One file, [`registry/helias.yaml`](registry/helias.yaml), lists the departments, sub-departments and teams, each team's cost center and monthly budget per env, and its apps: app ID, short name, the AI channels they use, Bedrock models, key rotation, and the date the current team took the app over. The shared `helias-infra` library in [`lib/`](lib/) loads it, builds every name and tag, and rejects names that would be invalid on any provider. Each project's `components/` turns it into resources. To print the tree, run `uv run helias-tree`.
+Every project also builds the sample Helias structure: company, department, sub-department, team, then one account, subscription or project per team and environment. One file, [`registry/helias.yaml`](registry/helias.yaml), lists the departments, sub-departments and teams, each team's cost center and monthly budget per env, and its apps: app ID, short name, the AI channels they use, Bedrock models, key rotation, and the date the current team took the app over. The shared `helias-infra` library in [`lib/`](lib/) loads it, builds every name and tag, and rejects names that would be invalid on any provider. Each project's `components/` turns it into resources. To print the tree, run `uv run helias-tree`.
 
 The structure: Company → Department → Sub-department → Team, then **one env container per team** (`prod` only, to save project quota), with each app inside it. Helias is modelled on a global fashion retailer such as Inditex (Zara) or H&M: Digital & E-commerce, Design & Product, Supply Chain & Logistics, Stores, Marketing & Brand, Corporate and Technology, with 9 teams and 11 AI apps (product search, fit advisor, care bot, trend radar, sketch generator, demand AI, returns AI, store assist, copywriter, invoice AI, LLM gateway). OpenAI and Claude have no department or team layer. Google AI Studio reuses the GCP folders, but gets a project per app per env, because its bill stops at the project.
 
@@ -255,6 +255,7 @@ infra/
 ├─ openai/                  components/: case_study_project, projects, access, spending
 ├─ anthropic/               components/: case_study_workspace, workspaces, service_accounts
 ├─ dashboard/               the dashboard on ECS Fargate: ECR image, task (read-only lake role), public ALB, CloudFront (HTTPS)
+├─ infographic/             the infographic page: private S3 bucket, CloudFront (HTTPS); `bun run deploy` in infographic/ uploads it
 └─ billing/                 components/: lake, analytics, medallion, cur_export, collectors, azure_focus, alerts
    └─ collectors/           the collector image (helias_collectors: sources, openai, anthropic, gcp_billing,
                             aws_cur, azure_focus, fx, medallion + sql/, history, changes, contracts,
@@ -295,7 +296,7 @@ Pass the vendor admin keys as environment variables rather than `pulumi config -
 ## Deploy
 
 ```sh
-cd infra/aws     # or azure, gcp, openai, anthropic, gemini, billing, dashboard
+cd infra/aws     # or azure, gcp, openai, anthropic, gemini, billing, dashboard, infographic
 pulumi stack select prod
 pulumi up
 ```

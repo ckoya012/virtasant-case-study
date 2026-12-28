@@ -1,6 +1,6 @@
 """The Helias org as typed objects: departments, teams, apps, team envs and API keys.
 
-Follows "AWS, Azure and GCP account structure.png":
+The same account structure on every provider:
 
     Company -> Department -> Sub-department -> Team -> one env container per team
 
