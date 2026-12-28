@@ -1,9 +1,10 @@
 import { Logo, type LogoName } from "@/components/logo";
-import { Rows, Section } from "@/components/section";
-import { DECISIONS } from "@/data/content";
+import { Rows, Section, Side } from "@/components/section";
+import { DECISIONS, SKIPPED } from "@/data/content";
+import { cn } from "@/lib/utils";
 
 const HARD = [
-  ["Bills change late", "Re-read the last 7 days"],
+  ["Bills change late", "Re-read the last 7 days, or replace the whole month"],
   ["Tags only count once switched on", "Also match by key and account"],
   ["Units differ: cents, Canadian dollars, per 1K or 1M", "Convert everything to US dollars and tokens"],
   ["Average prices mislead", "Compare input and output separately"],
@@ -11,56 +12,108 @@ const HARD = [
   ["Keys rotate", "Keep a record of every key issued"],
 ];
 
+/* Collector logs, 24 Dec 2026: 20:54 to 23:20 UTC, until lock.py shipped. */
+const BROKE = [
+  ["Two runs overlapped, and the next 91 loads failed", "Each run takes a lock first. It has not happened since."],
+  ["Azure raised a day's cost after I had loaded it", "Every Azure file replaces the whole month, so the new cost came through."],
+  ["OpenAI billed $0.00 for most of my test calls", "I keep the zero, with the list price beside it."],
+];
+
+/* bronze.aws_cur rows for 2026-12 and refresh-medallion's peak memory, read 28 Dec 2026. */
+const GROWTH = [
+  ["Loading the AWS bill", "34,000 lines in December, all read into memory", "Ask AWS for only the Bedrock lines"],
+  ["Refreshing silver and gold", "Up to 0.9 of 2 GB of memory", "Rebuild fewer months at a time, then let Athena or Spark write the tables"],
+  ["Serving the dashboard", "One container", "Move the chat history to a shared database, then add containers"],
+];
+
 const NEW = [
-  ["A provider", "Source entry, collector, one SQL file, team containers", "Ownership, US dollars, gold tables, checks, alarms, dashboard"],
+  ["A provider", "Source entry, collector, one SQL file, team containers, its name in the checks", "Ownership, US dollars, gold tables, alarms, dashboard. A new cloud also needs its name in four gold queries."],
   ["A model", "One line in the model list", "Spend counts from day one, flagged as unknown until listed"],
 ];
 
-const OPEN: { logo: LogoName; t: string; d: string }[] = [
-  { logo: "logos:google-cloud", t: "Google's first billing rows", d: "Both Google channels show mock data until then" },
-  { logo: "logos:aws-sns", t: "Alert email", d: "The address still has to be confirmed" },
-  { logo: "logos:nextjs-icon", t: "Dashboard hosting", d: "Runs on a laptop; next is hosting with single sign-on" },
-  { logo: "logos:aws-cloudwatch", t: "Request counts from the clouds", d: "Bedrock, Azure and Vertex AI metrics are not collected" },
+const ASSUMED = [
+  ["Daily figures are enough", "A gateway could stream live estimates. The bill still decides."],
+  ["Every key comes from the registry", "Spend on a personal card stays hidden. That needs a purchasing rule."],
+  ["ChatGPT seats are out of scope", "Load them as a monthly cost per team."],
+  ["Nobody uses Claude on Vertex AI yet", "First check how Google names it on the bill. My filter could miss it."],
+  ["Helias pays for what it uses", "Reserved capacity costs the same when idle. Spread it over the time it covers."],
+  ["No outage lasts over 7 days", "Reload the missing days by hand."],
 ];
 
 export function Watch() {
   return (
-    <Section id="watch" title="What could go wrong">
-      <Rows head={["Risk", "Response"]} rows={HARD} className="bg-hm-sand" />
-      <h3 className="display mb-8 mt-24 text-3xl md:text-5xl">Adding a provider or model</h3>
-      <Rows head={["New", "What I add", "What already works"]} rows={NEW} className="bg-hm-sand" />
-    </Section>
+    <section id="watch" aria-labelledby="watch-title" className="py-20 md:py-28">
+      <div className="wrap">
+        <Side first id="watch-title" title="What could go wrong">
+          <Rows head={["Risk", "Response"]} rows={HARD} />
+        </Side>
+        <Side title="What went wrong while building it">
+          <Rows head={["What happened", "What I do now"]} rows={BROKE} />
+        </Side>
+        <Side title="What breaks first as it grows" note="More AI calls add few rows, because bills are hourly or daily totals. More apps, models and providers add most of them.">
+          <Rows head={["Part", "Today", "When it gets too big"]} rows={GROWTH} />
+        </Side>
+        <Side title="Adding a provider or model">
+          <Rows head={["New", "What I add", "What already works"]} rows={NEW} />
+        </Side>
+        <Side title="What I assumed">
+          <Rows head={["I assume", "If that's wrong"]} rows={ASSUMED} />
+        </Side>
+      </div>
+    </section>
+  );
+}
+
+/** `inline`: on a phone the text runs on from its label, so the logo steps aside. */
+function WithLogo({ name, text, inline }: { name?: LogoName; text: string; inline?: boolean }) {
+  return (
+    <span className={cn("flex items-baseline gap-3", inline && "max-md:inline")}>
+      {name && <Logo name={name} className={cn("-mt-0.5 size-7 self-start", inline && "max-md:hidden")} />} <span>{text}</span>
+    </span>
+  );
+}
+
+/** A logo that says what it is on hover, keyboard focus or tap. `[:hover]`, because Tailwind's own hover variant is off on touch screens. */
+function LogoTip({ name, tip }: { name: LogoName; tip: string }) {
+  return (
+    <button type="button" aria-label={tip} onKeyDown={(e) => e.key === "Escape" && e.currentTarget.blur()} className="group relative -mt-0.5 shrink-0 cursor-help self-start">
+      <Logo name={name} className="size-7" />
+      <span
+        role="tooltip"
+        className="pointer-events-none invisible absolute bottom-full left-0 z-10 mb-2 w-max max-w-[17rem] bg-hm-ink px-3 py-1.5 text-left text-[16px] font-semibold leading-snug tracking-normal text-white group-focus-visible:visible group-[:hover]:visible"
+      >
+        {tip}
+      </span>
+    </button>
   );
 }
 
 export function Decisions() {
   return (
-    <Section id="decisions" title="What I chose, and why" tone="paper">
+    <Section id="decisions" title="Design decisions">
       <Rows
+        big
         head={["Chose", "Instead of", "Why"]}
-        className="bg-white"
-        rows={DECISIONS.map((d) => [
-          <span key="pick" className="inline-flex items-center gap-3">
-            {d.pick} {d.pickLogo && <Logo name={d.pickLogo} className="size-7" />}
-          </span>,
-          <span key="pass" className="inline-flex items-center gap-3">
-            {d.passLogo && <Logo name={d.passLogo} className="size-7" />} {d.pass}
-          </span>,
-          d.why,
-        ])}
+        rows={DECISIONS.flatMap((d) =>
+          d.over.map((o, i) => [
+            i ? null : <WithLogo key="pick" name={d.logo} text={d.pick} />,
+            <WithLogo key="pass" inline name={o.logo} text={o.pass} />,
+            o.why,
+          ]),
+        )}
       />
-      <h3 className="display mt-24 text-3xl md:text-5xl">Still open</h3>
-      <ul className="mt-8 grid gap-8 sm:grid-cols-2">
-        {OPEN.map(({ logo, t, d }) => (
-          <li key={t} className="flex items-center gap-4">
-            <Logo name={logo} className="size-10" />
-            <span>
-              <span className="block text-xl font-semibold tracking-tight">{t}</span>
-              {d}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <Side title="Common practice I left out">
+        <Rows
+          head={["Usual practice", "What I do", "Why"]}
+          rows={SKIPPED.map((s) => [
+            <span key="usual" className="flex items-baseline gap-3">
+              {s.logos?.map((l) => <LogoTip key={l.name} {...l} />)} <span>{s.usual}</span>
+            </span>,
+            s.here,
+            s.why,
+          ])}
+        />
+      </Side>
     </Section>
   );
 }

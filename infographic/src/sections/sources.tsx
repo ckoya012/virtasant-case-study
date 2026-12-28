@@ -1,32 +1,32 @@
-import { Check, Minus } from "lucide-react";
-import { Logo } from "@/components/logo";
+import { Check, X } from "lucide-react";
+import { ChannelLogo } from "@/components/logo";
 import { Section, Swipe } from "@/components/section";
 import { channel, type Has, SOURCES } from "@/data/content";
 
 function Mark({ has, what }: { has: Has; what: string }) {
   return has === "yes" ? (
-    <span role="img" aria-label={`${what}: yes`} >
-      <Check className="size-6" strokeWidth={2.5} />
+    <span role="img" aria-label={`${what}: yes`}>
+      <Check className="size-6" strokeWidth={3} />
     </span>
   ) : (
     <span role="img" aria-label={`${what}: no`} className="text-[#a79d92]">
-      <Minus className="size-6" />
+      <X className="size-6" />
     </span>
   );
 }
 
-const HEAD = ["", "The bill", "Usage API", "Cost by token type", "Request count", "Finest detail", "Names the app by", "Arrives", "Alarm after"];
+const HEAD = ["", "The bill", "Token counts from", "Cost by token type", "Request count", "Finest detail", "Names the app by", "Alarm after", "How old the data is"];
 
 export function Sources() {
   return (
-    <Section id="sources" title="What each provider sends" lede="Only OpenAI and Claude send a usage count to check the bill against." tone="paper">
+    <Section id="sources" title="What each provider sends" lede="For money, I trust the bill. OpenAI and Anthropic also have a usage API, so their bills get a second check.">
       <Swipe />
       <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Provider comparison">
-        <table className="w-full min-w-[1120px] border-separate border-spacing-y-2 text-left">
+        <table className="w-full min-w-[1160px] text-left">
           <thead>
-            <tr>
+            <tr className="border-b-2 border-hm-ink">
               {HEAD.map((h) => (
-                <th key={h || "provider"} scope="col" className="px-3 pb-2 align-bottom text-[15px] font-medium">
+                <th key={h || "provider"} scope="col" className="pb-2 pr-6 align-bottom text-[15px] font-normal leading-tight last:pr-0">
                   {h || <span className="sr-only">Provider</span>}
                 </th>
               ))}
@@ -36,36 +36,37 @@ export function Sources() {
             {SOURCES.map((s) => {
               const c = channel(s.id);
               return (
-                <tr key={s.id} className="[&>*]:bg-white [&>*]:px-3 [&>*]:py-4 [&>*:first-child]:rounded-l-2xl [&>*:first-child]:pl-5 [&>*:last-child]:rounded-r-2xl">
+                <tr key={s.id} className="border-b border-hm-stone [&>*:last-child]:pr-0 [&>*]:py-3.5 [&>*]:pr-6">
                   <th scope="row">
-                    <span className="flex items-center gap-3 whitespace-nowrap text-lg font-semibold">
-                      <Logo name={c.logo} className="size-8" />
-                      <span>
-                        {c.name}
-                        {!s.live && <span className="block text-[15px] font-medium text-hm-red">No real bill yet</span>}
-                      </span>
+                    <span className="display flex items-center gap-4 whitespace-nowrap text-[1.75rem]">
+                      <ChannelLogo logo={c.logo} cloud={c.cloud} className="size-8" /> {c.name}
                     </span>
                   </th>
-                  <td className="max-w-52 text-[15px] leading-snug">{s.bill}</td>
-                  <td>
-                    <Mark has={s.usage ? "yes" : "no"} what="Usage API" />
-                  </td>
+                  <td className="min-w-44 max-w-56 leading-snug">{s.bill}</td>
+                  <td className="whitespace-nowrap">{s.tokens}</td>
                   <td>
                     <Mark has={s.tokenCost} what="Cost by token type" />
                   </td>
                   <td>
                     <Mark has={s.requests} what="Request count" />
                   </td>
-                  <td className="font-semibold">{s.detail}</td>
-                  <td className="text-[15px]">{s.names}</td>
-                  <td className="whitespace-nowrap text-[15px]">{s.every}</td>
-                  <td className="whitespace-nowrap text-[15px]">{s.alarmHours} hours</td>
+                  <td>{s.detail}</td>
+                  <td className="whitespace-nowrap">{s.names}</td>
+                  <td className="whitespace-nowrap">{s.alarmHours} hours</td>
+                  {/* Drawn against one day, the oldest any of them gets. */}
+                  <td className="w-[19%]">
+                    <span className="block font-semibold leading-tight">{s.age}</span>
+                    <span className="mt-1.5 block h-2 bg-hm-sand" aria-hidden>
+                      <span className="block h-full bg-hm-ink" style={{ width: `${(s.ageHours / 24) * 100}%` }} />
+                    </span>
+                  </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+      <p className="mt-4 text-[15px]">Age is from the call to my tables, measured on my own test calls from 24 to 28 December.</p>
     </Section>
   );
 }

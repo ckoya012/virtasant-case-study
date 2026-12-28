@@ -5,8 +5,6 @@
  */
 import type { ChannelId } from "./content";
 
-export const AS_OF = "26 December 2026";
-
 /** gold.spend_daily: USD per month, 2026, [direct vendors, clouds]. */
 export const MONTHS: { m: string; direct: number; cloud: number }[] = [
   { m: "Jan", direct: 3130 + 230 + 1068, cloud: 277 + 1649 + 81 },
@@ -38,17 +36,24 @@ export const WASTE: { usd: number; what: string }[] = [
   { usd: 0, what: "Development and test" },
 ];
 
-/** gold.spend_daily, January against November 2026. Usage: the extra tokens (7.317B to 9.306B) at
- *  January's average price. Pricier models: the rest. The same model on the same channel cost the
- *  same in both months (12 pairs, $2,751 against $2,762 at January prices), so price is not a cause. */
+/** gold.spend_monthly, January against November 2026. Usage: the extra tokens (8.432B to 10.720B, Anthropic's
+ *  from its usage API) at January's average price. Pricier models: the rest. The same model on the same channel
+ *  cost the same in both months, so price is not a cause. */
 export const BRIDGE: { name: string; usd: number; total?: true }[] = [
   { name: "January", usd: 6435, total: true },
-  { name: "More usage", usd: 1749 },
-  { name: "Pricier models", usd: 1619 },
+  { name: "More usage", usd: 1746 },
+  { name: "Pricier models", usd: 1622 },
   { name: "November", usd: 9803, total: true },
 ];
 
-/** USD per 1M input tokens and output tokens, Nov 2026. Claude's cost report has no token split,
+/** gold.spend_monthly tokens and gold.usage_daily requests, January and November 2026. Bills carry no request
+ *  count, so requests cover the two providers with a usage API. */
+export const USAGE: { name: string; from: string; to: string }[] = [
+  { name: "Tokens", from: "8.4B", to: "10.7B" },
+  { name: "Requests, OpenAI and Anthropic", from: "59M", to: "83M" },
+];
+
+/** USD per 1M input tokens and output tokens, Nov 2026. Anthropic's cost report has no token split,
  *  so its direct price is Anthropic's list price; it reproduces the billed total for the month. */
 export const PRICES: { model: string; a: [ChannelId, number, number]; b: [ChannelId, number, number]; gap: string }[] = [
   { model: "Claude Haiku 4.5", a: ["anthropic", 1.0, 5.0], b: ["bedrock", 1.1, 5.5], gap: "+10%" },
@@ -78,3 +83,45 @@ export const METHODS: { id: Method; name: string }[] = [
 
 /** gold.reconciliation_daily, settled days. The 4 are planted test cases in the backfill. */
 export const RECONCILED = { match: 14960, settled: 14964 };
+
+/** One real line from each bill for 24 December 2026 (read 27 December), followed bronze -> silver.cost_line -> gold.spend_daily.
+ *  OpenAI's is a backfilled line for 17 December, labelled mock: its real lines for Helias apps are billed at $0.
+ *  The gold figure is the whole row: its line_count is `lines`. Account, project and key ids are left out. */
+export interface BillLine {
+  bill: { value: string; name: string; amount: string };
+  silver: { value: string; why: string; owner: string };
+  gold: { value: string; what: string; lines: string };
+}
+const CAD: Pick<BillLine["silver"], "value" | "why"> = { value: "÷ 1.4339", why: "That day's Canadian dollar rate" };
+export const BILL_LINES: Record<ChannelId, BillLine> = {
+  openai: {
+    bill: { value: "$2.65", name: "gpt-5.5-2026-04-23, input", amount: "529,719 tokens. Mock line, 17 December" },
+    silver: { value: "gpt-5.5", why: "The date comes off the model name", owner: "API key belongs to trend-radar, Trend Studio" },
+    gold: { value: "$2.65", what: "529,719 input tokens of gpt-5.5", lines: "1 line that day, one row" },
+  },
+  anthropic: {
+    bill: { value: "0.104 cents", name: "claude-opus-5-6", amount: "5 requests, no token count" },
+    silver: { value: "÷ 100", why: "Cents become dollars", owner: "API key belongs to care-bot, Customer Care" },
+    gold: { value: "$0.001664", what: "All token types of claude-opus-5.6", lines: "4 lines that day become one row" },
+  },
+  gemini: {
+    bill: { value: "C$0.000064", name: "Generate content output token count gemini 3.8 flash text", amount: "12 “requests”, which are really tokens" },
+    silver: { ...CAD, owner: "Project app3101 is trend-radar, Trend Studio" },
+    gold: { value: "$0.000141", what: "38 output tokens of gemini-3.8-flash", lines: "3 lines that day become one row" },
+  },
+  vertex: {
+    bill: { value: "C$0.000001", name: "Gemini 3.8 Flash Global Text Input - Predictions", amount: "C$0.000002, less a credit" },
+    silver: { ...CAD, owner: "Label app1301 is llm-gateway, AI Platform" },
+    gold: { value: "$0.0000007", what: "1 input token of gemini-3.8-flash", lines: "1 line that day, one row" },
+  },
+  "azure-openai": {
+    bill: { value: "C$0.000110", name: "gpt 4.1 mini Inp glbl Tokens", amount: "192 units" },
+    silver: { ...CAD, owner: "Tag app3102 is sketch-gen, Trend Studio" },
+    gold: { value: "$0.0000767", what: "192 input tokens of gpt-4.1-mini", lines: "1 line that day, one row" },
+  },
+  bedrock: {
+    bill: { value: "$0.0000858", name: "USE1-MP:USE1_InputTokenCount-Units", amount: "0.000078 of 1M tokens" },
+    silver: { value: "× 1,000,000", why: "78 tokens of claude-haiku-4.5", owner: "Profile belongs to care-bot, Customer Care" },
+    gold: { value: "$0.000376", what: "342 input tokens of claude-haiku-4.5", lines: "9 lines that day become one row" },
+  },
+};

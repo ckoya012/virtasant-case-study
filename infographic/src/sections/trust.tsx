@@ -1,4 +1,3 @@
-import { Equal } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Section } from "@/components/section";
 import { CHECKS } from "@/data/content";
@@ -6,67 +5,72 @@ import { RECONCILED } from "@/data/lake";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
+function Pair({ name }: { name: string }) {
+  return (
+    <span className="flex items-center gap-3">
+      <Logo name="logos:openai-icon" className="size-7 [&_*]:fill-white" />
+      <Logo name="thesvg:anthropic" className="size-7 [&_*]:fill-white" />
+      {name}
+    </span>
+  );
+}
+
 export function Trust() {
   return (
     <Section id="trust" title="How the numbers are checked" lede="If usage and the bill disagree, the bill stands and the gap is flagged." tone="ink">
-      <div className="grid gap-5 lg:grid-cols-2">
-        <article className="flex min-w-0 flex-col rounded-3xl bg-white p-6 text-hm-ink md:p-9">
-          <h3 className="text-2xl font-semibold tracking-tight">Usage against the bill, daily</h3>
-          <div className="my-8 grid flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-center md:gap-4 [&>*]:self-center">
-            {["Usage API", "Bill"].map((s, i) => (
-              <div key={s} className={`rounded-2xl px-2 py-8 ${i ? "order-3 bg-hm-ink text-white" : "bg-hm-sand"}`}>
-                <span className="flex justify-center gap-1.5 md:gap-3">
-                  {(["logos:openai-icon", "logos:claude-icon"] as const).map((l) => (
-                    <span key={l} className="grid size-10 place-items-center rounded-full bg-white">
-                      <Logo name={l} className="size-6" />
-                    </span>
-                  ))}
-                </span>
-                <span className="mt-3 block text-lg font-semibold">{s}</span>
-              </div>
-            ))}
-            <div className="order-2">
-              <Equal className="mx-auto size-10 text-hm-red" strokeWidth={3} aria-hidden />
-              <span className="font-semibold">within 2%</span>
-            </div>
-          </div>
-          <p className="mt-auto text-4xl font-semibold tracking-tight md:text-5xl">
-            {n(RECONCILED.match)} of {n(RECONCILED.settled)} agree
+      <div className="grid gap-x-8 gap-y-16 lg:grid-cols-12">
+        <article className="min-w-0 lg:col-span-7">
+          <h3 className="text-lg font-semibold">Usage against the bill, daily</h3>
+          <p className="figure mt-5 text-[clamp(7rem,20vw,21rem)] leading-[0.8]! -ml-[0.03em] whitespace-nowrap">{n(RECONCILED.match)}</p>
+          <p className="display mt-[2.2vw] text-[2.25rem] md:text-[3.5rem]">of {n(RECONCILED.settled)} agree</p>
+          <p className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 text-lg font-semibold">
+            <Pair name="Usage API" />
+            <span className="figure text-[2.25rem]" aria-label="equals">
+              =
+            </span>
+            <Pair name="Bill" />
+            <span className="font-normal">within 2%</span>
           </p>
-          <p className="mt-2">The other {RECONCILED.settled - RECONCILED.match} are errors I planted in the mock history.</p>
+          <p className="mt-3">The other {RECONCILED.settled - RECONCILED.match} are errors I planted in the mock history.</p>
         </article>
 
-        <article className="flex min-w-0 flex-col rounded-3xl bg-white p-6 text-hm-ink md:p-9">
-          <h3 className="text-2xl font-semibold tracking-tight">29 checks after every refresh</h3>
-          <ul className="mt-8 space-y-4">
+        <article className="min-w-0 lg:col-span-5">
+          <h3 className="text-lg font-semibold">29 checks after every refresh</h3>
+          <ul className="mt-5">
             {CHECKS.map((c) => (
-              <li key={c.name} className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-5 gap-y-1.5 sm:grid-cols-[250px_1fr]">
-                <span className="flex flex-wrap gap-1" aria-hidden>
-                  {Array.from({ length: c.n }, (_, i) => (
-                    <span key={i} className="size-3 rounded-full bg-hm-ink" />
-                  ))}
-                </span>
-                <span className="font-medium">
-                  <span className="sr-only">{c.n}: </span>
+              <li key={c.name} className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-baseline gap-x-3 py-2">
+                <span className="figure text-[1.75rem]">{c.n}</span>
+                <span>
                   {c.name}
+                  {/* One square for each check. */}
+                  <span className="mt-1.5 flex gap-1" aria-hidden>
+                    {Array.from({ length: c.n }, (_, i) => (
+                      <span key={i} className="h-2.5 w-4 bg-white" />
+                    ))}
+                  </span>
                 </span>
               </li>
             ))}
           </ul>
-          <p className="mt-auto pt-8">Run with Great Expectations. A failure raises an alarm but does not hold back the dashboard yet.</p>
+          <p className="mt-4 max-w-md leading-snug">Run with Great Expectations. A failure raises an alarm but does not hold back the dashboard yet.</p>
         </article>
       </div>
 
-      <h3 className="mt-20 text-2xl font-semibold tracking-tight md:text-3xl">How a month closes</h3>
-      <ol className="mt-8 grid gap-8 md:grid-cols-3">
+      <h3 className="display h3 mt-20 md:mt-24">How a month closes</h3>
+      {/* Ten days of settling, then frozen. The red mark is a correction that arrives after that. */}
+      <ol className="mt-7 grid gap-y-8 md:grid-cols-3">
         {[
           ["Month ends", "Bills are still settling"],
           ["Day 10", "The month is frozen"],
           ["Later corrections", "Logged beside the frozen number, with an alarm"],
-        ].map(([t, d]) => (
+        ].map(([t, d], i) => (
           <li key={t}>
-            <span className="block text-xl font-semibold">{t}</span>
-            {d}
+            <span className="relative flex h-10 gap-1" aria-hidden>
+              {i === 0 ? Array.from({ length: 10 }, (_, day) => <span key={day} className="grow bg-hm-grey last:md:mr-1" />) : <span className="grow bg-white" />}
+              {i === 2 && <span className="absolute -bottom-2 -top-2 left-0 w-2.5 bg-hm-red" />}
+            </span>
+            <span className="display mt-5 block text-[1.75rem]">{t}</span>
+            <span className="mt-1 block pr-6 leading-snug">{d}</span>
           </li>
         ))}
       </ol>

@@ -8,11 +8,12 @@
     "icons": "node scripts/icons.mjs",
     "build": "tsc -b && vite build",
     "publish": "bun run build && cp dist/index.html ../helias-ai-spend-design.html",
+    "deploy": "bun run publish && aws s3 cp dist/index.html s3://$(pulumi stack output bucket --stack prod --cwd ../infra/infographic)/index.html",
     "lint": "oxlint src",
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^6.0.0",
+    "@fontsource-variable/archivo": "^6.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

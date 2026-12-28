@@ -1,46 +1,94 @@
-import { ArrowRight } from "lucide-react";
 import { useState } from "react";
-import { Logo, type LogoName } from "@/components/logo";
-import { Section, Swipe, Tap } from "@/components/section";
-import { EDGES, TABLES } from "@/data/content";
+import { ChannelLogo, Logo, type LogoName } from "@/components/logo";
+import { Section, Side, Swipe, Tap } from "@/components/section";
+import { CHANNELS, type ChannelId, channel, EDGES, SPELLINGS, TABLES } from "@/data/content";
+import { BILL_LINES } from "@/data/lake";
 import { cn } from "@/lib/utils";
 
 const GRAIN: [string, string][] = [
-  ["Day", "25 Dec"],
+  ["Day", "24 Dec"],
   ["Channel", "Azure"],
   ["Team", "Trend Studio"],
   ["App", "sketch-gen"],
   ["Model", "gpt-4.1-mini"],
   ["Token type", "Input"],
   ["Matched by", "Tag"],
-  ["Billed", "$0.0000128"],
+  ["Billed", "$0.0000767"],
 ];
 
-/** One real line: bronze.azure_costs -> silver.cost_line -> gold.spend_daily, 25 Dec 2026. */
-const STEPS: { logo: LogoName; title: string; value: string; lines: [string, string]; fill: string }[] = [
-  { logo: "logos:azure-icon", title: "Azure's bill says", value: "C$0.0000183", lines: ["“gpt 4.1 mini Inp glbl Tokens”", "32 units"], fill: "bg-[#ead9cb]" },
-  { logo: "logos:aws-s3", title: "Silver translates", value: "÷ 1.4339", lines: ["That day's Canadian dollar rate", "Tag app3102 is sketch-gen, Trend Studio"], fill: "bg-[#e4e4e4]" },
-  { logo: "logos:aws-athena", title: "Gold counts", value: "$0.0000128", lines: ["32 input tokens of gpt-4.1-mini", "One row in spend_daily"], fill: "bg-[#f1e2b4]" },
-];
+const BILL: Record<ChannelId, string> = { openai: "OpenAI's", anthropic: "Anthropic's", gemini: "Google AI Studio's", vertex: "Vertex AI's", "azure-openai": "Azure's", bedrock: "AWS's" };
+const steps = (id: ChannelId): { logo: LogoName; title: string; value: string; lines: [string, string]; fill: string }[] => {
+  const { bill, silver, gold } = BILL_LINES[id];
+  const c = channel(id);
+  return [
+    { logo: c.cloud ?? c.logo, title: `${BILL[id]} bill says`, value: bill.value, lines: [`“${bill.name}”`, bill.amount], fill: "bg-[#ead9cb]" },
+    { logo: "logos:aws-s3", title: "Silver translates", value: silver.value, lines: [silver.why, silver.owner], fill: "bg-[#e4e4e4]" },
+    { logo: "logos:aws-athena", title: "Gold counts", value: gold.value, lines: [gold.what, gold.lines], fill: "bg-[#f1e2b4]" },
+  ];
+};
+
+/** A panel's own colour, cut to a point that reaches into the next panel. */
+function Point({ fill }: { fill: string }) {
+  return (
+    <span
+      className={cn("absolute left-0 top-full z-10 h-5 w-full [clip-path:polygon(0_0,100%_0,50%_100%)] lg:left-full lg:top-0 lg:h-full lg:w-9 lg:[clip-path:polygon(0_0,100%_50%,0_100%)]", fill)}
+      aria-hidden
+    />
+  );
+}
 
 function Journey() {
+  const [sel, setSel] = useState<ChannelId>("azure-openai");
+  const all = CHANNELS.map((c) => ({ id: c.id, steps: steps(c.id) }));
   return (
-    <ol className="grid lg:grid-cols-3">
-      {STEPS.map((s, i) => (
-        <li key={s.title} className={cn("relative p-6 md:p-9", s.fill)}>
-          <h3 className="text-xl font-semibold">{s.title}</h3>
-          <p className="mt-4 text-4xl font-semibold tracking-tight">{s.value}</p>
-          <p className="mt-4">{s.lines[0]}</p>
-          <p>{s.lines[1]}</p>
-          <Logo name={s.logo} className="absolute right-6 top-6 size-9 md:right-9 md:top-8" />
-          {i < 2 && (
-            <span className="absolute -bottom-5 left-1/2 z-10 grid size-10 -translate-x-1/2 place-items-center rounded-full bg-hm-red text-white lg:-right-5 lg:bottom-auto lg:left-auto lg:top-1/2 lg:-translate-y-1/2 lg:translate-x-0" aria-hidden>
-              <ArrowRight className="size-5 rotate-90 lg:rotate-0" />
-            </span>
-          )}
-        </li>
+    <div>
+      <p className="no-print flex items-center gap-3">
+        <Tap /> Click a provider to see a line from its bill.
+      </p>
+      <div role="group" aria-label="Provider" className="mt-5 grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-6 lg:gap-x-0">
+        {CHANNELS.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={sel === c.id}
+            onClick={() => setSel(c.id)}
+            className={cn("flex min-h-16 items-center gap-3.5 border-b-4 text-left font-semibold leading-tight", sel === c.id ? "border-hm-red" : "border-hm-stone hover:border-hm-ink")}
+          >
+            <ChannelLogo logo={c.logo} cloud={c.cloud} className="size-8" />
+            {c.name}
+          </button>
+        ))}
+      </div>
+      <ol className="mt-6 grid lg:grid-cols-3" aria-live="polite">
+        {[0, 1, 2].map((i) => (
+          <li key={i} className={cn("relative grid min-w-0 grid-cols-1", all[0].steps[i].fill)}>
+            {/* All six sit in the same cell, so the tallest one sets the height and nothing moves. */}
+            {all.map(({ id, steps: s }) => (
+              <div key={id} className={cn("px-6 pb-7 pt-6 [grid-area:1/1] md:py-8", i ? "pt-9 lg:pl-16" : "md:pl-8", id !== sel && "invisible")}>
+                <h3 className="flex items-center gap-3 text-lg font-semibold">
+                  <Logo name={s[i].logo} className="size-7" /> {s[i].title}
+                </h3>
+                <p className="figure mt-6 whitespace-nowrap text-[2.75rem] md:text-[3.75rem] lg:text-[2.75rem] xl:text-[3.75rem]">{s[i].value}</p>
+                <p className="mt-5 leading-snug [overflow-wrap:anywhere]">{s[i].lines[0]}</p>
+                <p className="mt-1 leading-snug">{s[i].lines[1]}</p>
+              </div>
+            ))}
+            {i < 2 && <Point fill={all[0].steps[i].fill} />}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** The two spellings meet at one name. */
+function Meet() {
+  return (
+    <svg viewBox="0 0 80 100" preserveAspectRatio="none" className="hidden h-full min-h-20 w-full md:block" aria-hidden>
+      {[25, 75].map((y) => (
+        <path key={y} d={`M0,${y} C44,${y} 36,50 80,50`} fill="none" stroke="#e50010" strokeWidth={2} vectorEffect="non-scaling-stroke" />
       ))}
-    </ol>
+    </svg>
   );
 }
 
@@ -82,7 +130,7 @@ function Schema() {
               [COL.gold, "What leaders ask"],
             ] as const
           ).map(([x, t]) => (
-            <text key={t} x={x} y={22} fontSize={20} fontWeight={650} letterSpacing="-0.02em" fill="#222222">
+            <text key={t} x={x} y={24} fontSize={27} className="svg-title" fill="#222222">
               {t}
             </text>
           ))}
@@ -94,7 +142,7 @@ function Schema() {
             const y2 = e.y + heightOf(b) / 2;
             const mx = (x1 + e.x) / 2;
             const on = sel === a || sel === b;
-            return <path key={a + b} d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${e.x},${y2}`} fill="none" stroke={on ? "#e50010" : "#c9c1b7"} strokeWidth={on ? 3.5 : 2} className={cn("fade", sel && !on && "opacity-20")} />;
+            return <path key={a + b} d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${e.x},${y2}`} fill="none" stroke={on ? "#e50010" : "#a79d92"} strokeWidth={on ? 3 : 1.5} className={cn("fade", sel && !on && "opacity-20")} />;
           })}
           {TABLES.map((t) => {
             const p = pos[t.id];
@@ -107,7 +155,7 @@ function Schema() {
                 role="button"
                 tabIndex={0}
                 aria-pressed={sel === t.id}
-                aria-label={`${t.id}: one row is ${t.row}; key ${t.key}`}
+                aria-label={`${t.id}: one row is ${t.row}. Key: ${t.key}`}
                 onClick={() => setSel(sel === t.id ? null : t.id)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -117,7 +165,7 @@ function Schema() {
                 }}
                 className={cn("fade cursor-pointer", sel && sel !== t.id && !near.has(t.id) && "opacity-25")}
               >
-                <rect x={p.x} y={p.y} width={p.w} height={heightOf(t.id)} rx={4} fill={hero ? "#e50010" : dark ? "#222222" : "#f4f1ec"} />
+                <rect x={p.x} y={p.y} width={p.w} height={heightOf(t.id)} fill={hero ? "#e50010" : dark ? "#222222" : "#f4f1ec"} />
                 <text x={p.x + 18} y={p.y + (t.tier === "gold" ? 34 : 24)} fontSize={17} fontWeight={650} fill={ink}>
                   {t.id}
                 </text>
@@ -145,39 +193,65 @@ function Schema() {
 
 export function DataModel() {
   return (
-    <Section id="model" title="How a bill becomes a row" lede="One real line from Azure's bill.">
+    <Section id="model" title="How a bill becomes a row" lede="One line from each bill. OpenAI's is mock, the rest are real lines from 24 December 2026.">
       <Journey />
 
-      <h3 className="display mt-24 text-3xl md:text-5xl">How the tables connect</h3>
-      <p className="mt-4 max-w-3xl text-lg">Teams, apps and accounts carry dates, so a reorg does not change past months.</p>
-      <div className="mt-8">
+      <div className="mt-20 grid gap-x-8 gap-y-3 md:mt-28 lg:grid-cols-12 lg:items-end">
+        <h3 className="display h3 lg:col-span-8">How the tables connect</h3>
+        <p className="max-w-md leading-snug lg:col-span-4">Teams, apps and accounts carry dates, so a reorg does not change past months.</p>
+      </div>
+      <div className="mt-6">
         <Schema />
       </div>
-      <p className="mt-6">These six gold tables are keyed by grain_key. Four more watch the pipeline: month_close, restatements, dq_results and pipeline_health.</p>
+      <p className="mt-5 text-[15px]">These six gold tables are keyed by grain_key. Four more watch the pipeline: month_close, restatements, dq_results and pipeline_health.</p>
 
-      <h3 className="display mt-24 text-3xl md:text-5xl">One row of spend_daily</h3>
-      <dl className="mt-8 grid grid-cols-2 gap-y-6 rounded-2xl bg-hm-sand p-6 sm:grid-cols-4 lg:grid-cols-8">
+      <Side title="Same model, different names" note="dim_model gives each model one name, so I can compare its price across channels.">
+        <ul className="border-t-2 border-hm-ink">
+          {SPELLINGS.map((s) => (
+            <li key={s.model} className="grid items-center gap-x-6 gap-y-3 border-b border-hm-stone py-4 md:grid-cols-[1.35fr_5rem_1fr]">
+              <ul className="space-y-3">
+                {s.bills.map(([id, name]) => {
+                  const c = channel(id);
+                  return (
+                    <li key={id} className="flex min-h-12 items-center gap-5 leading-snug">
+                      <ChannelLogo logo={c.logo} cloud={c.cloud} className="size-8" title={c.name} />
+                      <span className="[overflow-wrap:anywhere]">{name}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <Meet />
+              <p className="display text-[2.25rem] md:text-[2.25rem]">{s.model}</p>
+            </li>
+          ))}
+        </ul>
+      </Side>
+
+      <h3 className="display h3 mt-20 md:mt-24">One row of spend_daily</h3>
+      <dl className="mt-6 grid grid-cols-2 gap-x-6 border-y-2 border-hm-ink sm:grid-cols-4 xl:grid-cols-8">
         {GRAIN.map(([label, v]) => (
-          <div key={label}>
+          <div key={label} className="py-4">
             <dt className="text-[15px]">{label}</dt>
-            <dd className="mt-1 font-semibold leading-tight">{v}</dd>
+            <dd className="display mt-2 text-[1.75rem]">{v}</dd>
           </div>
         ))}
       </dl>
-      <h4 className="mt-14 text-2xl font-semibold tracking-tight">Why one row per day</h4>
-      <ul className="mt-5 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+      <h4 className="mt-12 text-lg font-semibold">Why one row per day</h4>
+      {/* Coarse to fine, left to right, on one line. */}
+      <ol className="mt-4 grid gap-y-6 sm:grid-cols-4">
         {[
-          ["Day", "The finest detail all six bills share"],
           ["Month", "Hides the day a cost jumped"],
+          ["Day", "The finest detail all six bills share"],
           ["Hour", "OpenAI and Azure bill by day"],
           ["Request", "No provider bills per request"],
-        ].map(([t, d], i) => (
-          <li key={t} className={i ? undefined : "text-hm-red"}>
-            <span className="block text-xl font-semibold">{t}</span>
-            {d}
+        ].map(([t, d]) => (
+          <li key={t} className="relative border-t-2 border-hm-ink pr-6 pt-5">
+            <span className={cn("absolute left-0 top-[-1px] -translate-y-1/2", t === "Day" ? "size-5 bg-hm-red" : "h-4 w-0.5 bg-hm-ink")} aria-hidden />
+            <span className={cn("display block text-[1.75rem]", t === "Day" && "text-hm-red")}>{t}</span>
+            <span className="mt-1 block leading-snug">{d}</span>
           </li>
         ))}
-      </ul>
+      </ol>
     </Section>
   );
 }

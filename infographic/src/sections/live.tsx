@@ -15,7 +15,7 @@ const STAGES: { logo: LogoName; name: string; src: string; alt: string }[] = [
 export function Live() {
   return (
     <Section id="live" title="Running in AWS today" lede="Captured 25 December 2026." tone="ink">
-      <ul className="grid gap-x-6 gap-y-14 md:grid-cols-2">
+      <ul className="grid gap-x-8 gap-y-12 md:grid-cols-2">
         {STAGES.map((s) => (
           <li key={s.name}>
             <Shot
@@ -23,7 +23,7 @@ export function Live() {
               alt={s.alt}
               title={
                 <>
-                  <Logo name={s.logo} className="size-9" /> {s.name}
+                  <Logo name={s.logo} className="size-8" /> {s.name}
                 </>
               }
               imgClassName="aspect-[2080/1050] object-cover object-top"

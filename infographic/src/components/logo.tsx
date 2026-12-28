@@ -18,3 +18,18 @@ export function Logo({ name, className, title }: { name: LogoName; className?: s
     />
   );
 }
+
+/** A channel's mark: its own logo, and for a cloud product the cloud's logo as a badge on the corner.
+ *  The badge is tinted, or white when the mark sits on sand, so its disc always shows. Too small to read under 32px. */
+export function ChannelLogo({ logo, cloud, onSand, className, title }: { logo: LogoName; cloud?: LogoName; onSand?: boolean; className?: string; title?: string }) {
+  return (
+    <span className={cn("relative block shrink-0", className)} role={title ? "img" : undefined} aria-label={title}>
+      <Logo name={logo} className="size-full" />
+      {cloud && (
+        <span className={cn("absolute -bottom-[26%] -right-[30%] grid size-[68%] place-items-center rounded-full", onSand ? "bg-white" : "bg-[#ebe6df]")}>
+          <Logo name={cloud} className="size-[74%]" />
+        </span>
+      )}
+    </span>
+  );
+}

@@ -1,13 +1,18 @@
-import { Logo } from "@/components/logo";
+import { ChannelLogo, type LogoName } from "@/components/logo";
 import { Section, Swipe } from "@/components/section";
 import { CHANNELS, CONTAINERS, channel } from "@/data/content";
 import { FLOWS, METHODS } from "@/data/lake";
 import icons from "@/data/icons.json";
 
+function Mark({ name, x, y, size }: { name: LogoName; x: number; y: number; size: number }) {
+  const icon = icons[name];
+  return <svg x={x} y={y} width={size} height={size} viewBox={`0 0 ${icon.width} ${icon.height}`} dangerouslySetInnerHTML={{ __html: icon.body }} aria-hidden />;
+}
+
 const TOTAL = FLOWS.reduce((n, f) => n + f.usd, 0);
 const H = 430;
 const GAP = 26;
-const SHADE: Record<string, string> = { key: "#222222", resource: "#6b6560", project: "#968d84", tag: "#bdb3a8", team: "#e50010" };
+const SHADE: Record<string, string> = { key: "#222222", resource: "#6b6560", project: "#968d84", tag: "#b3a99d", team: "#e50010" };
 
 /** Channel -> how its cost was tied to an owner; ribbon thickness is dollars. */
 const LAYOUT = (() => {
@@ -33,15 +38,14 @@ function Sankey() {
         const y2 = right[f.to] + (usedR[f.to] ?? 0);
         usedL[f.from] = (usedL[f.from] ?? 0) + h;
         usedR[f.to] = (usedR[f.to] ?? 0) + h;
-        return <path key={f.from + f.to} d={`M210,${y1} C430,${y1} 430,${y2} 650,${y2} V${y2 + h} C430,${y2 + h} 430,${y1 + h} 210,${y1 + h} Z`} fill={SHADE[f.to]} opacity={f.to === "team" ? 1 : 0.8} />;
+        return <path key={f.from + f.to} d={`M210,${y1} C430,${y1} 430,${y2} 650,${y2} V${y2 + h} C430,${y2 + h} 430,${y1 + h} 210,${y1 + h} Z`} fill={SHADE[f.to]}  />;
       })}
       {order.map((id) => {
         const c = channel(id);
         const mid = left[id] + px(sum("from", id)) / 2;
-        const icon = icons[c.logo];
         return (
           <g key={id}>
-            <svg x={0} y={mid - 14} width={28} height={28} viewBox={`0 0 ${icon.width} ${icon.height}`} dangerouslySetInnerHTML={{ __html: icon.body }} aria-hidden />
+            <Mark name={c.logo} x={0} y={mid - 14} size={28} />
             <text x={40} y={mid + 6} fontSize={17} fontWeight={600} fill="#222222">
               {c.name}
             </text>
@@ -54,7 +58,7 @@ function Sankey() {
         const pct = (v / TOTAL) * 100;
         return (
           <text key={m.id} x={668} y={mid + 8} fontSize={18} fill={m.id === "team" ? "#e50010" : "#222222"}>
-            <tspan fontSize={26} fontWeight={650}>
+            <tspan fontSize={34} className="svg-title">
               {pct < 1 ? pct.toFixed(1) : Math.round(pct)}%
             </tspan>
             <tspan dx={12}>{m.name}</tspan>
@@ -74,46 +78,57 @@ const NAME = [
 
 export function Owners() {
   return (
-    <Section id="owners" title="How spend is tied to teams" lede="Share of spend by how its owner was found, 2025 and 2026. Mostly mock history." tone="paper">
-      <div className="grid items-center gap-14 lg:grid-cols-[1.5fr_1fr]">
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Spend by owner clue">
+    <Section id="owners" title="How spend is tied to teams" lede="Share of spend by how its owner was found, 2025 and 2026. Mostly mock history." tone="sand">
+      <div className="grid gap-x-8 gap-y-14 lg:grid-cols-12">
+        <div className="overflow-x-auto lg:col-span-8 lg:pr-8" tabIndex={0} role="region" aria-label="Spend by owner clue">
           <Swipe />
           <Sankey />
         </div>
-        <div>
-          <h3 className="text-2xl font-semibold tracking-tight">Pulumi sets every name in advance</h3>
-          <div className="mt-6 flex flex-wrap gap-x-1.5 gap-y-4" role="img" aria-label="Key name app2201--care-bot--prod--01: app id, short name, environment, rotation">
-            {NAME.map(([text, label]) => (
-              <span key={text} className="flex flex-col gap-2">
-                <span className="rounded-lg bg-white px-3 py-2 text-xl font-semibold">{text}</span>
-                <span className="text-sm">{label}</span>
-              </span>
-            ))}
-          </div>
-          <table className="mt-10 w-full text-left">
-            <thead>
-              <tr className="text-[15px]">
-                <th className="pb-2 font-medium">
-                  <span className="sr-only">Provider</span>
+        <table className="w-full self-start text-left lg:col-span-4">
+          <thead>
+            <tr className="border-b-2 border-hm-ink text-[15px]">
+              <th className="pb-2">
+                <span className="sr-only">Provider</span>
+              </th>
+              <th className="pb-2 font-normal">A team is a</th>
+              <th className="pb-2 font-normal">An app is a</th>
+            </tr>
+          </thead>
+          <tbody>
+            {CHANNELS.map((c) => (
+              <tr key={c.id} className="border-b border-hm-stone">
+                <th scope="row" className="w-20 py-4">
+                  <ChannelLogo logo={c.logo} cloud={c.cloud} onSand className="size-8" title={c.name} />
                 </th>
-                <th className="pb-2 font-medium">A team is a</th>
-                <th className="pb-2 font-medium">An app is a</th>
+                <td className="py-4 pr-4 text-lg font-semibold">{CONTAINERS[c.id].team}</td>
+                <td className="py-4">{CONTAINERS[c.id].app}</td>
               </tr>
-            </thead>
-            <tbody>
-              {CHANNELS.map((c) => (
-                <tr key={c.id}>
-                  <th scope="row" className="py-1.5">
-                    <Logo name={c.logo} className="size-7" title={c.name} />
-                  </th>
-                  <td className="py-1.5 font-semibold">{CONTAINERS[c.id].team}</td>
-                  <td className="py-1.5">{CONTAINERS[c.id].app}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       </div>
+
+      <h3 className="display h3 mt-20 md:mt-24">Key naming convention</h3>
+      {/* A real key's name, taken apart. */}
+      <div className="mt-6 hidden items-start whitespace-nowrap text-[min(calc((100vw-5rem)/11.8),8.75rem)] md:flex" role="img" aria-label="Key name app2201--care-bot--prod--01: app id, short name, environment, rotation">
+        {NAME.map(([text, label], i) => (
+          <span key={text} className="flex items-start">
+            {i > 0 && <span className="figure text-[#b3a99d]">--</span>}
+            <span className="flex flex-col">
+              <span className="figure">{text}</span>
+              <span className="mt-[0.12em] border-t-4 border-hm-red pt-2 text-base leading-tight lg:text-lg">{label}</span>
+            </span>
+          </span>
+        ))}
+      </div>
+      <dl className="mt-5 border-t-2 border-hm-ink md:hidden">
+        {NAME.map(([text, label]) => (
+          <div key={text} className="flex items-baseline justify-between gap-4 border-b border-hm-stone py-3">
+            <dt className="figure text-[2.25rem]">{text}</dt>
+            <dd>{label}</dd>
+          </div>
+        ))}
+      </dl>
     </Section>
   );
 }
