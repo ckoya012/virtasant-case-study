@@ -11,12 +11,16 @@ SELECT
     json_extract_scalar(labels, '$["app-id"]') AS tag_app_id,
     json_extract_scalar(labels, '$.env') AS tag_env,
     CASE WHEN json_extract_scalar(labels, '$["app-id"]') IS NOT NULL THEN 'request-label' END AS tag_source,
-    coalesce(regexp_extract(sku_description, '(?i)(gemini|gemma|imagen|veo|claude)[ -][0-9.]+( (flash|pro|lite|carbon|ultra|nano|haiku|sonnet|opus))*'), sku_description) AS model_raw,
+    coalesce(regexp_extract(sku_description, '(?i)(gemini|gemma|imagen|veo|claude)[ -][0-9.]+( (flash|pro|lite|carbon|neon|ultra|nano|haiku|sonnet|opus))*'), sku_description) AS model_raw,
     sku_description AS charge_type,
     sku_description AS token_type_raw,
     usage_amount AS usage_quantity,
     usage_unit,
-    CASE WHEN lower(sku_description) LIKE '%token%' THEN usage_amount END AS tokens,
+    -- One unit is one token, though the export calls it a request. Most Vertex SKUs don't say "token"
+    -- ("Gemini 3.8 Flash Global Text Input - Predictions"). Cache storage is billed by the hour.
+    CASE WHEN NOT regexp_like(sku_description, '(?i)storage')
+          AND regexp_like(sku_description, '(?i)token|^(gemini|gemma|claude).*(input|output|caching)')
+         THEN usage_amount END AS tokens,
     coalesce(cost, 0) + coalesce(credits_amount, 0) AS cost,
     coalesce(cost, 0) AS list_cost,  -- before credits (free tier, promotions)
     upper(currency) AS currency,

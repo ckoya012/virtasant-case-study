@@ -1,6 +1,8 @@
 """Change detection, contracts and month arithmetic."""
 
+import re
 from datetime import date
+from importlib import resources
 
 import pyarrow as pa
 import pytest
@@ -61,3 +63,58 @@ def test_restatements_only_for_closed_months_and_once_per_value() -> None:
     small = [current[0] | {"spend_usd": 100.004}]
     assert closing.differences(closed, small, []) == []  # within tolerance
     assert closing.closes_on(date(2026, 12, 1)) == date(2027, 1, 10)
+
+
+def _token_type(name: str) -> str:
+    return next((kind for pattern, kind in medallion.TOKEN_TYPE_RULES if re.search(pattern, name)), "other")
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        # OpenAI token types
+        ("input", "input"), ("total", "input"), ("output", "output"),
+        ("input_cached", "cached_input"), ("input_cache_write_30m", "cache_write"),
+        # AWS usage types
+        ("USE1-MP:USE1_InputTokenCount-Units", "input"),
+        ("USE1-NovaMicro-output-tokens", "output"),
+        ("USE1-MP:USE1_CacheReadInputTokenCount-Units", "cached_input"),
+        ("USE1-MP:USE1_CacheWrite1hInputTokenCount-Units", "cache_write"),
+        # Azure meters
+        ("gpt 4.1 mini Inp glbl Tokens", "input"),
+        ("gpt 4.1 mini Outp glbl Tokens", "output"),
+        ("gpt-4.1-mini-dev-ft opt glbl Tokens", "output"),
+        ("gpt-4o-mini-transcribe-txt-out-dz Tokens", "output"),
+        ("computer-use-inpt-glbl Tokens", "input"),
+        ("gpt img 1.5 in img DZ 1M Tokens", "input"),
+        ("5.1 codex cd inp Gl 1M Tokens", "cached_input"),
+        ("gpt-4o-rt-txt-1217 cchd Inp glbl Tokens", "cached_input"),
+        ("5.6 luna LongCo Cd Wr Std Gl 1M Tokens", "cache_write"),
+        ("56luna LoCo CdWr12h Gl 1M Tokens", "cache_write"),
+        ("gpt-4.1 FT Training global Tokens", "other"),
+        ("text-embedding-3-small-glbl Tokens", "input"),
+        # Google SKUs
+        ("Generate content input token count gemini 3.8 flash text", "input"),
+        ("Gemini 3.8 Flash Global Text Input - Predictions", "input"),
+        ("Gemini 3.8 Flash Global Text Output - Predictions", "output"),
+        ("Gemini 3.8 Flash Global Text Input Caching", "cached_input"),
+        ("Gemini 3.8 Flash Text Input Caching Storage", "other"),
+    ],
+)  # fmt: skip
+def test_token_type_reads_each_providers_billing_names(name: str, kind: str) -> None:
+    assert _token_type(name) == kind
+
+
+def test_google_skus_count_tokens_even_when_the_name_does_not_say_so() -> None:
+    sql = resources.files("helias_collectors").joinpath("sql/silver/cost_gcp.sql").read_text()
+    storage, counted = re.findall(r"regexp_like\(sku_description, '([^']+)'\)", sql)
+
+    def counts(sku: str) -> bool:
+        return not re.search(storage, sku) and bool(re.search(counted, sku))
+
+    assert counts("Gemini 3.8 Flash Global Text Input - Predictions")
+    assert counts("Gemini 3.8 Flash Global Text Output - Predictions")
+    assert counts("Gemini 3.8 Flash Global Text Input Caching")
+    assert counts("Generate content output token count gemini 3.8 flash text")
+    assert not counts("Gemini 3.8 Flash Text Input Caching Storage")
+    assert not counts("Imagen 4 Image Generation")

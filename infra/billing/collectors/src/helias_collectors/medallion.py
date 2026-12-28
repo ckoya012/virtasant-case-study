@@ -84,15 +84,24 @@ VENDOR_SQL: Final = """CASE
     WHEN regexp_like(§, '^(mistral|mixtral|pixtral)') THEN 'mistral'
     ELSE 'other'
 END"""
-TOKEN_TYPE_SQL: Final = """CASE
-    WHEN § IS NULL THEN 'other'
-    WHEN § = 'mixed' THEN 'mixed'
-    WHEN regexp_like(§, '(?i)cache.?(write|creation)') THEN 'cache_write'
-    WHEN regexp_like(§, '(?i)cache') THEN 'cached_input'
-    WHEN regexp_like(§, '(?i)(output|outp\\b|completion)') THEN 'output'
-    WHEN regexp_like(§, '(?i)(input|inp\\b|prompt|total|embedding)') THEN 'input'
-    ELSE 'other'
-END"""  # noqa: S105 - SQL, not a secret
+# Token type from a provider's own billing name, first match wins. Azure shortens its meter names
+# (inp, inpt, in; outp, opt, out; cd, cchd; cd wr), Google writes "Caching". Cache storage is billed
+# by the hour, so it isn't a token type.
+TOKEN_TYPE_RULES: Final = (
+    (r"(?i)storage", "other"),
+    (r"(?i)cache.?(write|creation)|\bcd ?wr", "cache_write"),
+    (r"(?i)cach|\bc{1,3}(h|he)?d\b", "cached_input"),
+    (r"(?i)outp|\bout\b|\bopt\b|completion", "output"),
+    (r"(?i)input|inpt?\b|\bin\b|prompt|total|embedding", "input"),
+)
+TOKEN_TYPE_SQL: Final = "\n".join([
+    "CASE",
+    "    WHEN § IS NULL THEN 'other'",
+    "    WHEN § = 'mixed' THEN 'mixed'",
+    *(f"    WHEN regexp_like(§, '{pattern}') THEN '{kind}'" for pattern, kind in TOKEN_TYPE_RULES),
+    "    ELSE 'other'",
+    "END",
+])  # fmt: skip
 
 
 def _valid(alias: str, day: str) -> str:
