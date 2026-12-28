@@ -268,7 +268,7 @@ export function Logo({
   size?: number
 }) {
   return (
-    // biome-ignore lint/performance/noImgElement: a small static SVG; next/image adds nothing here
+    // oxlint-disable-next-line nextjs/no-img-element -- a small static SVG; next/image adds nothing here
     <img
       src={src}
       alt={label}
@@ -551,7 +551,7 @@ export function Td({
 export function DataTable({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (WCAG 2.1.1)
       tabIndex={0}
       className={cn(
         "scroll-cue -mx-3 overflow-auto rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",

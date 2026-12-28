@@ -168,7 +168,7 @@ function TallImage({ src, alt }: { src: string; alt: string }) {
   return (
     // Starts below the close button, which would otherwise sit on the scrollbar.
     <div className="relative mt-8 min-w-0">
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must be reachable by keyboard */}
+      {/* tabIndex: a scrolling region must be reachable by keyboard */}
       <div
         ref={box}
         tabIndex={0}

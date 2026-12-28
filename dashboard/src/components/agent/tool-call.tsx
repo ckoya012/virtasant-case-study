@@ -66,7 +66,7 @@ export function Sql({
     <CodeBlock size={size}>
       <CodeBlockContent wrap className="max-h-80">
         {lines.map((line, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: lines are positional; the SQL only grows
+          // Index keys: lines are positional; the SQL only grows
           <CodeBlockLine key={i}>{line}</CodeBlockLine>
         ))}
       </CodeBlockContent>
@@ -92,7 +92,7 @@ function Result({ d }: { d: ToolDetails }) {
           </thead>
           <tbody>
             {rows.slice(0, 25).map((r, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: a query's rows are positional
+              // Index keys: a query's rows are positional
               <tr key={i} className="border-t border-border">
                 {r.map((v, j) => (
                   <td

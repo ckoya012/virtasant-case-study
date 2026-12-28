@@ -528,7 +528,7 @@ export function EChart({
   return (
     <div
       className="scroll-cue overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable (WCAG 2.1.1)
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-focusable (WCAG 2.1.1)
       tabIndex={0}
     >
       {chart}

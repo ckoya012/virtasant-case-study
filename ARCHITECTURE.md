@@ -197,7 +197,7 @@ Monitoring & logging: CloudWatch Logs per Lambda (30 days); one JSON summary lin
 
 Infrastructure: Python 3.14 and uv (`cd infra && uv sync`; each Pulumi project has its own venv via `pulumi install`); ruff (strict, generated SDKs excluded) and ty per project. Credentials: `~/.config/virtasant/vendor-keys.env`, AWS profile `helias-deployer`, `az` and `gcloud` logged in.
 
-Dashboard: Bun and Node ≥ 22.12; `bun run typecheck`, `bun run lint` (Biome), `bun run test` (the agent CLI's guardrails and retrieval), `bun run build`.
+Dashboard: Bun and Node ≥ 22.12; `bun run typecheck`, `bun run lint` (oxlint), `bun run test` (the agent CLI's guardrails and retrieval), `bun run build`.
 
 Testing: pytest suites for the library (`infra/lib/tests`) and the collectors (`infra/billing/collectors/tests`: dated dimensions, change detection, contracts, SQL assembly, the Great Expectations suites). GitHub Actions (`.github/workflows/ci.yml`) runs ruff, ty and both suites on every push, with no cloud credentials. [ProseGuard](https://github.com/racetozero/proseguard) checks the docs and the infographic's copy there too. A commit hook formats and lints the code after `uvx prek install`; `just fmt` runs it on every file. In production, the data-quality checks assert the invariants on every refresh.
 

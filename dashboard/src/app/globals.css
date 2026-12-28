@@ -301,7 +301,7 @@
   [data-slot="select-content"],
   [data-slot="tooltip-content"],
   [data-slot="sheet-content"] {
-    /* biome-ignore lint/complexity/noImportantStyles: must beat the animate-in utilities on the element itself */
+    /* !important: must beat the animate-in utilities on the element itself */
     animation: none !important;
   }
   [data-slot="button"]:active:not(:disabled),

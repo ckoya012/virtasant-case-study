@@ -80,7 +80,6 @@ export function ChartSkeleton({
       {legend && (
         <div className="flex flex-wrap gap-4">
           {[64, 72, 56, 80, 60].map((w, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
             <span key={i} className={cn("h-3 rounded-full", ink)} style={{ width: w }} />
           ))}
         </div>
@@ -105,7 +104,6 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
           <div className="flex h-full items-end gap-[3%] px-1">
             {Array.from({ length: bars }, (_, i) => BARS[i % BARS.length] as number).map((h, i) => (
               <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
                 key={i}
                 className={cn("flex-1 rounded-t-xs", ink)}
                 style={{ height: `${h}%` }}
@@ -118,7 +116,6 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
       return (
         <div className="flex h-full flex-col justify-around py-1">
           {Array.from({ length: hrows }, (_, i) => ROWS[i % ROWS.length] as number).map((w, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
             <div key={i} className="flex items-center gap-3">
               <span className={cn("h-2.5 w-20 shrink-0 rounded-full", ink)} />
               <span className={cn("h-3.5 rounded-r-xs", ink)} style={{ width: `${w * 0.8}%` }} />
@@ -180,7 +177,6 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
         <div className="flex h-full gap-3">
           <div className="flex w-20 flex-col justify-around">
             {Array.from({ length: Math.min(hrow, 20) }, (_, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
               <span key={i} className={cn("h-2.5 rounded-full", ink)} />
             ))}
           </div>
@@ -193,7 +189,6 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
           >
             {Array.from({ length: hrow * hcol }, (_, i) => (
               <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
                 key={i}
                 className="rounded-sm bg-foreground/[0.07]"
                 style={{ opacity: 0.45 + ((i * 37) % 11) / 20 }}
@@ -216,7 +211,6 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
             [88, 12, 26],
           ].map(([x, y, r], i) => (
             <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
               key={i}
               className={cn("absolute rounded-full", ink)}
               style={{ left: `${x}%`, top: `${y}%`, width: r, height: r }}
@@ -230,7 +224,6 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
           {[0, 1].map((r) => (
             <div key={r} className="flex h-10 gap-[2px]">
               {Array.from({ length: 60 }, (_, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
                 <span key={i} className={cn("flex-1 rounded-sm", ink)} />
               ))}
             </div>
@@ -294,7 +287,6 @@ function CardSkeleton({
           <div className="flex flex-wrap gap-3">
             {picker && <Bar className="h-9 w-[188px] rounded-full @4xl/card-header:w-[391px]" />}
             {Array.from({ length: actions }, (_, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
               <Bar key={i} className="h-9 w-28 rounded-lg" />
             ))}
           </div>
@@ -310,11 +302,7 @@ function KpisSkeleton({ count }: { count: number }) {
     <div className={cn("kpis", count <= 4 ? "[--kpi:10rem]" : "[--kpi:10rem] sm:[--kpi:12rem]")}>
       <div>
         {Array.from({ length: count }, (_, i) => (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-            key={i}
-            className="kpi"
-          >
+          <div key={i} className="kpi">
             <Bar className="my-1 h-3 w-24" />
             <Bar className="mt-2.5 h-7 w-28" />
             <Bar className="mt-3 mb-1 h-3 w-32" />
@@ -330,15 +318,12 @@ function TableSkeleton({ rows, cols = 4 }: { rows: number; cols?: number }) {
     <div className="flex flex-col">
       <div className="flex h-10 items-center gap-6">
         {Array.from({ length: cols }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
           <Bar key={i} className={cn("h-2.5", i === 0 ? "w-28" : "ml-auto w-14")} />
         ))}
       </div>
       {Array.from({ length: rows }, (_, r) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
         <div key={r} className="flex h-11 items-center gap-6 border-t border-border">
           {Array.from({ length: cols }, (_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
             <Bar key={i} className={cn("h-3", i === 0 ? "w-32" : "ml-auto w-16")} />
           ))}
         </div>
@@ -352,7 +337,6 @@ function ListSkeleton({ rows }: { rows: number }) {
     <div className="flex flex-col">
       {Array.from({ length: rows }, (_, i) => (
         <div
-          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
           key={i}
           className="flex min-h-11 items-center gap-3 border-b border-border py-2 last:border-b-0"
         >
@@ -570,7 +554,6 @@ export function PageSkeleton({ view, title }: { view: string; title: string }) {
         </div>
         <div className="flex flex-col gap-6 px-7">
           {[24, 32, 28, 30, 22, 20, 30, 18, 26, 20, 26, 22].map((w, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
             <Bar key={i} className="h-3" style={{ width: `${w * 4}px` }} />
           ))}
         </div>

@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc", "nextjs", "jsx-a11y"],
+  "ignorePatterns": [
+    "src/components/ui/**",
+    "src/lib/highlighter.tsx",
+    "src/hooks/use-highlighted-code.ts"
+  ],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "jsx-a11y/prefer-tag-over-role": "off"
+  }
+}

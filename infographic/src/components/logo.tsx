@@ -21,7 +21,7 @@ export function Logo({
       role={title ? "img" : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
-      // biome-ignore lint/security/noDangerouslySetInnerHtml: static, bundled Iconify SVG bodies
+      // Safe to inject: static, bundled Iconify SVG bodies
       dangerouslySetInnerHTML={{ __html: icon.body }}
     />
   )
