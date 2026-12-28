@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.14"
+          python-version: '3.14'
           enable-cache: true
       - name: Tools and shared library
         run: uv sync --locked
@@ -82,7 +82,7 @@ jobs:
   prose:
     runs-on: ubuntu-latest
     env:
-      PROSEGUARD_SHA: 6ba419cd06d29c4f0dd4b1ca786b0bec63316d61  # v0.0.1
+      PROSEGUARD_SHA: 6ba419cd06d29c4f0dd4b1ca786b0bec63316d61 # v0.0.1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4

@@ -155,4 +155,4 @@ export const CARD_INFO: Record<string, { what: string; read: string }> = {
     what: "A free pivot over every gold row in the range: up to three row dimensions by one column dimension.",
     read: "Cells are billed spend. Sort by any column and export the result as CSV.",
   },
-};
+}

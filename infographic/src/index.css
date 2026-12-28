@@ -4,184 +4,302 @@
 
 /* Archivo: one family from condensed headlines to diagram labels. Latin only, to keep the file small. */
 @font-face {
-  font-family: 'Archivo Variable';
-  src: url('../node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2') format('woff2');
+  font-family: "Archivo Variable";
+  src: url("../node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2")
+    format("woff2");
   font-weight: 100 900;
   font-stretch: 62% 125%;
   font-display: block;
 }
 
 @theme inline {
-    --color-hm-red: #e50010;
-    --color-hm-ink: #222222;
-    --color-hm-paper: #faf9f8;
-    --color-hm-sand: #f4f1ec;
-    --color-hm-stone: #d6cfc6;
-    --color-hm-grey: #6b6560;
-    --font-heading: var(--font-sans);
-    /* Text in three steps: notes, text, and the sentence beside a heading. */
-    --text-sm: 0.9375rem;
-    --text-sm--line-height: 1.5;
-    --text-base: 1.0625rem;
-    --text-base--line-height: 1.5;
-    --text-lg: 1.25rem;
-    --text-lg--line-height: 1.5;
-    --font-sans: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+  --color-hm-red: #e50010;
+  --color-hm-ink: #222222;
+  --color-hm-paper: #faf9f8;
+  --color-hm-sand: #f4f1ec;
+  --color-hm-stone: #d6cfc6;
+  --color-hm-grey: #6b6560;
+  --font-heading: var(--font-sans);
+  /* Text in three steps: notes, text, and the sentence beside a heading. */
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.5;
+  --font-sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 :root {
-    /* H&M palette: one red accent, near-black type, white and warm off-white surfaces, stone rules. */
-    --background: #ffffff;
-    --foreground: #222222;
-    --card: #ffffff;
-    --card-foreground: #222222;
-    --popover: #ffffff;
-    --popover-foreground: #222222;
-    --primary: #e50010;
-    --primary-foreground: #ffffff;
-    --secondary: #f4f1ec;
-    --secondary-foreground: #222222;
-    --muted: #f4f1ec;
-    --muted-foreground: #6b6560;
-    --accent: #faf9f8;
-    --accent-foreground: #222222;
-    --destructive: #e50010;
-    --border: #d6cfc6;
-    --input: #d6cfc6;
-    --ring: #e50010;
-    --chart-1: #e50010;
-    --chart-2: #222222;
-    --chart-3: #8c847b;
-    --chart-4: #bdb5aa;
-    --chart-5: #e3ddd5;
-    --radius: 0rem;
-    --sidebar: #faf9f8;
-    --sidebar-foreground: #222222;
-    --sidebar-primary: #e50010;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #f4f1ec;
-    --sidebar-accent-foreground: #222222;
-    --sidebar-border: #e3ddd5;
-    --sidebar-ring: #e50010;
+  /* H&M palette: one red accent, near-black type, white and warm off-white surfaces, stone rules. */
+  --background: #ffffff;
+  --foreground: #222222;
+  --card: #ffffff;
+  --card-foreground: #222222;
+  --popover: #ffffff;
+  --popover-foreground: #222222;
+  --primary: #e50010;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f1ec;
+  --secondary-foreground: #222222;
+  --muted: #f4f1ec;
+  --muted-foreground: #6b6560;
+  --accent: #faf9f8;
+  --accent-foreground: #222222;
+  --destructive: #e50010;
+  --border: #d6cfc6;
+  --input: #d6cfc6;
+  --ring: #e50010;
+  --chart-1: #e50010;
+  --chart-2: #222222;
+  --chart-3: #8c847b;
+  --chart-4: #bdb5aa;
+  --chart-5: #e3ddd5;
+  --radius: 0rem;
+  --sidebar: #faf9f8;
+  --sidebar-foreground: #222222;
+  --sidebar-primary: #e50010;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f4f1ec;
+  --sidebar-accent-foreground: #222222;
+  --sidebar-border: #e3ddd5;
+  --sidebar-ring: #e50010;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
   body {
     @apply bg-background text-foreground;
-    }
-  button:not(:disabled), [role="button"]:not(:disabled) {
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
     cursor: pointer;
-    }
+  }
   html {
     @apply font-sans;
-    }
+  }
 }
 @layer base {
-  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
-  body { font-size: 1.0625rem; line-height: 1.5; -webkit-font-smoothing: antialiased; }
-  ::selection { background: #e50010; color: #fff; }
-  :focus-visible { outline: 3px solid #e50010; outline-offset: 3px; }
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 72px;
+  }
+  body {
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: #e50010;
+    color: #fff;
+  }
+  :focus-visible {
+    outline: 3px solid #e50010;
+    outline-offset: 3px;
+  }
   /* Browsers outline a clicked SVG shape too, which reads as still selected. Keyboard focus keeps its ring. */
-  :focus:not(:focus-visible) { outline: none; }
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
 }
 
 @layer components {
-  .wrap { margin-inline: auto; width: 100%; max-width: 1720px; padding-inline: 20px; }
-  @media (min-width: 768px) { .wrap { padding-inline: 32px; } }
-  .display { font-stretch: 76%; font-weight: 700; letter-spacing: -0.012em; word-spacing: 0.05em; line-height: 0.96; text-wrap: balance; }
-  .h2 { font-size: clamp(2.75rem, 5.4vw, 5.75rem); }
-  .h3 { font-size: clamp(2rem, 3.2vw, 3rem); }
-  .h4 { font-size: 1.75rem; }
+  .wrap {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 1720px;
+    padding-inline: 20px;
+  }
+  @media (min-width: 768px) {
+    .wrap {
+      padding-inline: 32px;
+    }
+  }
+  .display {
+    font-stretch: 76%;
+    font-weight: 700;
+    letter-spacing: -0.012em;
+    word-spacing: 0.05em;
+    line-height: 0.96;
+    text-wrap: balance;
+  }
+  .h2 {
+    font-size: clamp(2.75rem, 5.4vw, 5.75rem);
+  }
+  .h3 {
+    font-size: clamp(2rem, 3.2vw, 3rem);
+  }
+  .h4 {
+    font-size: 1.75rem;
+  }
 
   /* The page's rhythm (DESIGN.md): a section, a part inside it, the heading's content, a table's row. */
-  .section { padding-block: 5rem; }
-  .section-body { margin-top: 2.5rem; }
-  .part { margin-top: 5rem; }
-  @media (min-width: 768px) {
-    .section { padding-block: 7rem; }
-    .section-body { margin-top: 3.5rem; }
-    .part { margin-top: 6rem; }
+  .section {
+    padding-block: 5rem;
   }
-  .part-body { margin-top: 1.5rem; }
-  .note { margin-top: 1rem; font-size: 0.9375rem; }
+  .section-body {
+    margin-top: 2.5rem;
+  }
+  .part {
+    margin-top: 5rem;
+  }
+  @media (min-width: 768px) {
+    .section {
+      padding-block: 7rem;
+    }
+    .section-body {
+      margin-top: 3.5rem;
+    }
+    .part {
+      margin-top: 6rem;
+    }
+  }
+  .part-body {
+    margin-top: 1.5rem;
+  }
+  .note {
+    margin-top: 1rem;
+    font-size: 0.9375rem;
+  }
   /* Rules: 2px ink opens a table, 1px stone parts its rows, and nothing closes it. */
-  .table-head { border-bottom: 2px solid var(--color-hm-ink); font-size: 0.9375rem; }
-  .row { border-bottom: 1px solid var(--color-hm-stone); padding-block: 0.875rem; }
-  .row-tall { padding-block: 1.25rem; }
-  .row:last-child { border-bottom: 0; }
-  .figure { font-stretch: 76%; font-weight: 700; letter-spacing: -0.01em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .table-head {
+    border-bottom: 2px solid var(--color-hm-ink);
+    font-size: 0.9375rem;
+  }
+  .row {
+    border-bottom: 1px solid var(--color-hm-stone);
+    padding-block: 0.875rem;
+  }
+  .row-tall {
+    padding-block: 1.25rem;
+  }
+  .row:last-child {
+    border-bottom: 0;
+  }
+  .figure {
+    font-stretch: 76%;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
   /* Labels in the diagrams are placed by hand, so they run a little narrower than the text. */
-  svg text, svg foreignObject { font-stretch: 90%; }
-  svg .svg-title { font-stretch: 78%; font-weight: 700; }
+  svg text,
+  svg foreignObject {
+    font-stretch: 90%;
+  }
+  svg .svg-title {
+    font-stretch: 78%;
+    font-weight: 700;
+  }
   /* One weight of line for every icon. */
-  .lucide { stroke-width: 2.5; }
-  .press { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
-  .press:active { transform: scale(0.985); }
-  .fade { transition: opacity 220ms ease-out; }
+  .lucide {
+    stroke-width: 2.5;
+  }
+  .press {
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .press:active {
+    transform: scale(0.985);
+  }
+  .fade {
+    transition: opacity 220ms ease-out;
+  }
 
   /* macOS hides scrollbars until you scroll. An opened tall screenshot keeps its bar in view. */
-  .scroller::-webkit-scrollbar { width: 10px; }
-  .scroller::-webkit-scrollbar-track { background: #f4f1ec; }
-  .scroller::-webkit-scrollbar-thumb { background: #222222; }
+  .scroller::-webkit-scrollbar {
+    width: 10px;
+  }
+  .scroller::-webkit-scrollbar-track {
+    background: #f4f1ec;
+  }
+  .scroller::-webkit-scrollbar-thumb {
+    background: #222222;
+  }
   /* A till receipt: white paper, torn along the bottom, printed top to bottom when the page opens. */
   .receipt {
     background: #fff;
-    mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / 14px 100%;
+    mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / 14px
+      100%;
     animation: print 700ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
   }
 }
-@keyframes print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes print {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
 
 /* Data moving along the architecture's lines. */
-.flow { stroke-dasharray: 0.1 34; animation: flow 2.4s linear infinite; }
-@keyframes flow { to { stroke-dashoffset: -68.2; } }
+.flow {
+  stroke-dasharray: 0.1 34;
+  animation: flow 2.4s linear infinite;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -68.2;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .flow, .receipt { animation: none; }
-  .press:active { transform: none; }
+  html {
+    scroll-behavior: auto;
+  }
+  .flow,
+  .receipt {
+    animation: none;
+  }
+  .press:active {
+    transform: none;
+  }
 }
 @media print {
-  .no-print { display: none !important; }
-  section { break-inside: avoid-page; }
+  .no-print {
+    display: none !important;
+  }
+  section {
+    break-inside: avoid-page;
+  }
 }

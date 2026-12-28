@@ -18,14 +18,14 @@ bun run deploy     # publish, then upload to S3: https://dekptgkkdjl12.cloudfron
 
 Where the content comes from:
 
-| File | Holds |
-|---|---|
-| `src/sections/architecture.tsx` | the end-to-end diagram, drawn from the Pulumi components; update it when a collector, table tier or stack changes |
-| `src/data/content.ts` | sources, functions, tables and keys, team containers, checks, decisions; the acronym rule is at the top |
-| `src/data/lake.ts` | figures read from the live lake through Athena, with the date; mostly mock history, and the page says so |
-| `src/data/cost.ts` | a year of AWS cost by part, with how each figure was worked out; update it when a part is added or the pace changes |
-| `src/data/icons.json` | logos extracted from the Iconify `logos` and `simple-icons` sets by `scripts/icons.mjs` |
-| `src/assets/aws/` | AWS console screenshots, account number masked |
-| `src/assets/dashboard/` | dashboard screenshots, taken against the live lake |
+| File                            | Holds                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `src/sections/architecture.tsx` | the end-to-end diagram, drawn from the Pulumi components; update it when a collector, table tier or stack changes   |
+| `src/data/content.ts`           | sources, functions, tables and keys, team containers, checks, decisions; the acronym rule is at the top             |
+| `src/data/lake.ts`              | figures read from the live lake through Athena, with the date; mostly mock history, and the page says so            |
+| `src/data/cost.ts`              | a year of AWS cost by part, with how each figure was worked out; update it when a part is added or the pace changes |
+| `src/data/icons.json`           | logos extracted from the Iconify `logos` and `simple-icons` sets by `scripts/icons.mjs`                             |
+| `src/assets/aws/`               | AWS console screenshots, account number masked                                                                      |
+| `src/assets/dashboard/`         | dashboard screenshots, taken against the live lake                                                                  |
 
 `proseguard check .` from the repo root checks this copy along with the docs.

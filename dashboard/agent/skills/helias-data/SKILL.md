@@ -1,5 +1,4 @@
 ---
-
 name: helias-data
 description: Answer questions about Helias's AI spend, tokens, budgets, models, teams and apps from the billing lake. Use for any question about what was spent, used, priced, owned, forecast or changed, and why.
 compatibility: The helias tools (helias_search, helias_docs, helias_schema, helias_sql, helias_tables) over a DuckDB snapshot of the lake.

@@ -94,18 +94,19 @@ Each makes a team env a native billing boundary (AWS account under an OU, Azure 
 
 **Ingestion (landing + bronze)**, one Lambda per source, all from one container image (Python 3.14 arm64, PyIceberg, pyarrow):
 
-| Lambda | Trigger | Source → bronze |
-|---|---|---|
-| `collect-openai` | 5 min | OpenAI Costs + Usage APIs → `openai_costs`, `openai_usage` |
-| `collect-anthropic` | 5 min | Claude Cost + Usage Admin APIs → `anthropic_cost` (cents, as sent), `anthropic_usage` |
-| `collect-gcp` | 5 min | Cloud Billing detailed exports (one BigQuery dataset per billing account, keyless WIF) → `gcp_billing` |
-| `collect-fx` | hourly | Bank of Canada daily rates → `fx_rates` |
-| `load-aws-cur` | S3 event on CUR manifest | CUR 2.0 (native export into landing) → `aws_cur` |
-| `load-azure-focus` | Event Grid webhook | FOCUS Parquet (daily month-to-date + monthly last month) → `azure_costs` |
+| Lambda              | Trigger                  | Source → bronze                                                                                        |
+| ------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `collect-openai`    | 5 min                    | OpenAI Costs + Usage APIs → `openai_costs`, `openai_usage`                                             |
+| `collect-anthropic` | 5 min                    | Claude Cost + Usage Admin APIs → `anthropic_cost` (cents, as sent), `anthropic_usage`                  |
+| `collect-gcp`       | 5 min                    | Cloud Billing detailed exports (one BigQuery dataset per billing account, keyless WIF) → `gcp_billing` |
+| `collect-fx`        | hourly                   | Bank of Canada daily rates → `fx_rates`                                                                |
+| `load-aws-cur`      | S3 event on CUR manifest | CUR 2.0 (native export into landing) → `aws_cur`                                                       |
+| `load-azure-focus`  | Event Grid webhook       | FOCUS Parquet (daily month-to-date + monthly last month) → `azure_costs`                               |
 
 Bronze rules: polling sources re-read 7 whole UTC days, write only changed rows, and delete rows the provider no longer returns in that window (never on an empty read); GCP rows are keyed on content plus occurrence; CUR and Azure replace their billing period per delivery. One run per collector at a time (S3 conditional-write lock), since Iceberg accepts concurrent appends.
 
 **Conforming (silver) and aggregates (gold).** `refresh-medallion` runs every 5 minutes and rebuilds exactly what changed:
+
 - **Incremental by month.** Bronze is partitioned by month (or billing period). The months a source must rebuild are the partitions touched by Iceberg commits since its last processed snapshot, so late corrections to old months are caught and nothing else is rebuilt.
 - **Other triggers.** Months are also rebuilt from the earliest day the dated dimensions change, for FX changes, and for the current month on a new day. Everything is rebuilt only when SQL, rules or contracts change. Explicit restatement: `{"rebuild": {"months": [...], "sources": [...]}}`.
 - **Dated attribution.** Every version of the reference data (registry, scopes, model catalog, keys) is a bronze snapshot. Team env, app and scope mappings carry `valid_from`/`valid_to`, and each line is attributed as of its usage day; gold also carries current attribution. A reorganisation or correction is recorded with `effective_from`, so history changes only by a dated fact and only from its date, never silently.
@@ -142,14 +143,14 @@ Provider originals exactly as received (gzipped API JSON, export Parquet), under
 
 ### 4.2. Lakehouse: S3 Tables `helias-billing` (Iceberg, Parquet + zstd)
 
-| Namespace | Tables | One row is |
-|---|---|---|
-| `bronze` | `openai_costs`, `openai_usage`, `anthropic_cost` (cents, as reported), `anthropic_usage`, `gcp_billing`, `aws_cur`, `azure_costs` (FOCUS 1.0), `fx_rates`; `registry_snapshots` | one provider line as reported (partitioned by month or billing period) plus `raw` / `_row_key` / `_ingested_at` / `_source`; one version of the reference data |
-| `silver` | `cost_line` | one billed line (key `line_id`, partition `usage_month`): attribution as of the usage day, team env, team, department, cost center, env, app, model / vendor / family, token type, tokens, billed and list cost, currency, USD, FX rate date, invoice month, bronze lineage |
-| `silver` | `usage_line` | one usage-API line: uncached / cached / cache-write input, output tokens, requests, same attribution |
-| `silver` | `fx_daily`, `dim_team_env`, `dim_app`, `dim_scope`, `dim_key`, `dim_model` | a currency-day rate; dated reference rows (`valid_from`/`valid_to`) for team envs, apps and scopes; keys (own from/to); the model catalog |
-| `gold` | `spend_daily` | day × channel × team env × app × model × token type × attribution (the central fact; `grain_key`, as-of and `current_*` attribution, billed / list / discount USD) |
-| `gold` | `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily`, `dq_results`, `pipeline_health` | usage per day and app; billed and list $/1M per day, channel and model; team env × month budget vs actual (budget as of the month); usage vs billing API per day and model; one row per expectation per run; freshness per source and collector |
+| Namespace | Tables                                                                                                                                                                          | One row is                                                                                                                                                                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bronze`  | `openai_costs`, `openai_usage`, `anthropic_cost` (cents, as reported), `anthropic_usage`, `gcp_billing`, `aws_cur`, `azure_costs` (FOCUS 1.0), `fx_rates`; `registry_snapshots` | one provider line as reported (partitioned by month or billing period) plus `raw` / `_row_key` / `_ingested_at` / `_source`; one version of the reference data                                                                                                              |
+| `silver`  | `cost_line`                                                                                                                                                                     | one billed line (key `line_id`, partition `usage_month`): attribution as of the usage day, team env, team, department, cost center, env, app, model / vendor / family, token type, tokens, billed and list cost, currency, USD, FX rate date, invoice month, bronze lineage |
+| `silver`  | `usage_line`                                                                                                                                                                    | one usage-API line: uncached / cached / cache-write input, output tokens, requests, same attribution                                                                                                                                                                        |
+| `silver`  | `fx_daily`, `dim_team_env`, `dim_app`, `dim_scope`, `dim_key`, `dim_model`                                                                                                      | a currency-day rate; dated reference rows (`valid_from`/`valid_to`) for team envs, apps and scopes; keys (own from/to); the model catalog                                                                                                                                   |
+| `gold`    | `spend_daily`                                                                                                                                                                   | day × channel × team env × app × model × token type × attribution (the central fact; `grain_key`, as-of and `current_*` attribution, billed / list / discount USD)                                                                                                          |
+| `gold`    | `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily`, `dq_results`, `pipeline_health`                                                               | usage per day and app; billed and list $/1M per day, channel and model; team env × month budget vs actual (budget as of the month); usage vs billing API per day and model; one row per expectation per run; freshness per source and collector                             |
 
 Queried through the Glue federated catalog `s3tablescatalog` (IAM access control) in Athena workgroup `helias-billing`; results in `helias-athena-results-<account>` (30-day expiry). Athena can't create views over S3 Tables, so analysis starting points are saved queries (`helias gold/*`).
 
@@ -163,15 +164,15 @@ Per-app provider keys for the dummy traffic; collector credentials (`collectors/
 
 ## 5. External Integrations / APIs
 
-| Service | Purpose | Integration |
-|---|---|---|
-| OpenAI Admin API (Costs, Usage) | cost and token usage per project/key | REST, admin key |
-| Anthropic Admin API (Cost, Usage reports) | cost and token usage per workspace/key | REST, admin key |
-| Google Cloud Billing export → BigQuery | Gemini and Vertex AI cost with request labels | BigQuery REST, Workload Identity Federation |
-| AWS Data Exports (CUR 2.0) | Bedrock (incl. Marketplace Claude) and all AWS cost | native export to S3, S3 event |
-| Azure Cost Management exports (FOCUS) | Foundry / Azure OpenAI cost per resource and tag | Blob + Event Grid webhook, SAS read |
-| Bank of Canada Valet | daily FX | REST, no auth |
-| LLM inference APIs (six channels) | dummy traffic only | REST with per-app keys |
+| Service                                   | Purpose                                             | Integration                                 |
+| ----------------------------------------- | --------------------------------------------------- | ------------------------------------------- |
+| OpenAI Admin API (Costs, Usage)           | cost and token usage per project/key                | REST, admin key                             |
+| Anthropic Admin API (Cost, Usage reports) | cost and token usage per workspace/key              | REST, admin key                             |
+| Google Cloud Billing export → BigQuery    | Gemini and Vertex AI cost with request labels       | BigQuery REST, Workload Identity Federation |
+| AWS Data Exports (CUR 2.0)                | Bedrock (incl. Marketplace Claude) and all AWS cost | native export to S3, S3 event               |
+| Azure Cost Management exports (FOCUS)     | Foundry / Azure OpenAI cost per resource and tag    | Blob + Event Grid webhook, SAS read         |
+| Bank of Canada Valet                      | daily FX                                            | REST, no auth                               |
+| LLM inference APIs (six channels)         | dummy traffic only                                  | REST with per-app keys                      |
 
 ## 6. Deployment & Infrastructure
 
@@ -196,7 +197,6 @@ Monitoring & logging: CloudWatch Logs per Lambda (30 days); one JSON summary lin
 
 Infrastructure: Python 3.14 and uv (`cd infra && uv sync`; each Pulumi project has its own venv via `pulumi install`); ruff (strict, generated SDKs excluded) and ty per project. Credentials: `~/.config/virtasant/vendor-keys.env`, AWS profile `helias-deployer`, `az` and `gcloud` logged in.
 
-
 Dashboard: Bun and Node ≥ 22.12; `bun run typecheck`, `bun run lint` (Biome), `bun run test` (the agent CLI's guardrails and retrieval), `bun run build`.
 
 Testing: pytest suites for the library (`infra/lib/tests`) and the collectors (`infra/billing/collectors/tests`: dated dimensions, change detection, contracts, SQL assembly, the Great Expectations suites). GitHub Actions (`.github/workflows/ci.yml`) runs ruff, ty and both suites on every push, with no cloud credentials. [ProseGuard](https://github.com/racetozero/proseguard) checks the docs and the infographic's copy there too. A commit hook formats and lints the code after `uvx prek install`; `just fmt` runs it on every file. In production, the data-quality checks assert the invariants on every refresh.
@@ -219,7 +219,6 @@ Testing: pytest suites for the library (`infra/lib/tests`) and the collectors (`
 Project name: Helias AI spend visibility (Virtasant case study)
 
 Repository: `virtasant-case-study`
-
 
 Primary contact: Charita Koya
 

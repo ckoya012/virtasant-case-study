@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import type { ReactNode } from "react"
+import { cn } from "@/lib/utils"
 
 /**
  * Loading placeholders that have the shape of what they stand in for: a bar chart's skeleton is
@@ -9,48 +9,56 @@ import { cn } from "@/lib/utils";
  */
 
 export type ChartKind =
-  "bar" | "hbar" | "line" | "area" | "pie" | "treemap" | "heatmap" | "scatter" | "strip";
+  | "bar"
+  | "hbar"
+  | "line"
+  | "area"
+  | "pie"
+  | "treemap"
+  | "heatmap"
+  | "scatter"
+  | "strip"
 
-const pulse = "animate-pulse motion-reduce:animate-none";
-const ink = "bg-foreground/[0.07]";
+const pulse = "animate-pulse motion-reduce:animate-none"
+const ink = "bg-foreground/[0.07]"
 
 /** How many rows and columns a chart draws (its category axes), so its skeleton has the same rhythm. */
-export type ChartShape = { rows?: number; cols?: number };
+export type ChartShape = { rows?: number; cols?: number }
 export function chartShapeOf(option: Record<string, unknown>): ChartShape {
   const n = (axis: unknown) => {
-    const a = (Array.isArray(axis) ? axis[0] : axis) as { data?: unknown[] } | undefined;
-    return Array.isArray(a?.data) ? a.data.length : undefined;
-  };
-  return { rows: n(option.yAxis), cols: n(option.xAxis) };
+    const a = (Array.isArray(axis) ? axis[0] : axis) as { data?: unknown[] } | undefined
+    return Array.isArray(a?.data) ? a.data.length : undefined
+  }
+  return { rows: n(option.yAxis), cols: n(option.xAxis) }
 }
 
 /** The kind of chart an ECharts option draws, from its first series and axes. */
 export function chartKindOf(option: Record<string, unknown>): ChartKind {
   const series = (Array.isArray(option.series) ? option.series : [option.series]) as
     | { type?: string; areaStyle?: unknown }[]
-    | undefined;
-  const first = series?.[0];
-  const y = option.yAxis as { type?: string } | undefined;
+    | undefined
+  const first = series?.[0]
+  const y = option.yAxis as { type?: string } | undefined
   switch (first?.type) {
     case "pie":
-      return "pie";
+      return "pie"
     case "treemap":
-      return "treemap";
+      return "treemap"
     case "heatmap":
-      return "heatmap";
+      return "heatmap"
     case "scatter":
-      return "scatter";
+      return "scatter"
     case "line":
-      return first.areaStyle ? "area" : "line";
+      return first.areaStyle ? "area" : "line"
     case "bar":
-      return !Array.isArray(y) && y?.type === "category" ? "hbar" : "bar";
+      return !Array.isArray(y) && y?.type === "category" ? "hbar" : "bar"
     default:
-      return "bar";
+      return "bar"
   }
 }
 
-const BARS = [42, 58, 51, 66, 47, 72, 63, 80, 55, 69, 76, 61, 84, 70, 88, 64, 78, 92, 73, 85];
-const ROWS = [92, 78, 70, 61, 55, 47, 40, 34, 27, 21, 16, 12];
+const BARS = [42, 58, 51, 66, 47, 72, 63, 80, 55, 69, 76, 61, 84, 70, 88, 64, 78, 92, 73, 85]
+const ROWS = [92, 78, 70, 61, 55, 47, 40, 34, 27, 21, 16, 12]
 
 /** One chart's placeholder, `height` tall like the chart, with its legend row when it has one. */
 export function ChartSkeleton({
@@ -60,12 +68,12 @@ export function ChartSkeleton({
   shape: dims = {},
   className,
 }: {
-  kind: ChartKind;
-  height: number;
-  legend?: boolean;
+  kind: ChartKind
+  height: number
+  legend?: boolean
   /** Rows and columns of the real chart, when known (chartShapeOf). */
-  shape?: ChartShape;
-  className?: string;
+  shape?: ChartShape
+  className?: string
 }) {
   return (
     <div aria-hidden className={cn("flex flex-col gap-3", pulse, className)} style={{ height }}>
@@ -79,29 +87,33 @@ export function ChartSkeleton({
       )}
       <div className="relative min-h-0 flex-1">{shape(kind, dims)}</div>
     </div>
-  );
+  )
 }
 
 const clamp = (v: number | undefined, lo: number, hi: number, fallback: number) =>
-  v === undefined ? fallback : Math.max(lo, Math.min(hi, v));
+  v === undefined ? fallback : Math.max(lo, Math.min(hi, v))
 
 function shape(kind: ChartKind, dims: ChartShape): ReactNode {
-  const bars = clamp(dims.cols, 4, 40, BARS.length);
-  const hrows = clamp(dims.rows, 2, 14, 9);
-  const hrow = clamp(dims.rows, 1, 40, 10);
-  const hcol = clamp(dims.cols, 1, 60, 7);
+  const bars = clamp(dims.cols, 4, 40, BARS.length)
+  const hrows = clamp(dims.rows, 2, 14, 9)
+  const hrow = clamp(dims.rows, 1, 40, 10)
+  const hcol = clamp(dims.cols, 1, 60, 7)
   switch (kind) {
     case "bar":
       return (
         <Axes>
           <div className="flex h-full items-end gap-[3%] px-1">
             {Array.from({ length: bars }, (_, i) => BARS[i % BARS.length] as number).map((h, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-              <span key={i} className={cn("flex-1 rounded-t-xs", ink)} style={{ height: `${h}%` }} />
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+                key={i}
+                className={cn("flex-1 rounded-t-xs", ink)}
+                style={{ height: `${h}%` }}
+              />
             ))}
           </div>
         </Axes>
-      );
+      )
     case "hbar":
       return (
         <div className="flex h-full flex-col justify-around py-1">
@@ -113,7 +125,7 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
             </div>
           ))}
         </div>
-      );
+      )
     case "line":
     case "area":
       return (
@@ -134,15 +146,21 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
             />
           </svg>
         </Axes>
-      );
+      )
     case "pie":
       return (
         <div className="grid h-full place-items-center">
           <svg viewBox="0 0 100 100" className="h-[85%] max-h-full" aria-hidden>
-            <circle cx="50" cy="50" r="34" className="fill-none stroke-foreground/[0.07]" strokeWidth="18" />
+            <circle
+              cx="50"
+              cy="50"
+              r="34"
+              className="fill-none stroke-foreground/[0.07]"
+              strokeWidth="18"
+            />
           </svg>
         </div>
-      );
+      )
     case "treemap":
       return (
         <div className="grid h-full grid-cols-6 grid-rows-4 gap-[3px]">
@@ -155,7 +173,7 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
           <span className={cn("col-span-1 row-span-1 rounded-sm", ink)} />
           <span className={cn("col-span-1 row-span-1 rounded-sm", ink)} />
         </div>
-      );
+      )
     case "heatmap":
       // The real grid: one skeleton row per category row, one cell per column.
       return (
@@ -168,7 +186,10 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
           </div>
           <div
             className="grid flex-1 gap-[3px]"
-            style={{ gridTemplateColumns: `repeat(${hcol}, 1fr)`, gridTemplateRows: `repeat(${hrow}, 1fr)` }}
+            style={{
+              gridTemplateColumns: `repeat(${hcol}, 1fr)`,
+              gridTemplateRows: `repeat(${hrow}, 1fr)`,
+            }}
           >
             {Array.from({ length: hrow * hcol }, (_, i) => (
               <span
@@ -180,7 +201,7 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
             ))}
           </div>
         </div>
-      );
+      )
     case "scatter":
       return (
         <Axes>
@@ -202,7 +223,7 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
             />
           ))}
         </Axes>
-      );
+      )
     case "strip":
       return (
         <div className="flex h-full flex-col justify-center gap-2 pl-16">
@@ -215,7 +236,7 @@ function shape(kind: ChartKind, dims: ChartShape): ReactNode {
             </div>
           ))}
         </div>
-      );
+      )
   }
 }
 
@@ -237,13 +258,13 @@ function Axes({ children }: { children: ReactNode }) {
         </div>
       </div>
     </div>
-  );
+  )
 }
 
 // --- page skeletons: each view's real layout, block for block -----------------------------
 
 function Bar({ className, style }: { className?: string; style?: React.CSSProperties }) {
-  return <span className={cn("block rounded-md", ink, className)} style={style} />;
+  return <span className={cn("block rounded-md", ink, className)} style={style} />
 }
 
 /** A card with its title line (and controls, when the real one has them) over its body. */
@@ -253,11 +274,11 @@ function CardSkeleton({
   picker = false,
   className,
 }: {
-  children: ReactNode;
-  actions?: number;
+  children: ReactNode
+  actions?: number
   /** The first control is a chart picker, which is wider and grows words in a wide card. */
-  picker?: boolean;
-  className?: string;
+  picker?: boolean
+  className?: string
 }) {
   return (
     <div
@@ -281,7 +302,7 @@ function CardSkeleton({
       </div>
       <div>{children}</div>
     </div>
-  );
+  )
 }
 
 function KpisSkeleton({ count }: { count: number }) {
@@ -301,7 +322,7 @@ function KpisSkeleton({ count }: { count: number }) {
         ))}
       </div>
     </div>
-  );
+  )
 }
 
 function TableSkeleton({ rows, cols = 4 }: { rows: number; cols?: number }) {
@@ -323,15 +344,18 @@ function TableSkeleton({ rows, cols = 4 }: { rows: number; cols?: number }) {
         </div>
       ))}
     </div>
-  );
+  )
 }
 
 function ListSkeleton({ rows }: { rows: number }) {
   return (
     <div className="flex flex-col">
       {Array.from({ length: rows }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-        <div key={i} className="flex min-h-11 items-center gap-3 border-b border-border py-2 last:border-b-0">
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+          key={i}
+          className="flex min-h-11 items-center gap-3 border-b border-border py-2 last:border-b-0"
+        >
           <div className="flex flex-1 flex-col gap-1.5">
             <Bar className="h-3 w-36" />
             <Bar className="h-2.5 w-52" />
@@ -340,18 +364,18 @@ function ListSkeleton({ rows }: { rows: number }) {
         </div>
       ))}
     </div>
-  );
+  )
 }
 
 const chart = (kind: ChartKind, height: number, legend = false) => (
   <ChartSkeleton kind={kind} height={height} legend={legend} className="animate-none" />
-);
+)
 const two = (a: ReactNode, b: ReactNode, wide = false) => (
   <div className={cn("view-pair", wide ? "xl:grid-cols-5" : "xl:grid-cols-2")}>
     {a}
     {b}
   </div>
-);
+)
 
 /** Each view's blocks, in order and at their real sizes. */
 const VIEW_SKELETON: Record<string, () => ReactNode> = {
@@ -509,7 +533,7 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
       <Bar className="mx-auto h-[98px] w-full max-w-3xl rounded-2xl" />
     </div>
   ),
-};
+}
 
 /**
  * The page while gold loads: the shell (sidebar, title, toolbar) and the view's own blocks. The
@@ -517,8 +541,10 @@ const VIEW_SKELETON: Record<string, () => ReactNode> = {
  */
 /** One view's own blocks, at their real sizes. */
 const blocksOf = (view: string) => (
-  <div className="view">{(VIEW_SKELETON[view] ?? (VIEW_SKELETON.overview as () => ReactNode))()}</div>
-);
+  <div className="view">
+    {(VIEW_SKELETON[view] ?? (VIEW_SKELETON.overview as () => ReactNode))()}
+  </div>
+)
 
 /** A view that is still loading, inside a dashboard that isn't. */
 export function ViewSkeleton({ view }: { view: string }) {
@@ -526,7 +552,7 @@ export function ViewSkeleton({ view }: { view: string }) {
     <div role="status" aria-busy="true" aria-label="Loading" className={pulse}>
       {blocksOf(view)}
     </div>
-  );
+  )
 }
 
 export function PageSkeleton({ view, title }: { view: string; title: string }) {
@@ -568,5 +594,5 @@ export function PageSkeleton({ view, title }: { view: string; title: string }) {
         <main className="page-x pb-20 pt-8">{blocksOf(view)}</main>
       </div>
     </div>
-  );
+  )
 }

@@ -1,46 +1,68 @@
-"use client";
+"use client"
 
-import { useSearchParams } from "next/navigation";
-import { group, slice, sum } from "@/lib/cube";
-import { channelLabel, monthLabel, pct, usd, usdTick } from "@/lib/format";
-import { DIMENSIONS, type Dimension } from "@/lib/types";
-import { BarCell, Brand, Card, ClickRow, DataTable, Empty, Select, Td, Th, ThAction } from "../blocks";
-import type { ViewProps } from "../dashboard";
-import { CHANNEL_COLOR, EChart, OTHER, PALETTE } from "../echart";
-import { dimLabel, dimValue, GROUPS } from "./common";
+import { useSearchParams } from "next/navigation"
+import { group, slice, sum } from "@/lib/cube"
+import { channelLabel, monthLabel, pct, usd, usdTick } from "@/lib/format"
+import { DIMENSIONS, type Dimension } from "@/lib/types"
+import {
+  BarCell,
+  Brand,
+  Card,
+  ClickRow,
+  DataTable,
+  Empty,
+  Select,
+  Td,
+  Th,
+  ThAction,
+} from "../blocks"
+import type { ViewProps } from "../dashboard"
+import { CHANNEL_COLOR, EChart, OTHER, PALETTE } from "../echart"
+import { dimLabel, dimValue, GROUPS } from "./common"
 
-const COLS = { none: "—", month: "Month", channelType: "Channel type", env: "Env" } as const;
-type Col = keyof typeof COLS;
-const MEASURES = { usd: "Billed spend", list: "List spend", share: "Share of spend" } as const;
-type Measure = keyof typeof MEASURES;
+const COLS = { none: "—", month: "Month", channelType: "Channel type", env: "Env" } as const
+type Col = keyof typeof COLS
+const MEASURES = { usd: "Billed spend", list: "List spend", share: "Share of spend" } as const
+type Measure = keyof typeof MEASURES
 
 export function BreakdownView({ data, filters, win, set, pick }: ViewProps) {
-  const spend = slice(data.spend, win, filters.dims);
-  const total = sum(spend, (r) => r.usd);
-  const rowDim = filters.group;
-  const params = useSearchParams();
-  const col = (params.get("col") ?? "month") as Col;
-  const measure = (params.get("measure") ?? "usd") as Measure;
+  const spend = slice(data.spend, win, filters.dims)
+  const total = sum(spend, (r) => r.usd)
+  const rowDim = filters.group
+  const params = useSearchParams()
+  const col = (params.get("col") ?? "month") as Col
+  const measure = (params.get("measure") ?? "usd") as Measure
   const colKey = (r: (typeof spend)[number]) =>
-    col === "none" ? "Total" : col === "month" ? r.month : String(r[col]);
-  const cols = col === "none" ? ["Total"] : [...new Set(spend.map(colKey))].sort();
+    col === "none" ? "Total" : col === "month" ? r.month : String(r[col])
+  const cols = col === "none" ? ["Total"] : [...new Set(spend.map(colKey))].sort()
   const cells = group(spend, (r) => `${dimLabel(rowDim, r)}|${colKey(r)}`, {
     usd: (r) => r.usd,
     list: (r) => r.listUsd,
-  });
-  const rows = group(spend, (r) => dimLabel(rowDim, r), { usd: (r) => r.usd, list: (r) => r.listUsd });
-  const rawOf = new Map(spend.map((r) => [dimLabel(rowDim, r), dimValue(rowDim, r)]));
-  const sorted = [...rows.entries()].sort((a, b) => b[1].usd - a[1].usd);
+  })
+  const rows = group(spend, (r) => dimLabel(rowDim, r), {
+    usd: (r) => r.usd,
+    list: (r) => r.listUsd,
+  })
+  const rawOf = new Map(spend.map((r) => [dimLabel(rowDim, r), dimValue(rowDim, r)]))
+  const sorted = [...rows.entries()].sort((a, b) => b[1].usd - a[1].usd)
   const value = (c: { usd: number; list: number } | undefined) =>
-    !c ? null : measure === "usd" ? c.usd : measure === "list" ? c.list : total ? c.usd / total : null;
-  const fmt = (v: number | null) => (v === null ? "—" : measure === "share" ? pct(v) : usd(v));
-  const max = Math.max(...sorted.map(([, v]) => v.usd), 1e-12);
+    !c
+      ? null
+      : measure === "usd"
+        ? c.usd
+        : measure === "list"
+          ? c.list
+          : total
+            ? c.usd / total
+            : null
+  const fmt = (v: number | null) => (v === null ? "—" : measure === "share" ? pct(v) : usd(v))
+  const max = Math.max(...sorted.map(([, v]) => v.usd), 1e-12)
 
-  const months = [...new Set(spend.map((r) => r.month))].sort();
+  const months = [...new Set(spend.map((r) => r.month))].sort()
   const ccs = [...group(spend, (r) => r.costCenter, { usd: (r) => r.usd }).entries()]
     .sort((a, b) => b[1].usd - a[1].usd)
-    .map(([k]) => k);
-  const ccMonth = group(spend, (r) => `${r.costCenter}|${r.month}`, { usd: (r) => r.usd });
+    .map(([k]) => k)
+  const ccMonth = group(spend, (r) => `${r.costCenter}|${r.month}`, { usd: (r) => r.usd })
   const ccChart = {
     tooltip: { trigger: "axis", valueFormatter: (v: number) => usd(v) },
     legend: { top: 0, type: "scroll" },
@@ -55,15 +77,19 @@ export function BreakdownView({ data, filters, win, set, pick }: ViewProps) {
       color: PALETTE[i % PALETTE.length],
       data: months.map((m) => ccMonth.get(`${cc}|${m}`)?.usd ?? 0),
     })),
-  };
+  }
   const fams = [...group(spend, (r) => r.family, { usd: (r) => r.usd }).entries()]
     .sort((a, b) => b[1].usd - a[1].usd)
     .slice(0, 12)
-    .map(([k]) => k);
-  const chans = [...new Set(spend.map((r) => r.channel))];
-  const famChan = group(spend, (r) => `${r.family}|${r.channel}`, { usd: (r) => r.usd });
+    .map(([k]) => k)
+  const chans = [...new Set(spend.map((r) => r.channel))]
+  const famChan = group(spend, (r) => `${r.family}|${r.channel}`, { usd: (r) => r.usd })
   const famChart = {
-    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (v: number) => usd(v) },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
+      valueFormatter: (v: number) => usd(v),
+    },
     legend: { top: 0 },
     grid: { left: 0, right: 0, top: 32, bottom: 0, containLabel: true },
     xAxis: { type: "value", axisLabel: { formatter: usdTick } },
@@ -75,9 +101,9 @@ export function BreakdownView({ data, filters, win, set, pick }: ViewProps) {
       color: CHANNEL_COLOR[c] ?? OTHER,
       data: [...fams].reverse().map((f) => famChan.get(`${f}|${c}`)?.usd ?? 0),
     })),
-  };
+  }
 
-  const replaceParam = (k: string, v: string) => set(k, v);
+  const replaceParam = (k: string, v: string) => set(k, v)
   return (
     <div className="view">
       <Card
@@ -89,7 +115,12 @@ export function BreakdownView({ data, filters, win, set, pick }: ViewProps) {
             <Select<Dimension>
               label="Rows"
               value={rowDim}
-              options={Object.fromEntries(GROUPS.map((g) => [g, DIMENSIONS[g]])) as Record<Dimension, string>}
+              options={
+                Object.fromEntries(GROUPS.map((g) => [g, DIMENSIONS[g]])) as Record<
+                  Dimension,
+                  string
+                >
+              }
               onChange={(v) => set("group", v)}
             />
             <Select<Col>
@@ -168,5 +199,5 @@ export function BreakdownView({ data, filters, win, set, pick }: ViewProps) {
         </Card>
       </div>
     </div>
-  );
+  )
 }

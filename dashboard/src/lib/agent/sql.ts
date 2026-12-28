@@ -1,4 +1,4 @@
-import { duckdb, formatDialect } from "sql-formatter";
+import { duckdb, formatDialect } from "sql-formatter"
 
 /**
  * The agent's SQL as people read it: one clause per line, indented, keywords upper case and
@@ -14,8 +14,8 @@ export function prettySql(sql: string): string {
       dataTypeCase: "upper",
       functionCase: "lower",
       tabWidth: 2,
-    });
+    })
   } catch {
-    return sql;
+    return sql
   }
 }

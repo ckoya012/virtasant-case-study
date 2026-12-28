@@ -1,42 +1,44 @@
-"use client";
+"use client"
 
-import { useSearchParams } from "next/navigation";
-import { logoHtml, vendorLabel } from "@/lib/brands";
-import { slice } from "@/lib/cube";
-import { channelLabel, num, pct, perM, usd, usdTick } from "@/lib/format";
-import { Brand, Card, Empty, RowButton, Segmented } from "../blocks";
-import type { ViewProps } from "../dashboard";
-import { CHANNEL_COLOR, EChart, INK, OTHER, RAMP, SURFACE, VENDOR_COLOR } from "../echart";
-import { prices, savings } from "./common";
+import { useSearchParams } from "next/navigation"
+import { logoHtml, vendorLabel } from "@/lib/brands"
+import { slice } from "@/lib/cube"
+import { channelLabel, num, pct, perM, usd, usdTick } from "@/lib/format"
+import { Brand, Card, Empty, RowButton, Segmented } from "../blocks"
+import type { ViewProps } from "../dashboard"
+import { CHANNEL_COLOR, EChart, INK, OTHER, RAMP, SURFACE, VENDOR_COLOR } from "../echart"
+import { prices, savings } from "./common"
 
 export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
-  const wanted = useSearchParams().get("basis") === "list" ? "list" : "billed";
-  const unit = slice(data.unit, win, filters.dims);
-  const orgFiltered = (["department", "team", "costCenter", "app", "env", "attribution"] as const).some(
-    (d) => filters.dims[d]?.length,
-  );
+  const wanted = useSearchParams().get("basis") === "list" ? "list" : "billed"
+  const unit = slice(data.unit, win, filters.dims)
+  const orgFiltered = (
+    ["department", "team", "costCenter", "app", "env", "attribution"] as const
+  ).some((d) => filters.dims[d]?.length)
   // Billed is below list only where a discount, commitment or credit applied. With none in the
   // slice the basis toggle would change nothing, so it is hidden (and billed is shown).
-  const billed = unit.reduce((s, r) => s + r.usd, 0);
-  const discount = unit.reduce((s, r) => s + r.listUsd, 0) - billed;
-  const sameBasis = Math.abs(discount) < Math.max(0.01, billed * 0.0005);
-  const basis = sameBasis ? "billed" : wanted;
-  const priced = prices(unit, basis === "list");
+  const billed = unit.reduce((s, r) => s + r.usd, 0)
+  const discount = unit.reduce((s, r) => s + r.listUsd, 0) - billed
+  const sameBasis = Math.abs(discount) < Math.max(0.01, billed * 0.0005)
+  const basis = sameBasis ? "billed" : wanted
+  const priced = prices(unit, basis === "list")
   const models = [...new Set(priced.map((p) => p.model))].sort(
     (a, b) =>
       priced.filter((p) => p.model === b).reduce((s, p) => s + p.usd, 0) -
       priced.filter((p) => p.model === a).reduce((s, p) => s + p.usd, 0),
-  );
-  const channels = [...new Set(priced.map((p) => p.channel))].sort();
-  const max = Math.max(0.01, ...priced.map((p) => p.perM ?? 0));
+  )
+  const channels = [...new Set(priced.map((p) => p.channel))].sort()
+  const max = Math.max(0.01, ...priced.map((p) => p.perM ?? 0))
   const heat = {
     tooltip: {
       confine: true,
       formatter: (p: { data: [number, number, number] }) => {
-        const c = priced.find((x) => x.channel === channels[p.data[0]] && x.model === models[p.data[1]]);
+        const c = priced.find(
+          (x) => x.channel === channels[p.data[0]] && x.model === models[p.data[1]],
+        )
         return c
           ? `<b>${c.model}</b> via ${logoHtml(c.channel)}${channelLabel(c.channel)}<br/>${perM(c.perM)} per 1M tokens<br/>${num(c.tokens)} tokens · ${usd(c.usd)}`
-          : "";
+          : ""
       },
     },
     grid: { left: 0, right: 0, top: 0, bottom: 48, containLabel: true },
@@ -74,9 +76,11 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
         itemStyle: { borderColor: SURFACE, borderWidth: 2, borderRadius: 4 },
       },
     ],
-  };
-  const multi = models.filter((m) => priced.filter((p) => p.model === m).length > 1);
-  const compared = channels.filter((c) => priced.some((p) => p.channel === c && multi.includes(p.model)));
+  }
+  const multi = models.filter((m) => priced.filter((p) => p.model === m).length > 1)
+  const compared = channels.filter((c) =>
+    priced.some((p) => p.channel === c && multi.includes(p.model)),
+  )
   const compare = {
     tooltip: {
       confine: true,
@@ -105,20 +109,20 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
       color: CHANNEL_COLOR[c] ?? OTHER,
       data: multi.map((m) => priced.find((p) => p.model === m && p.channel === c)?.perM ?? null),
     })),
-  };
-  const save = savings(priced);
-  const scatterData = unit.filter((r) => r.inputPerM && r.outputPerM);
-  const byPair = new Map<string, { input: number; output: number; usd: number; vendor: string }>();
-  for (const r of scatterData) {
-    const k = `${r.model} · ${channelLabel(r.channel)}`;
-    const a = byPair.get(k) ?? { input: 0, output: 0, usd: 0, vendor: r.vendor };
-    a.input = r.inputPerM ?? a.input;
-    a.output = r.outputPerM ?? a.output;
-    a.usd += r.usd;
-    byPair.set(k, a);
   }
-  const maxUsd = Math.max(1e-9, ...[...byPair.values()].map((v) => v.usd));
-  const vendors = [...new Set([...byPair.values()].map((v) => v.vendor))].sort();
+  const save = savings(priced)
+  const scatterData = unit.filter((r) => r.inputPerM && r.outputPerM)
+  const byPair = new Map<string, { input: number; output: number; usd: number; vendor: string }>()
+  for (const r of scatterData) {
+    const k = `${r.model} · ${channelLabel(r.channel)}`
+    const a = byPair.get(k) ?? { input: 0, output: 0, usd: 0, vendor: r.vendor }
+    a.input = r.inputPerM ?? a.input
+    a.output = r.outputPerM ?? a.output
+    a.usd += r.usd
+    byPair.set(k, a)
+  }
+  const maxUsd = Math.max(1e-9, ...[...byPair.values()].map((v) => v.usd))
+  const vendors = [...new Set([...byPair.values()].map((v) => v.vendor))].sort()
   const scatter = {
     tooltip: {
       formatter: (p: { data: { name: string; value: number[] } }) =>
@@ -161,14 +165,14 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
         .filter(([, v]) => v.vendor === vendor)
         .map(([name, v]) => ({ name, value: [v.input, v.output, v.usd] })),
     })),
-  };
+  }
 
   return (
     <div className="view">
       {orgFiltered && (
         <p role="note" className="rounded-lg bg-warn-bg px-4 py-3 text-[14px] text-warn">
-          Prices are per channel and model across all teams: team, app and attribution filters don't narrow
-          this view.
+          Prices are per channel and model across all teams: team, app and attribution filters don't
+          narrow this view.
         </p>
       )}
       {/* Only when there's a difference to show: in this data billed usually equals list. */}
@@ -199,8 +203,8 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
               label="Price per million tokens by model and channel"
               onClick={(p) => {
                 // A heatmap cell is named after its column: its model is the row it sits in.
-                const model = models[(p.value as number[] | undefined)?.[1] ?? -1];
-                if (model) pick({ model });
+                const model = models[(p.value as number[] | undefined)?.[1] ?? -1]
+                if (model) pick({ model })
               }}
             />
           ) : (
@@ -261,12 +265,16 @@ export function ChannelsView({ data, filters, win, set, pick }: ViewProps) {
           id="ch-scatter"
         >
           {byPair.size ? (
-            <EChart option={scatter} height={300} label="Input against output price per model and channel" />
+            <EChart
+              option={scatter}
+              height={300}
+              label="Input against output price per model and channel"
+            />
           ) : (
             <Empty>No split input/output pricing</Empty>
           )}
         </Card>
       </div>
     </div>
-  );
+  )
 }

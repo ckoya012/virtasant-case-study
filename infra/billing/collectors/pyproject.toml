@@ -4,11 +4,11 @@ version = "0.1.0"
 description = "Lambdas that pull provider billing data into the Helias raw zone (S3 Tables, Iceberg)"
 requires-python = ">=3.14,<3.15"
 dependencies = [
-    "pyiceberg[pyarrow,pyiceberg-core]>=0.12,<0.13",  # pyiceberg-core: writes to transform partitions
-    "boto3>=1.40",
-    "google-auth[requests]>=2.40",  # Workload Identity Federation to read the GCP billing export
-    "requests>=2.32",  # Azure Blob downloads (SAS)
-    "great-expectations>=1.25,<2",  # data-quality checks after each medallion refresh (quality.py)
+  "pyiceberg[pyarrow,pyiceberg-core]>=0.12,<0.13", # pyiceberg-core: writes to transform partitions
+  "boto3>=1.40",
+  "google-auth[requests]>=2.40", # Workload Identity Federation to read the GCP billing export
+  "requests>=2.32", # Azure Blob downloads (SAS)
+  "great-expectations>=1.25,<2", # data-quality checks after each medallion refresh (quality.py)
 ]
 
 [build-system]

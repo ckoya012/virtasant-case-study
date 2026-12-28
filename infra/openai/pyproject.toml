@@ -2,11 +2,7 @@
 name = "helias-openai"
 version = "0.1.0"
 requires-python = ">=3.14,<3.15"
-dependencies = [
-    "pulumi>=3.0.0,<4.0.0",
-    "pulumi-openai",
-    "helias-infra",
-]
+dependencies = ["pulumi>=3.0.0,<4.0.0", "pulumi-openai", "helias-infra"]
 
 [tool.uv]
 package = false

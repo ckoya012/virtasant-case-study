@@ -1,4 +1,11 @@
-import { BarChart, HeatmapChart, LineChart, PieChart, ScatterChart, TreemapChart } from "echarts/charts";
+import {
+  BarChart,
+  HeatmapChart,
+  LineChart,
+  PieChart,
+  ScatterChart,
+  TreemapChart,
+} from "echarts/charts"
 import {
   DataZoomComponent,
   GridComponent,
@@ -6,9 +13,9 @@ import {
   MarkLineComponent,
   TooltipComponent,
   VisualMapComponent,
-} from "echarts/components";
-import * as echarts from "echarts/core";
-import { CanvasRenderer } from "echarts/renderers";
+} from "echarts/components"
+import * as echarts from "echarts/core"
+import { CanvasRenderer } from "echarts/renderers"
 
 /** ECharts with only what the charts use. Loaded apart from the page, by echart.tsx alone. */
 echarts.use([
@@ -25,6 +32,6 @@ echarts.use([
   TooltipComponent,
   VisualMapComponent,
   CanvasRenderer,
-]);
+])
 
-export const { init, registerTheme } = echarts;
+export const { init, registerTheme } = echarts

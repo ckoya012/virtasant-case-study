@@ -13,7 +13,7 @@ packages:
     version: 3.32.2
     parameters:
       - costmanagement
-      - "2025-03-01"
+      - '2025-03-01'
 
 backend:
   url: s3://helias-pulumi-state-97025737?region=us-east-1&awssdk=v2&profile=helias-deployer

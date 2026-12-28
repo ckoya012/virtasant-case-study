@@ -37,6 +37,7 @@ SELECT round(sum(prev_spend_usd), 2) AS prev, round(sum(volume_usd), 2) AS volum
        round(sum(spend_usd), 2) AS now
 FROM gold.spend_monthly WHERE usage_month = DATE '2026-11-01';
 ```
+
 Group by model or app to name what drove each part.
 
 ## Budgets: who is over

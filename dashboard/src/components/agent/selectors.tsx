@@ -1,8 +1,8 @@
-"use client";
+"use client"
 
-import { ChevronDownIcon } from "lucide-react";
-import { Fragment } from "react";
-import { Button } from "@/components/ui/button";
+import { ChevronDownIcon } from "lucide-react"
+import { Fragment } from "react"
+import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +12,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/ui/dropdown-menu"
 import {
   EFFORTS,
   type Effort,
@@ -22,19 +22,30 @@ import {
   type ModelId,
   PROVIDERS,
   type ProviderId,
-} from "@/lib/agent/catalog";
-import { Logo } from "../blocks";
+} from "@/lib/agent/catalog"
+import { Logo } from "../blocks"
 
 const trigger =
-  "h-9 gap-2 rounded-lg border-input bg-card px-3 text-[14px] font-medium hover:border-foreground hover:bg-card";
+  "h-9 gap-2 rounded-lg border-input bg-card px-3 text-[14px] font-medium hover:border-foreground hover:bg-card"
 
 /** Model Selector (AI Elements): the harness that runs the agent. */
-export function HarnessSelector({ value, onChange }: { value: HarnessId; onChange: (v: HarnessId) => void }) {
-  const current = HARNESSES.find((h) => h.id === value) ?? HARNESSES[0];
+export function HarnessSelector({
+  value,
+  onChange,
+}: {
+  value: HarnessId
+  onChange: (v: HarnessId) => void
+}) {
+  const current = HARNESSES.find((h) => h.id === value) ?? HARNESSES[0]
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className={trigger} aria-label={`Harness: ${current.name}`}>
+        <Button
+          variant="outline"
+          size="sm"
+          className={trigger}
+          aria-label={`Harness: ${current.name}`}
+        >
           <Logo src={current.logo} label="" />
           {current.name}
           <ChevronDownIcon className="text-muted-foreground" aria-hidden />
@@ -57,7 +68,7 @@ export function HarnessSelector({ value, onChange }: { value: HarnessId; onChang
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
+  )
 }
 
 /** Model Selector (AI Elements): the model, grouped by provider, each with its logo. */
@@ -66,17 +77,22 @@ export function ModelSelector({
   onChange,
   providers,
 }: {
-  value: ModelId;
-  onChange: (v: ModelId) => void;
+  value: ModelId
+  onChange: (v: ModelId) => void
   /** Providers without a key on this deployment are listed but can't be picked. */
-  providers: Record<ProviderId, boolean>;
+  providers: Record<ProviderId, boolean>
 }) {
-  const current = MODELS.find((m) => m.id === value) ?? MODELS[0];
-  const vendors = Object.keys(PROVIDERS) as ProviderId[];
+  const current = MODELS.find((m) => m.id === value) ?? MODELS[0]
+  const vendors = Object.keys(PROVIDERS) as ProviderId[]
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className={trigger} aria-label={`Model: ${current.name}`}>
+        <Button
+          variant="outline"
+          size="sm"
+          className={trigger}
+          aria-label={`Model: ${current.name}`}
+        >
           <Logo src={PROVIDERS[current.provider].logo} label="" />
           {current.name}
           <ChevronDownIcon className="text-muted-foreground" aria-hidden />
@@ -91,10 +107,17 @@ export function ModelSelector({
                 <DropdownMenuLabel className="flex items-center gap-2">
                   <Logo src={PROVIDERS[p].logo} label="" />
                   {PROVIDERS[p].name}
-                  {!providers[p] && <span className="ml-auto text-xs font-normal">Not configured</span>}
+                  {!providers[p] && (
+                    <span className="ml-auto text-xs font-normal">Not configured</span>
+                  )}
                 </DropdownMenuLabel>
                 {MODELS.filter((m) => m.provider === p).map((m) => (
-                  <DropdownMenuRadioItem key={m.id} value={m.id} className="gap-2" disabled={!providers[p]}>
+                  <DropdownMenuRadioItem
+                    key={m.id}
+                    value={m.id}
+                    className="gap-2"
+                    disabled={!providers[p]}
+                  >
                     <span className="flex-1 whitespace-nowrap">{m.name}</span>
                     <span className="text-xs text-muted-foreground">{m.note}</span>
                   </DropdownMenuRadioItem>
@@ -105,11 +128,17 @@ export function ModelSelector({
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
+  )
 }
 
 /** Model Selector's second menu: how hard the model thinks. */
-export function EffortSelector({ value, onChange }: { value: Effort; onChange: (v: Effort) => void }) {
+export function EffortSelector({
+  value,
+  onChange,
+}: {
+  value: Effort
+  onChange: (v: Effort) => void
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -132,5 +161,5 @@ export function EffortSelector({ value, onChange }: { value: Effort; onChange: (
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
+  )
 }

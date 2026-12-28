@@ -4,21 +4,21 @@ Each cloud and AI vendor is its own Pulumi project, with its own credentials. Ev
 
 ## Object storage
 
-| Cloud | Directory | Resources | Equivalent of an S3 bucket |
-|-------|-----------|-----------|----------------------------|
-| AWS   | `aws/`    | S3 bucket, ownership controls, public access block, versioning, SSE-S3 encryption | S3 bucket |
-| Azure | `azure/`  | Resource group, StorageV2 account, blob versioning, private blob container | Storage account plus blob container |
-| GCP   | `gcp/`    | Cloud Storage bucket with uniform access, public access prevention, versioning | Cloud Storage bucket |
+| Cloud | Directory | Resources                                                                         | Equivalent of an S3 bucket          |
+| ----- | --------- | --------------------------------------------------------------------------------- | ----------------------------------- |
+| AWS   | `aws/`    | S3 bucket, ownership controls, public access block, versioning, SSE-S3 encryption | S3 bucket                           |
+| Azure | `azure/`  | Resource group, StorageV2 account, blob versioning, private blob container        | Storage account plus blob container |
+| GCP   | `gcp/`    | Cloud Storage bucket with uniform access, public access prevention, versioning    | Cloud Storage bucket                |
 
 All three buckets are private, versioned, and encrypted at rest. Bucket names get a random suffix so they are globally unique.
 
 ## AI vendors
 
-| Vendor | Directory | Provider | Resources |
-|--------|-----------|----------|-----------|
-| OpenAI | `openai/` | OpenAI's official Terraform provider [`openai/openai`](https://registry.terraform.io/providers/openai/openai), bridged into Pulumi | Project |
-| Anthropic | `anthropic/` | Pulumi's official [`pulumi-anthropic`](https://github.com/pulumi/pulumi-anthropic) | Workspace |
-| Google AI Studio | `gemini/` | `pulumi-gcp`. AI Studio projects are GCP projects, and Gemini keys are GCP API keys. | API key restricted to the Gemini API, plus the APIs it needs |
+| Vendor           | Directory    | Provider                                                                                                                           | Resources                                                    |
+| ---------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| OpenAI           | `openai/`    | OpenAI's official Terraform provider [`openai/openai`](https://registry.terraform.io/providers/openai/openai), bridged into Pulumi | Project                                                      |
+| Anthropic        | `anthropic/` | Pulumi's official [`pulumi-anthropic`](https://github.com/pulumi/pulumi-anthropic)                                                 | Workspace                                                    |
+| Google AI Studio | `gemini/`    | `pulumi-gcp`. AI Studio projects are GCP projects, and Gemini keys are GCP API keys.                                               | API key restricted to the Gemini API, plus the APIs it needs |
 
 The OpenAI provider ships as a Terraform provider, so its Python SDK is generated locally into `openai/sdks/openai`. The `packages` entry in `openai/Pulumi.yaml` drives this. To regenerate the SDK, or move to a newer provider version, run `pulumi install`, or `pulumi package add terraform-provider openai/openai <version>`.
 
@@ -35,13 +35,13 @@ The structure: Company → Department → Sub-department → Team, then **one en
 
 Names never carry the cost center: it changes, and you can't rename an AWS account or a GCP project ID. The cost center is a tag instead.
 
-| Thing | Pattern | Example |
-|-------|---------|---------|
-| Department, sub-department, team | `{slug}` | `ecommerce`, `online-store`, `storefront` |
-| Env container | `{team}--{env}` | `storefront--prod` |
-| App in an env | `{app-id}--{short-name}--{env}` | `app2101--search--prod` |
-| API key | `{app-id}--{short-name}--{env}--{NN}` | `app2101--search--prod--01` |
-| Globally unique names only | `hl--{name}` | GCP project ID `hl--storefront--prod`, Foundry resource `hl--app1301--llm-gateway--prod` |
+| Thing                            | Pattern                               | Example                                                                                  |
+| -------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Department, sub-department, team | `{slug}`                              | `ecommerce`, `online-store`, `storefront`                                                |
+| Env container                    | `{team}--{env}`                       | `storefront--prod`                                                                       |
+| App in an env                    | `{app-id}--{short-name}--{env}`       | `app2101--search--prod`                                                                  |
+| API key                          | `{app-id}--{short-name}--{env}--{NN}` | `app2101--search--prod--01`                                                              |
+| Globally unique names only       | `hl--{name}`                          | GCP project ID `hl--storefront--prod`, Foundry resource `hl--app1301--llm-gateway--prod` |
 
 `--` splits the parts of every name, and single hyphens stay inside a part. The one exception is Bedrock inference profile names, which reject `--`, so they put `_` between the parts: `app2201_care-bot_prod_claude-haiku`.
 
@@ -53,14 +53,14 @@ Env containers are tagged `cost-center`, `team`, `env`. Everything belonging to 
 
 What is deployed today (checked against each provider, December 2026):
 
-| Provider | Company | Dept → sub-department → team | Env container | App | API key |
-|----------|---------|------------------------------|---------------|-----|---------|
-| AWS (`aws/`) | Organization root | OUs named by slug (`ecommerce` → `customer-service` → `customer-care`), team OUs tagged `team` / `cost-center` | Account `customer-care--prod`, tagged `cost-center` / `team` / `env`; one per team (9) | Resource group `app2201--care-bot--prod` and one tagged application inference profile per model: `app2201_care-bot_prod_claude-haiku`, `app2201_care-bot_prod_nova-micro` | IAM user `app2201--care-bot--prod--01` with a Bedrock API key, allowed to call only the app's profiles |
-| Azure (`azure/`) | MG `helias` (made by hand) | Management groups: id is the slug, display name the full name (`ecommerce` / "Digital & E-commerce") | Subscription per team env with an Azure app; live: `ai-platform--prod`, `trend-studio--prod` (`storefront--prod`, `store-ops--prod` wait for the subscription quota) | Resource group `app1301--llm-gateway--prod` with Foundry resource `hl--app1301--llm-gateway--prod`, tagged; deployments `gpt-4.1-mini`, `text-embedding-3-small`, `text-embedding-3-large` | The Foundry resource's key1/key2. Azure keys can't be named |
-| GCP Vertex AI (`gcp/`) | Organization (`org_id`) | Folders named by slug | Project ID `hl--storefront--prod` (display name `storefront--prod`), labelled `cost-center` / `team` / `env`; one per team (9) | Service account `app3101--trend-radar--prod` in the team env project; request labels `cost-center` / `app-id` / `env` on every call (`helias_vertex_request_labels`) | API key `app3101--trend-radar--prod--01`, bound to the app's service account |
-| Google AI Studio (`gcp/` + `gemini/`) | Same GCP organization | Same GCP folders | none: the bill stops at the project | One project per app per env, ID `hl--app2101--search--prod` (display `app2101--search--prod`), labelled `cost-center` / `app-id` / `env`; live for search, trend-radar, demand-ai, copywriter, llm-gateway | `app2101--search--prod--01` (key ID and display name) |
-| OpenAI (`openai/`) | Organization | none | Project `storefront--prod`, hard spend limit, alerts at 50% and 80% | Service account `app2101--search--prod` | `app2101--search--prod--01`, created with `helias-openai-keys` |
-| Claude (`anthropic/`) | Organization | none | Workspace `customer-care--prod`, spend limit | Service account `app2201--care-bot--prod` (`service_account_profile`) | `app2201--care-bot--prod--01`, created in the Console |
+| Provider                              | Company                    | Dept → sub-department → team                                                                                   | Env container                                                                                                                                                        | App                                                                                                                                                                                                        | API key                                                                                                |
+| ------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| AWS (`aws/`)                          | Organization root          | OUs named by slug (`ecommerce` → `customer-service` → `customer-care`), team OUs tagged `team` / `cost-center` | Account `customer-care--prod`, tagged `cost-center` / `team` / `env`; one per team (9)                                                                               | Resource group `app2201--care-bot--prod` and one tagged application inference profile per model: `app2201_care-bot_prod_claude-haiku`, `app2201_care-bot_prod_nova-micro`                                  | IAM user `app2201--care-bot--prod--01` with a Bedrock API key, allowed to call only the app's profiles |
+| Azure (`azure/`)                      | MG `helias` (made by hand) | Management groups: id is the slug, display name the full name (`ecommerce` / "Digital & E-commerce")           | Subscription per team env with an Azure app; live: `ai-platform--prod`, `trend-studio--prod` (`storefront--prod`, `store-ops--prod` wait for the subscription quota) | Resource group `app1301--llm-gateway--prod` with Foundry resource `hl--app1301--llm-gateway--prod`, tagged; deployments `gpt-4.1-mini`, `text-embedding-3-small`, `text-embedding-3-large`                 | The Foundry resource's key1/key2. Azure keys can't be named                                            |
+| GCP Vertex AI (`gcp/`)                | Organization (`org_id`)    | Folders named by slug                                                                                          | Project ID `hl--storefront--prod` (display name `storefront--prod`), labelled `cost-center` / `team` / `env`; one per team (9)                                       | Service account `app3101--trend-radar--prod` in the team env project; request labels `cost-center` / `app-id` / `env` on every call (`helias_vertex_request_labels`)                                       | API key `app3101--trend-radar--prod--01`, bound to the app's service account                           |
+| Google AI Studio (`gcp/` + `gemini/`) | Same GCP organization      | Same GCP folders                                                                                               | none: the bill stops at the project                                                                                                                                  | One project per app per env, ID `hl--app2101--search--prod` (display `app2101--search--prod`), labelled `cost-center` / `app-id` / `env`; live for search, trend-radar, demand-ai, copywriter, llm-gateway | `app2101--search--prod--01` (key ID and display name)                                                  |
+| OpenAI (`openai/`)                    | Organization               | none                                                                                                           | Project `storefront--prod`, hard spend limit, alerts at 50% and 80%                                                                                                  | Service account `app2101--search--prod`                                                                                                                                                                    | `app2101--search--prod--01`, created with `helias-openai-keys`                                         |
+| Claude (`anthropic/`)                 | Organization               | none                                                                                                           | Workspace `customer-care--prod`, spend limit                                                                                                                         | Service account `app2201--care-bot--prod` (`service_account_profile`)                                                                                                                                      | `app2201--care-bot--prod--01`, created in the Console                                                  |
 
 Every project exports `helias_key_lookup`: one row per key with the provider key ID (when Pulumi knows it), key name, app ID, short name, cost center, team, env and a `from` date (`owner_since`). These rows seed the lookup table that ties a bill to a team and cost center. When an app moves team, change its team and `owner_since` in the registry, close the old row's `to` date in the table, and keep the key.
 
@@ -79,11 +79,11 @@ Two registry flags cover teams and apps that don't fit the default. `cloud_accou
 
 Every direct-API key (OpenAI, Claude, Gemini; one per app per env) has a secret in AWS Secrets Manager named `{provider}/{key-name}`, e.g. `openai/app2101--search--prod--01`, tagged `cost-center` / `app-id` / `env`. Pulumi (`aws/components/dummy_traffic.py`) creates the secrets but never their values, so keys stay out of Pulumi state.
 
-| Provider | Key created by | Value stored by |
-|----------|----------------|-----------------|
-| OpenAI | `uv run helias-openai-keys` (Admin API; the provider has no key resource) | the same command, with the AWS CLI |
-| Claude | the Console (the API can't create keys) | `aws secretsmanager put-secret-value --secret-id anthropic/<key-name> --secret-string file:///dev/stdin` |
-| Gemini | Pulumi, `gemini/` | the same CLI command, from `pulumi stack output helias_gemini_keys --show-secrets` |
+| Provider | Key created by                                                            | Value stored by                                                                                          |
+| -------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| OpenAI   | `uv run helias-openai-keys` (Admin API; the provider has no key resource) | the same command, with the AWS CLI                                                                       |
+| Claude   | the Console (the API can't create keys)                                   | `aws secretsmanager put-secret-value --secret-id anthropic/<key-name> --secret-string file:///dev/stdin` |
+| Gemini   | Pulumi, `gemini/`                                                         | the same CLI command, from `pulumi stack output helias_gemini_keys --show-secrets`                       |
 
 The Lambda `llm-dummy-traffic` runs on the EventBridge schedule `dummy_traffic.schedule` (hourly). Each run, every key with a stored value calls `models_per_key_per_run` models from `dummy_traffic.models`, rotating so every key calls every model over a day, with prompts capped at `max_output_tokens`. Keys without a value are skipped. To run it now: `aws lambda invoke --function-name llm-dummy-traffic /dev/stdout`.
 
@@ -91,13 +91,13 @@ The Lambda `llm-dummy-traffic` runs on the EventBridge schedule `dummy_traffic.s
 
 Every team env container is capped at its team's `monthly_budget_usd`, and every API key that supports a limit at `key_spend_limit_usd`. Both are 10 in `registry/helias.yaml`. Claude ($4 per workspace) and Gemini ($3 per AI Studio project) are capped by hand, because neither cap has an API. Pulumi doesn't manage them, so change them in the Console or AI Studio, and keep this table in step.
 
-| Provider | Per container | Per API key | Hard stop? |
-|----------|---------------|-------------|------------|
-| OpenAI | Project hard spend limit $10, alerts at $5 and $8 | Key hard limit $10 (`ProjectApiKeySpendLimit`, key IDs from `key-lookup.csv`) | Yes, both |
-| AWS Bedrock | Budget $10 per account; at 100% an automatic budget action attaches the `deny-bedrock-over-budget` SCP | Same (one Bedrock app and key per account) | Yes, a few hours late: AWS cost data lags |
-| Azure OpenAI | Foundry cost control `monthly-cap` blocks at $10 (preview, deployed as an ARM template); subscription budget $10 | Same (each Foundry resource's key1/key2 belong to one app) | Yes |
-| GCP / Gemini | Budget 10 (CAD, the billing currency) per billed project, alerts only. **AI Studio spend cap $3** on each of the 5 Gemini app projects (set by hand) | None: GCP keys have no spend limits | Yes, through the AI Studio caps (experimental, about 10 minutes to enforce) |
-| Claude | **Workspace monthly spend limit $4** on each of the 6 workspaces (set by hand in the Console) | None: no per-key limits | Yes |
+| Provider     | Per container                                                                                                                                        | Per API key                                                                   | Hard stop?                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| OpenAI       | Project hard spend limit $10, alerts at $5 and $8                                                                                                    | Key hard limit $10 (`ProjectApiKeySpendLimit`, key IDs from `key-lookup.csv`) | Yes, both                                                                   |
+| AWS Bedrock  | Budget $10 per account; at 100% an automatic budget action attaches the `deny-bedrock-over-budget` SCP                                               | Same (one Bedrock app and key per account)                                    | Yes, a few hours late: AWS cost data lags                                   |
+| Azure OpenAI | Foundry cost control `monthly-cap` blocks at $10 (preview, deployed as an ARM template); subscription budget $10                                     | Same (each Foundry resource's key1/key2 belong to one app)                    | Yes                                                                         |
+| GCP / Gemini | Budget 10 (CAD, the billing currency) per billed project, alerts only. **AI Studio spend cap $3** on each of the 5 Gemini app projects (set by hand) | None: GCP keys have no spend limits                                           | Yes, through the AI Studio caps (experimental, about 10 minutes to enforce) |
+| Claude       | **Workspace monthly spend limit $4** on each of the 6 workspaces (set by hand in the Console)                                                        | None: no per-key limits                                                       | Yes                                                                         |
 
 OpenAI rejects a hard limit below any alert, and an alert too small for the current limit. Lowering `monthly_budget_usd` therefore needs the old alerts deleted first; Pulumi replaces them, but if an update fails, delete the project's alerts with the Admin API, run `pulumi refresh`, then `pulumi up`.
 
@@ -105,19 +105,19 @@ OpenAI rejects a hard limit below any alert, and an alert too small for the curr
 
 A separate Pulumi project for the data platform: every provider's usage and cost data lands here (no invoices), within minutes of the provider publishing it.
 
-| Piece | What |
-|-------|------|
-| Landing bucket `helias-billing-landing-<account>` | The provider's original files and API responses, gzipped, under `<provider>/<dataset>/dt=YYYY-MM-DD/`. CUR 2.0 lands under `aws/cur/` natively. `_state/` holds each collector's last content hash. |
-| S3 Tables bucket `helias-billing`, namespace `raw` | Iceberg tables (Parquet) written with PyIceberg through the S3 Tables Iceberg REST endpoint (SigV4) |
-| `collect-openai`, `collect-anthropic` | Lambdas (container image: Python 3.14, PyIceberg, pyarrow) run every 5 minutes by EventBridge Scheduler. They re-read a rolling window, skip unchanged data, land the response, and upsert rows on a stable `_row_key`. |
-| `collect-gcp` | Every 5 minutes: reads rows newer than each table's `export_time` watermark from the Cloud Billing detailed exports (one `helias_billing` dataset per billing account: the admin project for the main account, `hl--ai-platform--prod` for the second; the console only offers projects billed to the account) into `bronze.gcp_billing`. Keyless: Workload Identity Federation exchanges the Lambda's AWS role for the `billing-reader` service account (`gcp/components/billing_reader.py`). |
-| `load-aws-cur` | Triggered by the S3 event for each CUR manifest; replaces that billing period in `bronze.aws_cur` |
-| `load-azure-focus` | The Cost Management FOCUS export (`azure/components/cost_export.py`: billing profile scope, daily, Parquet, month to date) writes to the `billing-exports` container. Event Grid posts BlobCreated for its `manifest.json` to this Lambda's function URL (checked with a shared code); the Lambda queues an async copy of itself, which lands the Parquet and replaces that billing period in `bronze.azure_costs`. Replay: invoke with `{"manifests": ["focus/.../manifest.json"]}`. |
-| `collectors/azure-billing` | Created and filled by Pulumi: read/list SAS for the container and the webhook code. The SAS runs `SAS_START`..`SAS_EXPIRY` in `billing/components/azure_focus.py`; move both and `pulumi up` to rotate. |
-| `collectors/openai-admin-key`, `collectors/anthropic-admin-key` | Created by Pulumi; values set with `aws secretsmanager put-secret-value` |
-| `collect-fx` | Hourly: Bank of Canada daily rates (Valet API, CAD per USD, plus EUR and GBP crossed through CAD) into `bronze.fx_rates` as `units_per_usd` |
-| `mock-traffic` | Hourly: the mock provider traffic rolled forward (`backfill.roll`): every bronze table's mock lines for yesterday and today, today scaled by how much of the UTC day has passed, plus any days a missed run left. One commit per table, under its collector's lock |
-| Run lock `_locks/<collector>.json` | One run per collector at a time (S3 conditional writes, `helias_collectors/lock.py`). Polling runs skip when locked; CUR and Azure loads wait, then fail into Lambda's retry. Reserved concurrency isn't an option: the account's Lambda limit is 10 (increase requested). |
+| Piece                                                           | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Landing bucket `helias-billing-landing-<account>`               | The provider's original files and API responses, gzipped, under `<provider>/<dataset>/dt=YYYY-MM-DD/`. CUR 2.0 lands under `aws/cur/` natively. `_state/` holds each collector's last content hash.                                                                                                                                                                                                                                                                                            |
+| S3 Tables bucket `helias-billing`, namespace `raw`              | Iceberg tables (Parquet) written with PyIceberg through the S3 Tables Iceberg REST endpoint (SigV4)                                                                                                                                                                                                                                                                                                                                                                                            |
+| `collect-openai`, `collect-anthropic`                           | Lambdas (container image: Python 3.14, PyIceberg, pyarrow) run every 5 minutes by EventBridge Scheduler. They re-read a rolling window, skip unchanged data, land the response, and upsert rows on a stable `_row_key`.                                                                                                                                                                                                                                                                        |
+| `collect-gcp`                                                   | Every 5 minutes: reads rows newer than each table's `export_time` watermark from the Cloud Billing detailed exports (one `helias_billing` dataset per billing account: the admin project for the main account, `hl--ai-platform--prod` for the second; the console only offers projects billed to the account) into `bronze.gcp_billing`. Keyless: Workload Identity Federation exchanges the Lambda's AWS role for the `billing-reader` service account (`gcp/components/billing_reader.py`). |
+| `load-aws-cur`                                                  | Triggered by the S3 event for each CUR manifest; replaces that billing period in `bronze.aws_cur`                                                                                                                                                                                                                                                                                                                                                                                              |
+| `load-azure-focus`                                              | The Cost Management FOCUS export (`azure/components/cost_export.py`: billing profile scope, daily, Parquet, month to date) writes to the `billing-exports` container. Event Grid posts BlobCreated for its `manifest.json` to this Lambda's function URL (checked with a shared code); the Lambda queues an async copy of itself, which lands the Parquet and replaces that billing period in `bronze.azure_costs`. Replay: invoke with `{"manifests": ["focus/.../manifest.json"]}`.          |
+| `collectors/azure-billing`                                      | Created and filled by Pulumi: read/list SAS for the container and the webhook code. The SAS runs `SAS_START`..`SAS_EXPIRY` in `billing/components/azure_focus.py`; move both and `pulumi up` to rotate.                                                                                                                                                                                                                                                                                        |
+| `collectors/openai-admin-key`, `collectors/anthropic-admin-key` | Created by Pulumi; values set with `aws secretsmanager put-secret-value`                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `collect-fx`                                                    | Hourly: Bank of Canada daily rates (Valet API, CAD per USD, plus EUR and GBP crossed through CAD) into `bronze.fx_rates` as `units_per_usd`                                                                                                                                                                                                                                                                                                                                                    |
+| `mock-traffic`                                                  | Hourly: the mock provider traffic rolled forward (`backfill.roll`): every bronze table's mock lines for yesterday and today, today scaled by how much of the UTC day has passed, plus any days a missed run left. One commit per table, under its collector's lock                                                                                                                                                                                                                             |
+| Run lock `_locks/<collector>.json`                              | One run per collector at a time (S3 conditional writes, `helias_collectors/lock.py`). Polling runs skip when locked; CUR and Azure loads wait, then fail into Lambda's retry. Reserved concurrency isn't an option: the account's Lambda limit is 10 (increase requested).                                                                                                                                                                                                                     |
 
 Bronze tables: `openai_costs`, `openai_usage`, `anthropic_cost`, `anthropic_usage`, `azure_costs` (FOCUS 1.0 columns as exported), `gcp_billing` (from Google's first export delivery), `aws_cur`, `fx_rates`. Every row has typed columns plus `raw` (original JSON), `_row_key`, `_ingested_at` and `_source` (landing file).
 
@@ -125,16 +125,17 @@ Upserts write only new rows and rows whose provider data (`raw`) changed, so re-
 
 ### Medallion tiers (landing → bronze → silver → gold)
 
-| Tier | Where | What | Written by |
-|------|-------|------|-----------|
-| Landing | S3 `helias-billing-landing-<account>` | Provider originals, untouched; `_dims/*` (every version kept: the registry's history) | collectors, CUR, `pulumi up`, key CLIs |
-| Bronze | S3 Tables `bronze.*`, partitioned by month or billing period | Typed 1:1 with each provider + lineage; provider units as sent (Claude cents); `registry_snapshots`: every version of the reference data | collectors |
-| Silver | `cost_line`, `usage_line` (partitioned by `usage_month`), `fx_daily`, `dim_*` | Conformed lines: `line_id`, attribution **as of the usage day**, canonical model / vendor / family, token type, normalized tokens, billed and list cost in major units and USD, `invoice_month`, FX lineage, retired-key flag, bronze lineage | `refresh-medallion` |
-| Gold | `spend_daily`, `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily` (by `usage_month`); `dq_results`, `pipeline_health` | Business aggregates with a `grain_key`, as-of and `current_*` attribution | `refresh-medallion` |
+| Tier    | Where                                                                                                                                               | What                                                                                                                                                                                                                                          | Written by                             |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Landing | S3 `helias-billing-landing-<account>`                                                                                                               | Provider originals, untouched; `_dims/*` (every version kept: the registry's history)                                                                                                                                                         | collectors, CUR, `pulumi up`, key CLIs |
+| Bronze  | S3 Tables `bronze.*`, partitioned by month or billing period                                                                                        | Typed 1:1 with each provider + lineage; provider units as sent (Claude cents); `registry_snapshots`: every version of the reference data                                                                                                      | collectors                             |
+| Silver  | `cost_line`, `usage_line` (partitioned by `usage_month`), `fx_daily`, `dim_*`                                                                       | Conformed lines: `line_id`, attribution **as of the usage day**, canonical model / vendor / family, token type, normalized tokens, billed and list cost in major units and USD, `invoice_month`, FX lineage, retired-key flag, bronze lineage | `refresh-medallion`                    |
+| Gold    | `spend_daily`, `usage_daily`, `model_unit_cost_daily`, `budget_monthly`, `reconciliation_daily` (by `usage_month`); `dq_results`, `pipeline_health` | Business aggregates with a `grain_key`, as-of and `current_*` attribution                                                                                                                                                                     | `refresh-medallion`                    |
 
 **One source catalog.** `collectors/src/helias_collectors/sources.py` lists every bronze table: partitioning, its silver SQL, freshness SLA and collector. The lake, the refresh, the checks and the alarms all read it. Adding a provider means a catalog entry, a collector, and one `sql/silver/<stem>.sql` file.
 
 **Incremental by month.** Every 5 minutes `refresh-medallion` rebuilds exactly what changed:
+
 - a source's months whose bronze partitions changed since the last processed snapshot (from Iceberg commit metadata, so late corrections to old months are caught);
 - months from the earliest day the dated dimensions now map differently;
 - months whose FX changed, and the current month when the day rolls over;
@@ -150,22 +151,23 @@ Attribution (`attribution`), first match wins: `api-key`; `resource-tag` / `reso
 
 **Data quality** runs [Great Expectations](https://greatexpectations.io) (`quality.py`) after every refresh that wrote gold, on the months it rebuilt. Each check is a set of expectations validated on a pandas frame: Athena sums for the cross-layer checks (no rows move), and the silver and gold rows of the rebuilt months, read from Iceberg, for the row checks. Every expectation appends one row to `gold.dq_results` (`scope` = frame.column, `observed` = unexpected rows, `expected` = rows checked), and failures and warnings go to CloudWatch (`DQFailures` is alarmed). A failure fails the refresh. The suites are plain data in `quality.expectations()`; `tests/test_quality.py` breaks each invariant once and checks that only its own check trips.
 
-| Check | Frame | Expectation | Severity |
-|---|---|---|---|
-| `enrichment_conservation` | staging vs silver, per source and month | lines equal; billed and list cost within 1e-9 | fail |
-| `silver_gold_conservation` | silver vs gold, per month | lines equal; USD, list USD, usage tokens within 1e-9 | fail |
-| `monthly_daily_conservation` | `spend_monthly` vs `spend_daily`, per month | totals within 1e-9 | fail |
-| `drivers_exact` | `gold.spend_monthly` rows | volume + price + new + stopped + other = change | fail |
-| `line_id_unique` | `silver.cost_line`, `silver.usage_line` rows | `line_id` unique | fail |
-| `fx_coverage` | `silver.cost_line` rows | `cost_usd` not null | fail |
-| `valid_values` | silver rows | channel, attribution and token type in their sets; currency `^[A-Z]{3}$`; team env `{team}--{env}`; app id `app` + 4 digits; tokens and requests ≥ 0 | fail |
-| `unmapped_models` | silver rows | `model_mapped` is true | warn |
-| `attribution_coverage` | share of spend with no app, per month | at most 10% | warn |
-| `reconciliation` | settled `gold.reconciliation_daily` rows | status `match` | warn |
+| Check                        | Frame                                        | Expectation                                                                                                                                          | Severity |
+| ---------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `enrichment_conservation`    | staging vs silver, per source and month      | lines equal; billed and list cost within 1e-9                                                                                                        | fail     |
+| `silver_gold_conservation`   | silver vs gold, per month                    | lines equal; USD, list USD, usage tokens within 1e-9                                                                                                 | fail     |
+| `monthly_daily_conservation` | `spend_monthly` vs `spend_daily`, per month  | totals within 1e-9                                                                                                                                   | fail     |
+| `drivers_exact`              | `gold.spend_monthly` rows                    | volume + price + new + stopped + other = change                                                                                                      | fail     |
+| `line_id_unique`             | `silver.cost_line`, `silver.usage_line` rows | `line_id` unique                                                                                                                                     | fail     |
+| `fx_coverage`                | `silver.cost_line` rows                      | `cost_usd` not null                                                                                                                                  | fail     |
+| `valid_values`               | silver rows                                  | channel, attribution and token type in their sets; currency `^[A-Z]{3}$`; team env `{team}--{env}`; app id `app` + 4 digits; tokens and requests ≥ 0 | fail     |
+| `unmapped_models`            | silver rows                                  | `model_mapped` is true                                                                                                                               | warn     |
+| `attribution_coverage`       | share of spend with no app, per month        | at most 10%                                                                                                                                          | warn     |
+| `reconciliation`             | settled `gold.reconciliation_daily` rows     | status `match`                                                                                                                                       | warn     |
 
 Great Expectations is imported on first use (about 2 s), so only `refresh-medallion` pays for it; progress bars and usage statistics are off.
 
 **Operations.**
+
 - **Alarms** (`components/alerts.py`, emailed to registry `alerts.ops` via SNS; confirm the subscription once): Lambda errors, the dead-letter queue `helias-billing-dlq`, `DQFailures`, per-source data age against its SLA, per-collector heartbeat, and Azure SAS expiry. The freshness metrics come from `monitor.py` on every refresh (no Athena), and missing data counts as breaching.
 - **Sweeps:** CUR and Azure loads are event-driven, with an hourly sweep (`{"sweep": true}`) that loads any manifest not loaded yet. Failed async loads go to the dead-letter queue after 2 retries.
 - **Lifecycle:** landing keeps every version of originals and `_dims/`; `_state/` and `_locks/` keep 7 days of old versions.
@@ -201,11 +203,11 @@ The rules the generator follows (the retail calendar, launches, events, model ch
 
 The repository describes the fictional company; this deployment's real account identifiers live in files that `.gitignore` keeps out. Each has a committed example to copy:
 
-| File | Holds | Example |
-|------|-------|---------|
+| File                         | Holds                                                                                                                                                                         | Example                              |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | `registry/helias.local.yaml` | AWS account email pattern and account ID, Azure billing scope, GCP org, billing accounts, export projects, admin principals; merged over `helias.yaml` by the registry loader | `registry/helias.local.example.yaml` |
-| `registry/key-lookup.csv` | Every provider key ID issued, with app, team and dates (written by the `helias-*-keys` CLIs and Pulumi) | `registry/key-lookup.example.csv` |
-| `<project>/Pulumi.prod.yaml` | Per-stack config (AWS profile, GCP project IDs, Anthropic org ID) and the stack's encryption salt | `<project>/Pulumi.prod.example.yaml` |
+| `registry/key-lookup.csv`    | Every provider key ID issued, with app, team and dates (written by the `helias-*-keys` CLIs and Pulumi)                                                                       | `registry/key-lookup.example.csv`    |
+| `<project>/Pulumi.prod.yaml` | Per-stack config (AWS profile, GCP project IDs, Anthropic org ID) and the stack's encryption salt                                                                             | `<project>/Pulumi.prod.example.yaml` |
 
 Without `helias.local.yaml`, the registry still loads: GCP and Azure parts that need real accounts are skipped (`org_id`, `billing_scope` null).
 
@@ -281,13 +283,13 @@ uv run helias-openai-keys                 # create OpenAI keys, store them in Se
 - [uv](https://docs.astral.sh/uv/) and Python 3.14. Pulumi uses uv to create each project's `.venv` and install dependencies, including `helias-infra` from `lib/` as an editable install.
 - Credentials:
 
-| Project | Credentials |
-|---------|-------------|
-| `aws/` | `aws configure` or `AWS_PROFILE` |
-| `azure/` | `az login` |
-| `gcp/`, `gemini/` | `gcloud auth application-default login` |
-| `openai/` | `export OPENAI_ADMIN_KEY=sk-admin-...`, an Admin key from platform.openai.com → Settings → Organization → Admin keys |
-| `anthropic/` | `export ANTHROPIC_API_KEY=sk-ant-admin...`, an Admin key from console.anthropic.com → Settings → Admin keys. The organization ID is already set in `Pulumi.prod.yaml`. |
+| Project           | Credentials                                                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aws/`            | `aws configure` or `AWS_PROFILE`                                                                                                                                       |
+| `azure/`          | `az login`                                                                                                                                                             |
+| `gcp/`, `gemini/` | `gcloud auth application-default login`                                                                                                                                |
+| `openai/`         | `export OPENAI_ADMIN_KEY=sk-admin-...`, an Admin key from platform.openai.com → Settings → Organization → Admin keys                                                   |
+| `anthropic/`      | `export ANTHROPIC_API_KEY=sk-ant-admin...`, an Admin key from console.anthropic.com → Settings → Admin keys. The organization ID is already set in `Pulumi.prod.yaml`. |
 
 Pass the vendor admin keys as environment variables rather than `pulumi config --secret`, so they never enter stack state. On this machine the keys live in `~/.config/virtasant/vendor-keys.env` (mode 600), and `~/.zshrc` loads that file.
 

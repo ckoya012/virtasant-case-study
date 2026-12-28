@@ -1,3 +1,3 @@
-import "server-only";
+import "server-only"
 
-export * from "./athena-client";
+export * from "./athena-client"

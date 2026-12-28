@@ -1,7 +1,7 @@
-"use client";
+"use client"
 
-import { BookOpenIcon, DatabaseIcon, QuoteIcon } from "lucide-react";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { BookOpenIcon, DatabaseIcon, QuoteIcon } from "lucide-react"
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
 import {
   Trace,
   TraceCollapsible,
@@ -11,17 +11,17 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
-} from "@/components/ui/trace";
-import type { ToolDetails } from "@/lib/agent/catalog";
-import { Sql } from "./tool-call";
+} from "@/components/ui/trace"
+import type { ToolDetails } from "@/lib/agent/catalog"
+import { Sql } from "./tool-call"
 
 /** What a citation points at: a query and its result, or passages of the data dictionary. */
-export type Source = ToolDetails & { cite: number };
+export type Source = ToolDetails & { cite: number }
 
 function describe(s: Source): string {
   if (s.kind === "sql")
-    return `${s.tables?.join(", ") || "snapshot"} · ${s.rowCount} row${s.rowCount === 1 ? "" : "s"}`;
-  return s.passages?.map((p) => p.heading).join(" · ") ?? "data dictionary";
+    return `${s.tables?.join(", ") || "snapshot"} · ${s.rowCount} row${s.rowCount === 1 ? "" : "s"}`
+  return s.passages?.map((p) => p.heading).join(" · ") ?? "data dictionary"
 }
 
 function SourceBody({ s }: { s: Source }) {
@@ -36,12 +36,12 @@ function SourceBody({ s }: { s: Source }) {
         </p>
       )}
     </div>
-  );
+  )
 }
 
 /** Inline Citation (AI Elements): [n] in the answer, opening its source on hover or focus. */
 export function Citation({ n, source }: { n: number; source: Source | undefined }) {
-  if (!source) return <span>[{n}]</span>;
+  if (!source) return <span>[{n}]</span>
   return (
     <HoverCard openDelay={10} closeDelay={120}>
       <HoverCardTrigger asChild>
@@ -57,12 +57,12 @@ export function Citation({ n, source }: { n: number; source: Source | undefined 
         <SourceBody s={source} />
       </HoverCardContent>
     </HoverCard>
-  );
+  )
 }
 
 /** Sources (AI Elements): every query and passage the answer cites, listed once it is complete. */
 export function Sources({ sources }: { sources: Source[] }) {
-  if (!sources.length) return null;
+  if (!sources.length) return null
   return (
     <Trace>
       <TraceCollapsible>
@@ -101,5 +101,5 @@ export function Sources({ sources }: { sources: Source[] }) {
         </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>
-  );
+  )
 }

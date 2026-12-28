@@ -1,45 +1,63 @@
-"use client";
+"use client"
 
-import { matches } from "@/lib/cube";
-import { monthLabel, pct, usd, usdTick } from "@/lib/format";
-import { Card, ClickRow, DataTable, Empty, Key, Kpi, KpiRow, Select, Td, Th, ThAction } from "../blocks";
-import type { ViewProps } from "../dashboard";
-import { EChart, INK, PALETTE, STATUS, SURFACE } from "../echart";
-import { pickMonth } from "./common";
+import { matches } from "@/lib/cube"
+import { monthLabel, pct, usd, usdTick } from "@/lib/format"
+import {
+  Card,
+  ClickRow,
+  DataTable,
+  Empty,
+  Key,
+  Kpi,
+  KpiRow,
+  Select,
+  Td,
+  Th,
+  ThAction,
+} from "../blocks"
+import type { ViewProps } from "../dashboard"
+import { EChart, INK, PALETTE, STATUS, SURFACE } from "../echart"
+import { pickMonth } from "./common"
 
 /** The legend mark for the budget line: two dashes, not a swatch. */
-const DASH = "path://M0 4h4v2h-4zM6 4h4v2h-4z";
+const DASH = "path://M0 4h4v2h-4zM6 4h4v2h-4z"
 
 /** The marks of one budget row, as the chart draws them. */
 const BULLET_KEY = [
   { name: "Spend so far", mark: <span aria-hidden className="h-2 w-4 bg-foreground" /> },
   { name: "Run-rate forecast", mark: <span aria-hidden className="h-3.5 w-4 bg-foreground/20" /> },
   { name: "Budget", mark: <span aria-hidden className="mx-1.5 h-3.5 w-1 bg-foreground" /> },
-];
+]
 
 export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
-  const rows = data.budget.filter((b) => matches(b, filters.dims));
-  const months = [...new Set(rows.map((b) => b.month))].sort();
-  const month = pickMonth(filters, months, latest);
+  const rows = data.budget.filter((b) => matches(b, filters.dims))
+  const months = [...new Set(rows.map((b) => b.month))].sort()
+  const month = pickMonth(filters, months, latest)
   const now = rows
     .filter((b) => b.month === month && (b.budget > 0 || b.spend > 0))
-    .sort((a, b) => b.forecast - a.forecast);
-  const budget = now.reduce((s, b) => s + b.budget, 0);
-  const spent = now.reduce((s, b) => s + b.spend, 0);
-  const forecast = now.reduce((s, b) => s + b.forecast, 0);
+    .sort((a, b) => b.forecast - a.forecast)
+  const budget = now.reduce((s, b) => s + b.budget, 0)
+  const spent = now.reduce((s, b) => s + b.spend, 0)
+  const forecast = now.reduce((s, b) => s + b.forecast, 0)
   const status = (b: (typeof now)[number]) =>
-    !b.budget ? "neutral" : b.forecast > b.budget ? "bad" : b.forecast > 0.8 * b.budget ? "warn" : "good";
-  const color = { neutral: STATUS.neutral, bad: STATUS.bad, warn: STATUS.warn, good: INK };
-  const bars = [...now].reverse();
+    !b.budget
+      ? "neutral"
+      : b.forecast > b.budget
+        ? "bad"
+        : b.forecast > 0.8 * b.budget
+          ? "warn"
+          : "good"
+  const color = { neutral: STATUS.neutral, bad: STATUS.bad, warn: STATUS.warn, good: INK }
+  const bars = [...now].reverse()
   const bullet = {
     tooltip: {
       trigger: "axis",
       axisPointer: { type: "shadow" },
       formatter: (ps: { dataIndex: number }[]) => {
-        const b = bars[ps[0]?.dataIndex ?? 0];
+        const b = bars[ps[0]?.dataIndex ?? 0]
         return b
           ? `<b>${b.teamEnv}</b><br/>spend ${usd(b.spend)} · forecast ${usd(b.forecast)}<br/>budget ${usd(b.budget)} (${pct(b.budget ? b.forecast / b.budget : null, 0)})`
-          : "";
+          : ""
       },
     },
     grid: { left: 0, right: 0, top: 8, bottom: 0, containLabel: true },
@@ -62,7 +80,10 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
         name: "Forecast",
         type: "bar",
         barWidth: 18,
-        data: bars.map((b) => ({ value: b.forecast, itemStyle: { color: `${color[status(b)]}33` } })),
+        data: bars.map((b) => ({
+          value: b.forecast,
+          itemStyle: { color: `${color[status(b)]}33` },
+        })),
       },
       {
         name: "Spend",
@@ -81,8 +102,8 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
         z: 5,
       },
     ],
-  };
-  const teams = [...new Set(rows.filter((b) => b.budget > 0).map((b) => b.teamEnv))];
+  }
+  const teams = [...new Set(rows.filter((b) => b.budget > 0).map((b) => b.teamEnv))]
   const trend = {
     tooltip: { trigger: "axis", valueFormatter: (v: number) => usd(v) },
     legend: {
@@ -107,20 +128,22 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
         step: "middle", // a budget holds for its whole month
         color: INK,
         lineStyle: { type: "dashed" },
-        data: months.map((m) => rows.filter((b) => b.month === m).reduce((s, b) => s + b.budget, 0)),
+        data: months.map((m) =>
+          rows.filter((b) => b.month === m).reduce((s, b) => s + b.budget, 0),
+        ),
       },
     ],
-  };
-  const isCurrent = month === `${latest.slice(0, 7)}-01`;
+  }
+  const isCurrent = month === `${latest.slice(0, 7)}-01`
   const runway = now
     .filter((b) => b.budget > 0 && isCurrent)
     .map((b) => {
-      const daily = b.daysElapsed ? b.spend / b.daysElapsed : 0;
-      const left = b.budget - b.spend;
-      const days = daily > 0 ? left / daily : Infinity;
-      return { ...b, daily, days };
+      const daily = b.daysElapsed ? b.spend / b.daysElapsed : 0
+      const left = b.budget - b.spend
+      const days = daily > 0 ? left / daily : Infinity
+      return { ...b, daily, days }
     })
-    .sort((a, b) => a.days - b.days);
+    .sort((a, b) => a.days - b.days)
 
   return (
     <div className="view">
@@ -167,8 +190,8 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
               height={Math.max(220, now.length * 34)}
               label="Budget against spend and forecast per team env"
               onClick={(p) => {
-                const teamEnv = bars[p.dataIndex ?? -1]?.teamEnv;
-                if (teamEnv) pick({ teamEnv });
+                const teamEnv = bars[p.dataIndex ?? -1]?.teamEnv
+                if (teamEnv) pick({ teamEnv })
               }}
             />
           </>
@@ -179,7 +202,11 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
       <div className="view-pair xl:grid-cols-2">
         <Card title="Monthly spend against budget" id="bu-trend">
           {months.length ? (
-            <EChart option={trend} height={360} label="Monthly spend by team env against total budget" />
+            <EChart
+              option={trend}
+              height={360}
+              label="Monthly spend by team env against total budget"
+            />
           ) : (
             <Empty>No months</Empty>
           )}
@@ -211,7 +238,11 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
                     <Td right>{usd(r.daily)}</Td>
                     <Td right>{usd(r.budget - r.spend)}</Td>
                     <Td right>
-                      <span className={r.days < r.daysInMonth - r.daysElapsed ? "font-medium text-bad" : ""}>
+                      <span
+                        className={
+                          r.days < r.daysInMonth - r.daysElapsed ? "font-medium text-bad" : ""
+                        }
+                      >
                         {Number.isFinite(r.days)
                           ? r.days <= 0
                             ? "exhausted"
@@ -229,5 +260,5 @@ export function BudgetsView({ data, filters, latest, set, pick }: ViewProps) {
         </Card>
       </div>
     </div>
-  );
+  )
 }

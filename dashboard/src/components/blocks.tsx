@@ -14,25 +14,31 @@ import {
   Info,
   type LucideIcon,
   Percent,
-} from "lucide-react";
-import { Children, type ReactNode, useId, useState } from "react";
-import { Badge as UiBadge } from "@/components/ui/badge";
-import { CardContent, CardDescription, CardHeader, CardTitle, Card as UiCard } from "@/components/ui/card";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+} from "lucide-react"
+import { Children, type ReactNode, useId, useState } from "react"
+import { Badge as UiBadge } from "@/components/ui/badge"
+import {
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Card as UiCard,
+} from "@/components/ui/card"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   Select as UiSelect,
-} from "@/components/ui/select";
-import { TableCell, TableHead } from "@/components/ui/table";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { logoFor } from "@/lib/brands";
-import { CARD_INFO } from "@/lib/card-info";
-import { CHART_KINDS, CHART_WORD, type ChartKind } from "@/lib/filters";
-import { cn } from "@/lib/utils";
+} from "@/components/ui/select"
+import { TableCell, TableHead } from "@/components/ui/table"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { logoFor } from "@/lib/brands"
+import { CARD_INFO } from "@/lib/card-info"
+import { CHART_KINDS, CHART_WORD, type ChartKind } from "@/lib/filters"
+import { cn } from "@/lib/utils"
 
 /** A titled section of a view. It draws no box: the page is the surface, a hairline starts the section. */
 export function Card({
@@ -43,14 +49,14 @@ export function Card({
   className,
   id,
 }: {
-  title?: ReactNode;
-  subtitle?: ReactNode;
-  actions?: ReactNode;
-  children: ReactNode;
-  className?: string;
-  id?: string;
+  title?: ReactNode
+  subtitle?: ReactNode
+  actions?: ReactNode
+  children: ReactNode
+  className?: string
+  id?: string
 }) {
-  const about = id ? CARD_INFO[id] : undefined;
+  const about = id ? CARD_INFO[id] : undefined
   return (
     <UiCard
       role={title ? "region" : undefined}
@@ -74,7 +80,9 @@ export function Card({
                 </CardTitle>
                 {about && <AboutCard about={about} />}
               </div>
-              {subtitle && <CardDescription className="text-[14px] leading-snug">{subtitle}</CardDescription>}
+              {subtitle && (
+                <CardDescription className="text-[14px] leading-snug">{subtitle}</CardDescription>
+              )}
             </div>
           )}
           {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
@@ -82,7 +90,7 @@ export function Card({
       )}
       <CardContent className="min-w-0 px-0">{children}</CardContent>
     </UiCard>
-  );
+  )
 }
 
 /**
@@ -92,10 +100,10 @@ export function Card({
  * visible icon is 16px; its hit area is 44px (the ::after inset), without moving the layout.
  */
 export function InfoTip({ label, children }: { label: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false)
   const hover = (next: boolean) => (e: React.PointerEvent) => {
-    if (e.pointerType === "mouse") setOpen(next);
-  };
+    if (e.pointerType === "mouse") setOpen(next)
+  }
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -121,7 +129,7 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
         {children}
       </PopoverContent>
     </Popover>
-  );
+  )
 }
 
 /** The info icon beside a card's title: what the chart shows and how to read it. */
@@ -137,21 +145,26 @@ function AboutCard({ about }: { about: { what: string; read: string } }) {
         {about.read}
       </p>
     </InfoTip>
-  );
+  )
 }
 
-type Tone = "neutral" | "good" | "warn" | "bad";
-const DOT: Record<Tone, string> = { neutral: "", good: "bg-good", warn: "bg-chart-3", bad: "bg-brand" };
+type Tone = "neutral" | "good" | "warn" | "bad"
+const DOT: Record<Tone, string> = {
+  neutral: "",
+  good: "bg-good",
+  warn: "bg-chart-3",
+  bad: "bg-brand",
+}
 
 /** A row of headline figures, set straight on the page (.kpis in globals.css). */
 export function KpiRow({ children }: { children: ReactNode }) {
   // Up to four figures share a tablet's width; five need wider cells, or the last would sit alone.
-  const few = Children.toArray(children).length <= 4;
+  const few = Children.toArray(children).length <= 4
   return (
     <div className={cn("kpis", few ? "[--kpi:10rem]" : "[--kpi:10rem] sm:[--kpi:12rem]")}>
       <div>{children}</div>
     </div>
-  );
+  )
 }
 
 export function Kpi({
@@ -163,20 +176,21 @@ export function Kpi({
   goodWhenDown,
   info,
 }: {
-  label: string;
-  value: string;
-  delta?: number | null;
-  hint?: ReactNode;
-  tone?: Tone;
+  label: string
+  value: string
+  delta?: number | null
+  hint?: ReactNode
+  tone?: Tone
   /** Set when a rise is bad (true) or good (false); left out, a change is only a change, in plain ink. */
-  goodWhenDown?: boolean;
-  info?: string;
+  goodWhenDown?: boolean
+  info?: string
 }) {
-  const shown = delta !== null && delta !== undefined && Number.isFinite(delta) && Math.abs(delta) > 0.0005;
-  const up = shown && (delta as number) > 0;
-  const Arrow = up ? ArrowUp : ArrowDown;
+  const shown =
+    delta !== null && delta !== undefined && Number.isFinite(delta) && Math.abs(delta) > 0.0005
+  const up = shown && (delta as number) > 0
+  const Arrow = up ? ArrowUp : ArrowDown
   const judged =
-    goodWhenDown === undefined ? "text-foreground" : up === goodWhenDown ? "text-bad" : "text-good";
+    goodWhenDown === undefined ? "text-foreground" : up === goodWhenDown ? "text-bad" : "text-good"
   return (
     <div className="kpi">
       <div className="flex items-start gap-1.5 text-[14px] leading-5 text-muted-foreground">
@@ -198,7 +212,11 @@ export function Kpi({
           {shown && (
             <span className={cn("mr-1.5 font-semibold tabular-nums", judged)}>
               {/* Drawn a little left, so the arrow and not its box starts at the figure's edge. */}
-              <Arrow className="mr-0.5 -ml-0.5 inline size-4 align-[-0.2em]" strokeWidth={2.5} aria-hidden />
+              <Arrow
+                className="mr-0.5 -ml-0.5 inline size-4 align-[-0.2em]"
+                strokeWidth={2.5}
+                aria-hidden
+              />
               {Math.abs((delta as number) * 100).toFixed(1)}%
               <span className="sr-only">{up ? " increase" : " decrease"}</span>
             </span>
@@ -207,7 +225,7 @@ export function Kpi({
         </div>
       )}
     </div>
-  );
+  )
 }
 
 const BADGE_TONE = {
@@ -216,15 +234,15 @@ const BADGE_TONE = {
   warn: "bg-warn-bg text-warn",
   bad: "bg-bad-bg text-bad",
   info: "bg-muted text-foreground",
-} as const;
+} as const
 
 /** A capsule label; status tones are a pale tint with dark text of the same hue. */
 export function Badge({
   children,
   tone = "neutral",
 }: {
-  children: ReactNode;
-  tone?: keyof typeof BADGE_TONE;
+  children: ReactNode
+  tone?: keyof typeof BADGE_TONE
 }) {
   return (
     <UiBadge
@@ -236,11 +254,19 @@ export function Badge({
     >
       {children}
     </UiBadge>
-  );
+  )
 }
 
 /** A provider, vendor or harness mark, sized to 14px text. Decorative: the name sits beside it. */
-export function Logo({ src, label = "", size = 16 }: { src: string; label?: string; size?: number }) {
+export function Logo({
+  src,
+  label = "",
+  size = 16,
+}: {
+  src: string
+  label?: string
+  size?: number
+}) {
   return (
     // biome-ignore lint/performance/noImgElement: a small static SVG; next/image adds nothing here
     <img
@@ -251,7 +277,7 @@ export function Logo({ src, label = "", size = 16 }: { src: string; label?: stri
       className="inline-block shrink-0 rounded-xs align-[-0.15em]"
       style={{ width: size, height: size }}
     />
-  );
+  )
 }
 
 /**
@@ -264,19 +290,19 @@ export function Brand({
   size = 14,
   src = logoFor(name),
 }: {
-  name: string;
-  children?: ReactNode;
-  size?: number;
+  name: string
+  children?: ReactNode
+  size?: number
   /** A logo found another way (a collector feed's provider). */
-  src?: string;
+  src?: string
 }) {
-  if (!src) return <>{children ?? name}</>;
+  if (!src) return <>{children ?? name}</>
   return (
     <span className="inline-flex items-center gap-1.5 align-bottom">
       <Logo src={src} size={size} />
       <span className="min-w-0">{children ?? name}</span>
     </span>
-  );
+  )
 }
 
 export function Empty({ children }: { children: ReactNode }) {
@@ -285,7 +311,7 @@ export function Empty({ children }: { children: ReactNode }) {
     <div className="grid min-h-32 place-items-center rounded-lg bg-subtle p-6 text-center text-[14px] text-muted-foreground not-first:mt-4">
       {children}
     </div>
-  );
+  )
 }
 
 /** What a chart's marks mean, drawn like the legends ECharts draws: the mark, then its name. */
@@ -293,8 +319,8 @@ export function Key({
   items,
   className,
 }: {
-  items: { mark: ReactNode; name: string }[];
-  className?: string;
+  items: { mark: ReactNode; name: string }[]
+  className?: string
 }) {
   return (
     <ul className={cn("flex flex-wrap gap-x-4.5 gap-y-1.5 text-[13px]", className)}>
@@ -305,21 +331,21 @@ export function Key({
         </li>
       ))}
     </ul>
-  );
+  )
 }
 
 /** The square that stands for a colour, in a key or beside a name. */
 export function Swatch({ color }: { color: string }) {
-  return <span aria-hidden className="size-2.5 shrink-0 rounded-xs" style={{ background: color }} />;
+  return <span aria-hidden className="size-2.5 shrink-0 rounded-xs" style={{ background: color }} />
 }
 
 /**
  * A capsule of choices with the current one in ink (Radix toggle group, arrow keys). The current item
  * is matched by aria-checked as well as data-state: a tooltip around an item writes its own data-state.
  */
-const SEGMENTS = "h-9 gap-0 rounded-full border border-input p-[3px]";
+const SEGMENTS = "h-9 gap-0 rounded-full border border-input p-[3px]"
 const SEGMENT =
-  "h-7 rounded-full border-0 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground aria-checked:bg-foreground aria-checked:text-background aria-checked:hover:bg-foreground aria-checked:hover:text-background data-[state=on]:bg-foreground";
+  "h-7 rounded-full border-0 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground aria-checked:bg-foreground aria-checked:text-background aria-checked:hover:bg-foreground aria-checked:hover:text-background data-[state=on]:bg-foreground"
 
 export function Segmented<T extends string>({
   label,
@@ -327,10 +353,10 @@ export function Segmented<T extends string>({
   options,
   onChange,
 }: {
-  label: string;
-  value: T;
-  options: Record<T, string>;
-  onChange: (v: T) => void;
+  label: string
+  value: T
+  options: Record<T, string>
+  onChange: (v: T) => void
 }) {
   return (
     <ToggleGroup
@@ -346,7 +372,7 @@ export function Segmented<T extends string>({
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
-  );
+  )
 }
 
 /** A labelled pop-up button (Radix select). */
@@ -356,12 +382,12 @@ export function Select<T extends string>({
   options,
   onChange,
 }: {
-  label: string;
-  value: T;
-  options: Record<T, string>;
-  onChange: (v: T) => void;
+  label: string
+  value: T
+  options: Record<T, string>
+  onChange: (v: T) => void
 }) {
-  const id = useId();
+  const id = useId()
   return (
     <div className="flex items-center gap-2">
       <label htmlFor={id} className="text-[14px] text-muted-foreground">
@@ -384,7 +410,7 @@ export function Select<T extends string>({
         </SelectContent>
       </UiSelect>
     </div>
-  );
+  )
 }
 
 export function Th({
@@ -392,10 +418,10 @@ export function Th({
   right = false,
   inset = false,
 }: {
-  children: ReactNode;
-  right?: boolean;
+  children: ReactNode
+  right?: boolean
   /** Over a BarCell column: starts where its names start, inside the bar. */
-  inset?: boolean;
+  inset?: boolean
 }) {
   return (
     <TableHead
@@ -408,11 +434,11 @@ export function Th({
     >
       {children}
     </TableHead>
-  );
+  )
 }
 
 /** A row under the pointer: a tint that runs into the gutters on both sides. */
-const ROW_HOVER = "hover:bg-subtle hover:shadow-[-12px_0_0_var(--subtle),12px_0_0_var(--subtle)]";
+const ROW_HOVER = "hover:bg-subtle hover:shadow-[-12px_0_0_var(--subtle),12px_0_0_var(--subtle)]"
 
 /**
  * A list row that opens something: ClickRow for a list. The same height, rule, tint and chevron, so a
@@ -423,10 +449,10 @@ export function RowButton({
   pressed,
   children,
 }: {
-  onSelect: () => void;
+  onSelect: () => void
   /** Set when the row is a filter that can be on. */
-  pressed?: boolean;
-  children: ReactNode;
+  pressed?: boolean
+  children: ReactNode
 }) {
   return (
     <li className="flex min-h-11 border-b border-border last:border-b-0">
@@ -443,7 +469,7 @@ export function RowButton({
         </span>
       </button>
     </li>
-  );
+  )
 }
 
 /**
@@ -457,10 +483,10 @@ export function ClickRow({
   label,
   children,
 }: {
-  onSelect: () => void;
+  onSelect: () => void
   /** What selecting does, e.g. "Filter to care-bot". */
-  label: string;
-  children: ReactNode;
+  label: string
+  children: ReactNode
 }) {
   return (
     <tr onClick={onSelect} className={cn("group/row cursor-pointer", ROW_HOVER)}>
@@ -469,8 +495,8 @@ export function ClickRow({
         <button
           type="button"
           onClick={(e) => {
-            e.stopPropagation();
-            onSelect();
+            e.stopPropagation()
+            onSelect()
           }}
           aria-label={label}
           className="inline-grid size-6 place-items-center rounded-md align-middle text-muted-foreground outline-none group-hover/row:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
@@ -479,7 +505,7 @@ export function ClickRow({
         </button>
       </td>
     </tr>
-  );
+  )
 }
 
 /** The empty header cell above ClickRow's chevrons. */
@@ -490,7 +516,7 @@ export function ThAction() {
     <th scope="col" className="relative w-8 border-b border-border">
       <span className="sr-only">Open</span>
     </th>
-  );
+  )
 }
 
 export function Td({
@@ -498,9 +524,9 @@ export function Td({
   right = false,
   strong = false,
 }: {
-  children: ReactNode;
-  right?: boolean;
-  strong?: boolean;
+  children: ReactNode
+  right?: boolean
+  strong?: boolean
 }) {
   return (
     <TableCell
@@ -515,7 +541,7 @@ export function Td({
     >
       {children}
     </TableCell>
-  );
+  )
 }
 
 /**
@@ -537,7 +563,7 @@ export function DataTable({ children, className }: { children: ReactNode; classN
         {children}
       </table>
     </div>
-  );
+  )
 }
 
 /** A table row's name over a bar of its size, for tables that rank. `share` is 0 to 1 of the largest. */
@@ -551,7 +577,7 @@ export function BarCell({ children, share }: { children: ReactNode; share: numbe
       />
       <span className="relative pl-2.5">{children}</span>
     </td>
-  );
+  )
 }
 
 const CHART_ICON: Record<ChartKind, LucideIcon> = {
@@ -560,7 +586,7 @@ const CHART_ICON: Record<ChartKind, LucideIcon> = {
   area: ChartArea,
   share: Percent,
   pie: ChartPie,
-};
+}
 
 /** How a time series is drawn: icon and word, or the icon alone in a narrow card. The full name is on hover. */
 export function ChartPicker({
@@ -568,9 +594,9 @@ export function ChartPicker({
   onChange,
   kinds = Object.keys(CHART_KINDS) as ChartKind[],
 }: {
-  value: ChartKind;
-  onChange: (v: ChartKind) => void;
-  kinds?: ChartKind[];
+  value: ChartKind
+  onChange: (v: ChartKind) => void
+  kinds?: ChartKind[]
 }) {
   return (
     <ToggleGroup
@@ -581,14 +607,17 @@ export function ChartPicker({
       className={SEGMENTS}
     >
       {kinds.map((k) => {
-        const Icon = CHART_ICON[k];
+        const Icon = CHART_ICON[k]
         return (
           <Tooltip key={k}>
             <TooltipTrigger asChild>
               <ToggleGroupItem
                 value={k}
                 aria-label={CHART_KINDS[k]}
-                className={cn(SEGMENT, "w-9 gap-1.5 px-0 @4xl/card-header:w-auto @4xl/card-header:px-3")}
+                className={cn(
+                  SEGMENT,
+                  "w-9 gap-1.5 px-0 @4xl/card-header:w-auto @4xl/card-header:px-3",
+                )}
               >
                 <Icon className="size-4" aria-hidden />
                 <span className="hidden font-medium @4xl/card-header:inline">{CHART_WORD[k]}</span>
@@ -596,8 +625,8 @@ export function ChartPicker({
             </TooltipTrigger>
             <TooltipContent>{CHART_KINDS[k]}</TooltipContent>
           </Tooltip>
-        );
+        )
       })}
     </ToggleGroup>
-  );
+  )
 }

@@ -12,15 +12,15 @@ Helias is a fictional fashion retailer. Its teams use AI through six channels: O
 
 ## Questions it answers
 
-| Question | Where to look in the dashboard |
-|---|---|
-| What are we spending, by team, app and model? | Overview, Spend breakdown |
-| Is spend rising because of usage, price or model choice? | Spend drivers |
-| Which channel is cheapest for the same model? | Channels & price |
-| Where is the waste? | Waste |
-| Who owns this cost? | Attribution |
-| Can I trust the numbers? | Trust |
-| Anything else | Ask the data, a chat that writes the SQL and shows its sources |
+| Question                                                 | Where to look in the dashboard                                 |
+| -------------------------------------------------------- | -------------------------------------------------------------- |
+| What are we spending, by team, app and model?            | Overview, Spend breakdown                                      |
+| Is spend rising because of usage, price or model choice? | Spend drivers                                                  |
+| Which channel is cheapest for the same model?            | Channels & price                                               |
+| Where is the waste?                                      | Waste                                                          |
+| Who owns this cost?                                      | Attribution                                                    |
+| Can I trust the numbers?                                 | Trust                                                          |
+| Anything else                                            | Ask the data, a chat that writes the SQL and shows its sources |
 
 ## How it works
 
@@ -74,15 +74,15 @@ flowchart LR
 
 ## What is in this repo
 
-| Folder | What it holds |
-|---|---|
-| [`infra/`](infra/README.md) | All the cloud infrastructure, in Python with Pulumi. One project per provider, plus the pipeline, the dashboard and the design page |
-| `infra/billing/collectors/` | The pipeline: collectors, SQL, quality checks and tests |
-| `infra/registry/` | Teams, apps, budgets and the model list |
-| [`dashboard/`](dashboard/README.md) | The Next.js dashboard and the chat agent |
-| [`infographic/`](infographic/README.md) | The source of the one-page design, built into `helias-ai-spend-design.html` |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | The full design: tables, rules, security and what is left to do |
-| [`DESIGN.md`](DESIGN.md) | The design system of the dashboard and the design page: spacing, rules, corners and shared parts |
+| Folder                                  | What it holds                                                                                                                       |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [`infra/`](infra/README.md)             | All the cloud infrastructure, in Python with Pulumi. One project per provider, plus the pipeline, the dashboard and the design page |
+| `infra/billing/collectors/`             | The pipeline: collectors, SQL, quality checks and tests                                                                             |
+| `infra/registry/`                       | Teams, apps, budgets and the model list                                                                                             |
+| [`dashboard/`](dashboard/README.md)     | The Next.js dashboard and the chat agent                                                                                            |
+| [`infographic/`](infographic/README.md) | The source of the one-page design, built into `helias-ai-spend-design.html`                                                         |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md)    | The full design: tables, rules, security and what is left to do                                                                     |
+| [`DESIGN.md`](DESIGN.md)                | The design system of the dashboard and the design page: spacing, rules, corners and shared parts                                    |
 
 ## Run it
 
@@ -117,10 +117,10 @@ AWS_PROFILE=<your-profile> bun run dev
 
 **To deploy your own copy**, you need accounts with the providers. Copy the example files, fill in your own IDs, and follow [`infra/README.md`](infra/README.md):
 
-| Copy this | To this |
-|---|---|
+| Copy this                                  | To this                            |
+| ------------------------------------------ | ---------------------------------- |
 | `infra/registry/helias.local.example.yaml` | `infra/registry/helias.local.yaml` |
-| `infra/registry/key-lookup.example.csv` | `infra/registry/key-lookup.csv` |
+| `infra/registry/key-lookup.example.csv`    | `infra/registry/key-lookup.csv`    |
 | `infra/<project>/Pulumi.prod.example.yaml` | `infra/<project>/Pulumi.prod.yaml` |
 
 The state bucket in each `Pulumi.yaml` is mine, so change `backend.url` to your own. The copied files are ignored by git.

@@ -1,13 +1,25 @@
-"use client";
+"use client"
 
-import { group, slice, sum } from "@/lib/cube";
-import { bucket, buckets } from "@/lib/filters";
-import { channelLabel, pct, usd, usdTick } from "@/lib/format";
-import type { SpendRow } from "@/lib/types";
-import { Brand, Card, ClickRow, DataTable, Empty, Kpi, KpiRow, RowButton, Td, Th, ThAction } from "../blocks";
-import type { ViewProps } from "../dashboard";
-import { EChart, INK, STATUS } from "../echart";
-import { prices, savings, timeAxis } from "./common";
+import { group, slice, sum } from "@/lib/cube"
+import { bucket, buckets } from "@/lib/filters"
+import { channelLabel, pct, usd, usdTick } from "@/lib/format"
+import type { SpendRow } from "@/lib/types"
+import {
+  Brand,
+  Card,
+  ClickRow,
+  DataTable,
+  Empty,
+  Kpi,
+  KpiRow,
+  RowButton,
+  Td,
+  Th,
+  ThAction,
+} from "../blocks"
+import type { ViewProps } from "../dashboard"
+import { EChart, INK, STATUS } from "../echart"
+import { prices, savings, timeAxis } from "./common"
 
 const CATEGORIES = {
   unowned: {
@@ -38,19 +50,19 @@ const CATEGORIES = {
     test: (r: SpendRow) => r.env !== "prod" && r.env !== "(none)",
     why: "Dev and test environments.",
   },
-} as const;
-type Cat = keyof typeof CATEGORIES;
-const CATS = Object.keys(CATEGORIES) as Cat[];
+} as const
+type Cat = keyof typeof CATEGORIES
+const CATS = Object.keys(CATEGORIES) as Cat[]
 
 export function WasteView({ data, filters, win, pick }: ViewProps) {
-  const spend = slice(data.spend, win, filters.dims);
-  const usage = slice(data.usage, win, filters.dims);
-  const total = sum(spend, (r) => r.usd);
-  const flagged = spend.filter((r) => CATS.some((c) => CATEGORIES[c].test(r)));
-  const wasteTotal = sum(flagged, (r) => r.usd);
-  const primary = (r: SpendRow) => CATS.find((c) => CATEGORIES[c].test(r));
-  const x = buckets(win, filters.grain);
-  const idx = new Map(x.map((b, i) => [b, i]));
+  const spend = slice(data.spend, win, filters.dims)
+  const usage = slice(data.usage, win, filters.dims)
+  const total = sum(spend, (r) => r.usd)
+  const flagged = spend.filter((r) => CATS.some((c) => CATEGORIES[c].test(r)))
+  const wasteTotal = sum(flagged, (r) => r.usd)
+  const primary = (r: SpendRow) => CATS.find((c) => CATEGORIES[c].test(r))
+  const x = buckets(win, filters.grain)
+  const idx = new Map(x.map((b, i) => [b, i]))
   const trend = {
     tooltip: { trigger: "axis", valueFormatter: (v: number) => usd(v) },
     legend: { top: 0 },
@@ -58,11 +70,11 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
     xAxis: timeAxis(x, filters.grain),
     yAxis: { type: "value", axisLabel: { formatter: usdTick } },
     series: CATS.map((c) => {
-      const v = new Array<number>(x.length).fill(0);
+      const v = new Array<number>(x.length).fill(0)
       for (const r of flagged)
         if (primary(r) === c) {
-          const i = idx.get(bucket(r.d, filters.grain));
-          if (i !== undefined) v[i] = (v[i] ?? 0) + r.usd;
+          const i = idx.get(bucket(r.d, filters.grain))
+          if (i !== undefined) v[i] = (v[i] ?? 0) + r.usd
         }
       return {
         name: CATEGORIES[c].name,
@@ -71,17 +83,21 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
         barMaxWidth: 26,
         color: CATEGORIES[c].color,
         data: v,
-      };
+      }
     }),
-  };
+  }
   const cache = [
     ...group(usage, (r) => r.appName, { input: (r) => r.input, cached: (r) => r.cached }).entries(),
   ]
     .filter(([a, v]) => v.input + v.cached > 0 && !a.startsWith("("))
     .map(([app, v]) => ({ app, hit: v.cached / (v.input + v.cached) }))
-    .sort((a, b) => a.hit - b.hit);
+    .sort((a, b) => a.hit - b.hit)
   const cacheChart = {
-    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (v: number) => pct(v) },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
+      valueFormatter: (v: number) => pct(v),
+    },
     grid: { left: 0, right: 40, top: 0, bottom: 0, containLabel: true },
     xAxis: { type: "value", max: 1, show: false },
     yAxis: { type: "category", data: cache.map((c) => c.app) },
@@ -104,7 +120,7 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
         })),
       },
     ],
-  };
+  }
   const items = [
     ...group(
       flagged,
@@ -114,9 +130,11 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
   ]
     .filter(([, v]) => v.usd >= 0.005) // a $0 line is nothing to act on
     .sort((a, b) => b[1].usd - a[1].usd)
-    .slice(0, 20);
-  const appIdOf = new Map(spend.map((r) => [r.appName, r.app]));
-  const opportunities = savings(prices(slice(data.unit, win, filters.dims))).filter((s) => s.save > 0);
+    .slice(0, 20)
+  const appIdOf = new Map(spend.map((r) => [r.appName, r.app]))
+  const opportunities = savings(prices(slice(data.unit, win, filters.dims))).filter(
+    (s) => s.save > 0,
+  )
 
   return (
     <div className="view">
@@ -149,15 +167,20 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
             <Empty>Nothing flagged</Empty>
           )}
         </Card>
-        <Card className="xl:col-span-2" title="Prompt caching" subtitle="Red under 10%" id="wa-cache">
+        <Card
+          className="xl:col-span-2"
+          title="Prompt caching"
+          subtitle="Red under 10%"
+          id="wa-cache"
+        >
           {cache.length ? (
             <EChart
               option={cacheChart}
               height={Math.max(200, cache.length * 24)}
               label="Cache hit rate by app"
               onClick={(p) => {
-                const a = data.spend.find((r) => r.appName === p.name)?.app;
-                if (a) pick({ app: a });
+                const a = data.spend.find((r) => r.appName === p.name)?.app
+                if (a) pick({ app: a })
               }}
             />
           ) : (
@@ -180,12 +203,14 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
             </thead>
             <tbody>
               {items.map(([k, v]) => {
-                const [teamEnv, app, channel = "", model, attribution, retired, env] = k.split("|");
-                const row = { attribution, retired: retired === "true", env } as SpendRow;
+                const [teamEnv, app, channel = "", model, attribution, retired, env] = k.split("|")
+                const row = { attribution, retired: retired === "true", env } as SpendRow
                 return (
                   <ClickRow
                     key={k}
-                    onSelect={() => pick({ teamEnv: teamEnv || null, app: appIdOf.get(app ?? "") || null })}
+                    onSelect={() =>
+                      pick({ teamEnv: teamEnv || null, app: appIdOf.get(app ?? "") || null })
+                    }
                     label={`Filter to ${teamEnv} ${app}`}
                   >
                     <Td strong>{teamEnv}</Td>
@@ -204,7 +229,7 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
                       {usd(v.usd)}
                     </Td>
                   </ClickRow>
-                );
+                )
               })}
             </tbody>
           </DataTable>
@@ -222,12 +247,14 @@ export function WasteView({ data, filters, win, pick }: ViewProps) {
                     on <Brand name={s.best.channel}>{channelLabel(s.best.channel)}</Brand>
                   </span>
                 </span>
-                <span className="shrink-0 font-semibold text-good tabular-nums">Save {usd(s.save)}</span>
+                <span className="shrink-0 font-semibold text-good tabular-nums">
+                  Save {usd(s.save)}
+                </span>
               </RowButton>
             ))}
           </ul>
         </Card>
       </div>
     </div>
-  );
+  )
 }

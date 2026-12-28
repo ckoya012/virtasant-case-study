@@ -1,7 +1,7 @@
-"use client";
+"use client"
 
-import { group, slice, sum } from "@/lib/cube";
-import { ATTRIBUTION_LABEL, channelLabel, pct, usd } from "@/lib/format";
+import { group, slice, sum } from "@/lib/cube"
+import { ATTRIBUTION_LABEL, channelLabel, pct, usd } from "@/lib/format"
 import {
   Brand,
   Card,
@@ -14,12 +14,12 @@ import {
   Td,
   Th,
   ThAction,
-} from "../blocks";
-import type { ViewProps } from "../dashboard";
-import { EChart, INK, STATUS } from "../echart";
-import { series, stackedOption } from "./common";
+} from "../blocks"
+import type { ViewProps } from "../dashboard"
+import { EChart, INK, STATUS } from "../echart"
+import { series, stackedOption } from "./common"
 
-const METHOD = ATTRIBUTION_LABEL;
+const METHOD = ATTRIBUTION_LABEL
 /** The methods that name an app take series colours; the two gaps take the colours that mean trouble. */
 const COLORS: Record<string, string> = {
   "API key": INK,
@@ -31,15 +31,15 @@ const COLORS: Record<string, string> = {
   "Resource name": "#8A2346",
   "Team only": STATUS.warn,
   "No owner": STATUS.bad,
-};
+}
 
 export function AttributionView({ data, filters, win, set, pick }: ViewProps) {
-  const spend = slice(data.spend, win, filters.dims);
-  const total = sum(spend, (r) => r.usd);
+  const spend = slice(data.spend, win, filters.dims)
+  const total = sum(spend, (r) => r.usd)
   const owned = sum(
     spend.filter((r) => r.attribution !== "unattributed" && r.attribution !== "team-scope"),
     (r) => r.usd,
-  );
+  )
   const s = series(
     spend,
     win,
@@ -47,24 +47,24 @@ export function AttributionView({ data, filters, win, set, pick }: ViewProps) {
     (r) => METHOD[r.attribution] ?? r.attribution,
     (r) => r.usd,
     12,
-  );
-  const kind = filters.charts["at-trend"] ?? "bar";
-  const opt = stackedOption(s, usd, kind, COLORS);
+  )
+  const kind = filters.charts["at-trend"] ?? "bar"
+  const opt = stackedOption(s, usd, kind, COLORS)
   const unowned = sum(
     spend.filter((r) => r.attribution === "unattributed"),
     (r) => r.usd,
-  );
-  const methodKey = new Map(Object.entries(METHOD).map(([k, v]) => [v, k]));
+  )
+  const methodKey = new Map(Object.entries(METHOD).map(([k, v]) => [v, k]))
   const byMethod = [
     ...group(spend, (r) => METHOD[r.attribution] ?? r.attribution, { usd: (r) => r.usd }).entries(),
-  ].sort((a, b) => b[1].usd - a[1].usd);
+  ].sort((a, b) => b[1].usd - a[1].usd)
   const gaps = [
     ...group(
       spend.filter((r) => r.attribution === "unattributed" || r.attribution === "team-scope"),
       (r) => `${r.teamEnv}|${r.channel}|${r.attribution}`,
       { usd: (r) => r.usd },
     ).entries(),
-  ].sort((a, b) => b[1].usd - a[1].usd);
+  ].sort((a, b) => b[1].usd - a[1].usd)
 
   return (
     <div className="view">
@@ -88,7 +88,12 @@ export function AttributionView({ data, filters, win, set, pick }: ViewProps) {
       <Card
         title="Attribution over time"
         id="at-trend"
-        actions={<ChartPicker value={kind} onChange={(v) => set("chart-at-trend", v === "bar" ? null : v)} />}
+        actions={
+          <ChartPicker
+            value={kind}
+            onChange={(v) => set("chart-at-trend", v === "bar" ? null : v)}
+          />
+        }
       >
         {spend.length ? (
           <EChart
@@ -96,9 +101,9 @@ export function AttributionView({ data, filters, win, set, pick }: ViewProps) {
             height={300}
             label="Spend by attribution method over time"
             onClick={(p) => {
-              const label = kind === "pie" ? p.name : p.seriesName; // a donut's slice is its data item
-              const m = Object.entries(METHOD).find(([, v]) => v === label)?.[0];
-              if (m) pick({ attribution: m });
+              const label = kind === "pie" ? p.name : p.seriesName // a donut's slice is its data item
+              const m = Object.entries(METHOD).find(([, v]) => v === label)?.[0]
+              if (m) pick({ attribution: m })
             }}
           />
         ) : (
@@ -144,7 +149,7 @@ export function AttributionView({ data, filters, win, set, pick }: ViewProps) {
             </thead>
             <tbody>
               {gaps.map(([k, v]) => {
-                const [te, ch = "", a = ""] = k.split("|");
+                const [te, ch = "", a = ""] = k.split("|")
                 return (
                   <ClickRow
                     key={k}
@@ -160,7 +165,7 @@ export function AttributionView({ data, filters, win, set, pick }: ViewProps) {
                     <Td>{METHOD[a]}</Td>
                     <Td right>{usd(v.usd)}</Td>
                   </ClickRow>
-                );
+                )
               })}
             </tbody>
           </DataTable>
@@ -168,5 +173,5 @@ export function AttributionView({ data, filters, win, set, pick }: ViewProps) {
         </Card>
       </div>
     </div>
-  );
+  )
 }

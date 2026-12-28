@@ -1,8 +1,8 @@
-"use client";
+"use client"
 
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, X } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, X } from "lucide-react"
+import { type ReactNode, useState } from "react"
+import { Button } from "@/components/ui/button"
 import {
   Command,
   CommandEmpty,
@@ -10,7 +10,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command";
+} from "@/components/ui/command"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,12 +18,12 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { vendorLabel } from "@/lib/brands";
-import { type FacetOption, facet } from "@/lib/cube";
+} from "@/components/ui/dropdown-menu"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { vendorLabel } from "@/lib/brands"
+import { type FacetOption, facet } from "@/lib/cube"
 import {
   COMPARES,
   type Compare,
@@ -33,12 +33,12 @@ import {
   NO_GRAIN,
   RANGES,
   type Range,
-} from "@/lib/filters";
-import { ATTRIBUTION_LABEL, channelLabel, usd } from "@/lib/format";
-import { DIMENSIONS, type Dimension, type SpendRow } from "@/lib/types";
-import { cn } from "@/lib/utils";
-import { Brand } from "./blocks";
-import type { ViewProps } from "./dashboard";
+} from "@/lib/filters"
+import { ATTRIBUTION_LABEL, channelLabel, usd } from "@/lib/format"
+import { DIMENSIONS, type Dimension, type SpendRow } from "@/lib/types"
+import { cn } from "@/lib/utils"
+import { Brand } from "./blocks"
+import type { ViewProps } from "./dashboard"
 
 /** Filters grouped the way people think about the question: who, through what, which model, how owned. */
 const GROUPS: { name: string; dims: Dimension[] }[] = [
@@ -46,8 +46,8 @@ const GROUPS: { name: string; dims: Dimension[] }[] = [
   { name: "Provider", dims: ["channel", "channelType"] },
   { name: "Model", dims: ["vendor", "family", "model"] },
   { name: "Ownership", dims: ["attribution"] },
-];
-const FILTERABLE = GROUPS.flatMap((g) => g.dims);
+]
+const FILTERABLE = GROUPS.flatMap((g) => g.dims)
 
 /** What a value belongs to, by dimension: a team's department, a model's family. */
 const CONTEXT: Partial<Record<Dimension, keyof SpendRow>> = {
@@ -56,55 +56,55 @@ const CONTEXT: Partial<Record<Dimension, keyof SpendRow>> = {
   model: "family",
   family: "vendor",
   channel: "channelType",
-};
+}
 
 interface Names {
-  app: Map<string, string>;
-  context: Map<string, Map<string, string>>;
+  app: Map<string, string>
+  context: Map<string, Map<string, string>>
 }
-const known = new WeakMap<readonly SpendRow[], Names>();
+const known = new WeakMap<readonly SpendRow[], Names>()
 
 /** App names and each value's context, read off the rows once, when a menu or chip first needs them. */
 function namesIn(rows: readonly SpendRow[]): Names {
-  const hit = known.get(rows);
-  if (hit) return hit;
-  const app = new Map<string, string>();
-  const apps = new Map<string, string>();
-  const context = new Map([["app", apps]]);
+  const hit = known.get(rows)
+  if (hit) return hit
+  const app = new Map<string, string>()
+  const apps = new Map<string, string>()
+  const context = new Map([["app", apps]])
   const pairs = Object.entries(CONTEXT).map(([dim, of]) => {
-    const m = new Map<string, string>();
-    context.set(dim, m);
-    return { dim: dim as keyof SpendRow, of, m };
-  });
+    const m = new Map<string, string>()
+    context.set(dim, m)
+    return { dim: dim as keyof SpendRow, of, m }
+  })
   // Newest first: after a rename or a reorg, the latest name and owner are the ones shown.
   for (let i = rows.length - 1; i >= 0; i--) {
-    const r = rows[i] as SpendRow;
+    const r = rows[i] as SpendRow
     if (!app.has(r.app)) {
-      app.set(r.app, r.appName);
-      if (/^app\d+$/.test(r.app)) apps.set(r.app, `${r.app} · ${r.team}`);
+      app.set(r.app, r.appName)
+      if (/^app\d+$/.test(r.app)) apps.set(r.app, `${r.app} · ${r.team}`)
     }
     for (const { dim, of, m } of pairs) {
-      const v = r[dim] as string;
-      if (!m.has(v)) m.set(v, r[of] as string);
+      const v = r[dim] as string
+      if (!m.has(v)) m.set(v, r[of] as string)
     }
   }
-  const names = { app, context };
-  known.set(rows, names);
-  return names;
+  const names = { app, context }
+  known.set(rows, names)
+  return names
 }
 
 /** Readable label and a line of context per option, learned from the rows themselves. */
 function describe(rows: readonly SpendRow[]) {
   const label = (dim: Dimension, v: string): string => {
-    if (!v) return "(none)";
-    if (dim === "channel") return channelLabel(v);
-    if (dim === "vendor") return vendorLabel(v);
-    if (dim === "attribution") return ATTRIBUTION_LABEL[v] ?? v;
-    if (dim === "app") return namesIn(rows).app.get(v) || v;
-    return v;
-  };
-  const hint = (dim: Dimension, v: string) => namesIn(rows).context.get(dim)?.get(v) || undefined;
-  return { label, hint };
+    if (!v) return "(none)"
+    if (dim === "channel") return channelLabel(v)
+    if (dim === "vendor") return vendorLabel(v)
+    if (dim === "attribution") return ATTRIBUTION_LABEL[v] ?? v
+    if (dim === "app") return namesIn(rows).app.get(v) || v
+    return v
+  }
+  const hint = (dim: Dimension, v: string) => namesIn(rows).context.get(dim)?.get(v) || undefined
+  return { label, hint }
 }
 
 /**
@@ -120,14 +120,14 @@ const MENU = {
   className:
     "w-[min(20rem,calc(100vw-1.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden rounded-xl p-0",
   onOpenAutoFocus: (e: Event) => {
-    if (window.matchMedia("(pointer: coarse)").matches) e.preventDefault();
+    if (window.matchMedia("(pointer: coarse)").matches) e.preventDefault()
   },
-} as const;
+} as const
 
 /** One cell of the toolbar's capsule: what it sets over its current value. */
 const CELL =
-  "flex min-w-0 flex-col justify-center rounded-xl px-3.5 py-1.5 text-left md:rounded-full xl:px-5";
-const CELL_LABEL = "flex items-center gap-1 text-[13px] leading-5 font-semibold text-foreground";
+  "flex min-w-0 flex-col justify-center rounded-xl px-3.5 py-1.5 text-left md:rounded-full xl:px-5"
+const CELL_LABEL = "flex items-center gap-1 text-[13px] leading-5 font-semibold text-foreground"
 
 /** A cell that opens a menu of radio items. */
 function MenuCell<T extends string>({
@@ -139,12 +139,12 @@ function MenuCell<T extends string>({
   children,
 }: {
   /** The menu's name; `title` is what the cell shows over its value. */
-  label: string;
-  title: string;
-  value: T;
-  options: { value: T; name: string; detail?: string }[];
-  onChange: (v: T) => void;
-  children: ReactNode;
+  label: string
+  title: string
+  value: T
+  options: { value: T; name: string; detail?: string }[]
+  onChange: (v: T) => void
+  children: ReactNode
 }) {
   return (
     <DropdownMenu>
@@ -159,7 +159,9 @@ function MenuCell<T extends string>({
           {title}
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </span>
-        <span className="max-w-full truncate text-[13px] leading-5 text-muted-foreground">{children}</span>
+        <span className="max-w-full truncate text-[13px] leading-5 text-muted-foreground">
+          {children}
+        </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={10} className="min-w-64 rounded-xl p-1.5">
         <DropdownMenuLabel className="px-2.5 text-[12px] font-normal">{label}</DropdownMenuLabel>
@@ -172,14 +174,16 @@ function MenuCell<T extends string>({
             >
               <span className="flex flex-col">
                 <span>{o.name}</span>
-                {o.detail && <span className="max-w-64 text-[13px] text-muted-foreground">{o.detail}</span>}
+                {o.detail && (
+                  <span className="max-w-64 text-[13px] text-muted-foreground">{o.detail}</span>
+                )}
               </span>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
+  )
 }
 
 /**
@@ -187,33 +191,34 @@ function MenuCell<T extends string>({
  * that is not the year the page is showing.
  */
 function Period({ span: text, thisYear }: { span: string; thisYear?: string }) {
-  const [, dates = text, year = ""] = /^([^,]*)(, \d{4})$/.exec(text) ?? [];
-  const plain = year !== "" && (thisYear === undefined || year.endsWith(thisYear));
+  const [, dates = text, year = ""] = /^([^,]*)(, \d{4})$/.exec(text) ?? []
+  const plain = year !== "" && (thisYear === undefined || year.endsWith(thisYear))
   return (
     <>
       {dates}
       <span className={plain ? "md:max-xl:hidden" : undefined}>{year}</span>
     </>
-  );
+  )
 }
 
 /** The hairline between two cells once they sit in one row. */
 const Divider = () => (
   <span aria-hidden className="hidden h-8 w-px shrink-0 self-center bg-border md:block" />
-);
+)
 
 const BASIS = [
   {
     value: "asof" as const,
     name: "As of usage day",
-    detail: "Spend stays with the team that owned the app when it was spent, as finance reported it.",
+    detail:
+      "Spend stays with the team that owned the app when it was spent, as finance reported it.",
   },
   {
     value: "current" as const,
     name: "Current org",
     detail: "All history under today's teams, after reorgs.",
   },
-];
+]
 
 /**
  * One toolbar, as a single capsule: when (range, comparison, grain), whose org (as of usage day or
@@ -221,22 +226,28 @@ const BASIS = [
  * capsule folds into a two-column card.
  */
 export function FilterBar({ data, filters, set, setMany, win, cmp }: ViewProps) {
-  const active = FILTERABLE.filter((d) => filters.dims[d]?.length);
-  const { label, hint } = describe(data.spend);
-  const setDim = (dim: Dimension, next: string[]) => set(dim, next.length ? next.join(",") : null);
-  const clearAll = () => setMany(Object.fromEntries(active.map((d) => [d, null])));
-  const optionsFor = (dim: Dimension) => () => facet(data.spend, win, filters.dims, dim);
-  const showGrain = !NO_GRAIN.includes(filters.view);
+  const active = FILTERABLE.filter((d) => filters.dims[d]?.length)
+  const { label, hint } = describe(data.spend)
+  const setDim = (dim: Dimension, next: string[]) => set(dim, next.length ? next.join(",") : null)
+  const clearAll = () => setMany(Object.fromEntries(active.map((d) => [d, null])))
+  const optionsFor = (dim: Dimension) => () => facet(data.spend, win, filters.dims, dim)
+  const showGrain = !NO_GRAIN.includes(filters.view)
 
   return (
-    <section aria-label="Filters" className="material z-20 border-b border-border lg:sticky lg:top-0">
+    <section
+      aria-label="Filters"
+      className="material z-20 border-b border-border lg:sticky lg:top-0"
+    >
       <div className="page-x py-3">
         <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card p-1.5 shadow-raised md:flex md:w-fit md:max-w-full md:gap-0.5 md:rounded-full">
           <MenuCell<Range>
             label="Range"
             title={RANGES[filters.range]}
             value={filters.range}
-            options={(Object.entries(RANGES) as [Range, string][]).map(([value, name]) => ({ value, name }))}
+            options={(Object.entries(RANGES) as [Range, string][]).map(([value, name]) => ({
+              value,
+              name,
+            }))}
             onChange={(v) => set("range", v === "30d" ? null : v)}
           >
             <Period span={span(win)} />
@@ -332,7 +343,7 @@ export function FilterBar({ data, filters, set, setMany, win, cmp }: ViewProps) 
         )}
       </div>
     </section>
-  );
+  )
 }
 
 /**
@@ -348,19 +359,19 @@ function FilterSurface({
   onClose,
   align = "start",
 }: {
-  title: string;
-  trigger: ReactNode;
-  children: ReactNode;
-  onClose?: () => void;
+  title: string
+  trigger: ReactNode
+  children: ReactNode
+  onClose?: () => void
   /** The edge the popover shares with its trigger. */
-  align?: "start" | "end";
+  align?: "start" | "end"
 }) {
-  const [sheet, setSheet] = useState(false);
-  const [pop, setPop] = useState(false);
+  const [sheet, setSheet] = useState(false)
+  const [pop, setPop] = useState(false)
   const change = (set: (o: boolean) => void) => (o: boolean) => {
-    set(o);
-    if (!o) onClose?.();
-  };
+    set(o)
+    if (!o) onClose?.()
+  }
   return (
     <>
       <span className="contents sm:hidden">
@@ -393,7 +404,7 @@ function FilterSurface({
         </Popover>
       </span>
     </>
-  );
+  )
 }
 
 /** "+ Filter": pick a dimension (grouped, searchable), then its values, in one popover. */
@@ -404,13 +415,13 @@ function AddFilter({
   hint,
   onChange,
 }: {
-  optionsFor: (dim: Dimension) => () => FacetOption[];
-  selected: (dim: Dimension) => string[];
-  label: (dim: Dimension, v: string) => string;
-  hint: (dim: Dimension, v: string) => string | undefined;
-  onChange: (dim: Dimension, next: string[]) => void;
+  optionsFor: (dim: Dimension) => () => FacetOption[]
+  selected: (dim: Dimension) => string[]
+  label: (dim: Dimension, v: string) => string
+  hint: (dim: Dimension, v: string) => string | undefined
+  onChange: (dim: Dimension, next: string[]) => void
 }) {
-  const [dim, setDim] = useState<Dimension | null>(null);
+  const [dim, setDim] = useState<Dimension | null>(null)
   return (
     <FilterSurface
       title={dim ? DIMENSIONS[dim] : "Filter by"}
@@ -450,7 +461,7 @@ function AddFilter({
             {GROUPS.map((g) => (
               <CommandGroup key={g.name} heading={g.name}>
                 {g.dims.map((d) => {
-                  const n = selected(d).length;
+                  const n = selected(d).length
                   return (
                     <CommandItem
                       key={d}
@@ -459,10 +470,12 @@ function AddFilter({
                       className="py-2 text-[14px] [&>svg:last-child]:hidden" // shadcn's own check mark
                     >
                       <span className="flex-1">{DIMENSIONS[d]}</span>
-                      {n > 0 && <span className="text-xs font-medium tabular-nums">{n} selected</span>}
+                      {n > 0 && (
+                        <span className="text-xs font-medium tabular-nums">{n} selected</span>
+                      )}
                       <ChevronRight className="text-muted-foreground" aria-hidden />
                     </CommandItem>
-                  );
+                  )
                 })}
               </CommandGroup>
             ))}
@@ -470,7 +483,7 @@ function AddFilter({
         </Command>
       )}
     </FilterSurface>
-  );
+  )
 }
 
 /** An active filter: "Team · storefront, fpa", opening its values; × removes it. */
@@ -482,14 +495,14 @@ function FilterChip({
   hint,
   onChange,
 }: {
-  dim: Dimension;
-  options: () => FacetOption[];
-  selected: string[];
-  label: (v: string) => string;
-  hint: (v: string) => string | undefined;
-  onChange: (next: string[]) => void;
+  dim: Dimension
+  options: () => FacetOption[]
+  selected: string[]
+  label: (v: string) => string
+  hint: (v: string) => string | undefined
+  onChange: (next: string[]) => void
 }) {
-  const name = DIMENSIONS[dim];
+  const name = DIMENSIONS[dim]
   const text =
     selected.length > 2
       ? `${selected.length} selected`
@@ -500,7 +513,7 @@ function FilterChip({
               {label(v)}
             </Branded>
           </span>
-        ));
+        ))
   return (
     <span className="flex h-8 items-center rounded-full border border-foreground bg-card text-[13px]">
       <FilterSurface
@@ -535,26 +548,26 @@ function FilterChip({
         <X className="size-4" aria-hidden />
       </button>
     </span>
-  );
+  )
 }
 
 /** A filter value's label, with its logo when the dimension is a channel or model vendor. */
 function Branded({ dim, value, children }: { dim: Dimension; value: string; children: string }) {
-  return dim === "channel" || dim === "vendor" ? <Brand name={value}>{children}</Brand> : children;
+  return dim === "channel" || dim === "vendor" ? <Brand name={value}>{children}</Brand> : children
 }
 
-const DATE = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
+const DATE = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" })
 const YEAR = new Intl.DateTimeFormat("en", {
   month: "short",
   day: "numeric",
   year: "numeric",
   timeZone: "UTC",
-});
+})
 /** "Sep 27 – Dec 25, 2026": readable, and fixed (UTC) so server and client render the same text. */
 function span([a, b]: [string, string]): string {
-  const from = new Date(`${a}T00:00:00Z`);
-  const to = new Date(`${b}T00:00:00Z`);
-  return `${(a.slice(0, 4) === b.slice(0, 4) ? DATE : YEAR).format(from)} – ${YEAR.format(to)}`;
+  const from = new Date(`${a}T00:00:00Z`)
+  const to = new Date(`${b}T00:00:00Z`)
+  return `${(a.slice(0, 4) === b.slice(0, 4) ? DATE : YEAR).format(from)} – ${YEAR.format(to)}`
 }
 
 function FilterOptions({
@@ -566,29 +579,33 @@ function FilterOptions({
   hint,
   onChange,
 }: {
-  dim: Dimension;
-  name: string;
-  options: () => FacetOption[];
-  selected: string[];
-  label: (v: string) => string;
-  hint: (v: string) => string | undefined;
-  onChange: (next: string[]) => void;
+  dim: Dimension
+  name: string
+  options: () => FacetOption[]
+  selected: string[]
+  label: (v: string) => string
+  hint: (v: string) => string | undefined
+  onChange: (next: string[]) => void
 }) {
-  const options = compute();
+  const options = compute()
   const toggle = (v: string) =>
-    onChange(selected.includes(v) ? selected.filter((s) => s !== v) : [...selected, v]);
-  const total = options.reduce((s, o) => s + o.usd, 0);
-  const available = options.filter((o) => !o.empty).length;
+    onChange(selected.includes(v) ? selected.filter((s) => s !== v) : [...selected, v])
+  const total = options.reduce((s, o) => s + o.usd, 0)
+  const available = options.filter((o) => !o.empty).length
   return (
     <>
       {/* Plain substring search: fuzzy matching surprises ("care" would match "search · storefront"). */}
       <Command
-        filter={(value, search) => (value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}
+        filter={(value, search) =>
+          value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0
+        }
       >
         <div className="flex items-baseline justify-between px-3 pt-3 text-[13px]">
           <span className="font-semibold">{name}</span>
           <span className="text-muted-foreground tabular-nums">
-            {selected.length ? `${selected.length} of ${options.length} selected` : `${available} with spend`}
+            {selected.length
+              ? `${selected.length} of ${options.length} selected`
+              : `${available} with spend`}
           </span>
         </div>
         <CommandInput placeholder={`Search ${name.toLowerCase()}…`} className="text-[14px]" />
@@ -596,9 +613,9 @@ function FilterOptions({
           <CommandEmpty className="py-4 text-xs">No {name.toLowerCase()} matches</CommandEmpty>
           <CommandGroup>
             {options.map((o) => {
-              const on = selected.includes(o.value);
-              const h = hint(o.value);
-              const share = total ? o.usd / total : 0;
+              const on = selected.includes(o.value)
+              const h = hint(o.value)
+              const share = total ? o.usd / total : 0
               return (
                 <CommandItem
                   key={o.value}
@@ -610,7 +627,9 @@ function FilterOptions({
                     aria-hidden
                     className={cn(
                       "grid size-5 shrink-0 place-items-center rounded-sm border",
-                      on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card",
+                      on
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-input bg-card",
                     )}
                   >
                     {on && <Check className="size-4 text-primary-foreground" strokeWidth={2.5} />}
@@ -621,7 +640,9 @@ function FilterOptions({
                         {label(o.value)}
                       </Branded>
                     </span>
-                    {h && <span className="block truncate text-[12px] text-muted-foreground">{h}</span>}
+                    {h && (
+                      <span className="block truncate text-[12px] text-muted-foreground">{h}</span>
+                    )}
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-0.5 pt-0.5">
                     <span className="text-muted-foreground tabular-nums">
@@ -636,7 +657,7 @@ function FilterOptions({
                   </span>
                   <span className="sr-only">{on ? ", selected" : ""}</span>
                 </CommandItem>
-              );
+              )
             })}
           </CommandGroup>
         </CommandList>
@@ -662,5 +683,5 @@ function FilterOptions({
         </div>
       </Command>
     </>
-  );
+  )
 }

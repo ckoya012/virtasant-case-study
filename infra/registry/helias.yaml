@@ -54,7 +54,7 @@ platforms:
     # env container name, e.g. search--prod.
     create_accounts: true
     # Plus-addressing gives every account a unique, real address in one inbox.
-    account_email: you+helias-{slug}@example.com  # real value in helias.local.yaml
+    account_email: you+helias-{slug}@example.com # real value in helias.local.yaml
     # Inference profiles: one per app and model, copied from these system profiles.
     # New member accounts can call these; newer Claude models (Sonnet 5, Opus 4.7)
     # need AWS to widen the account's access first.
@@ -72,9 +72,9 @@ platforms:
     # gpt-4o, gpt-4o-mini) no longer accept new deployments. Request quota for newer
     # models such as gpt-5.4-mini in the Foundry portal to add them here.
     models:
-      - {name: gpt-4.1-mini, version: "2025-04-14", sku: GlobalStandard, capacity: 10}
-      - {name: text-embedding-3-small, version: "1", sku: GlobalStandard, capacity: 10}
-      - {name: text-embedding-3-large, version: "1", sku: Standard, capacity: 10}
+      - { name: gpt-4.1-mini, version: '2025-04-14', sku: GlobalStandard, capacity: 10 }
+      - { name: text-embedding-3-small, version: '1', sku: GlobalStandard, capacity: 10 }
+      - { name: text-embedding-3-large, version: '1', sku: Standard, capacity: 10 }
     # Subscriptions need an EA or MCA billing scope, e.g.
     # /providers/Microsoft.Billing/billingAccounts/<id>/billingProfiles/<id>/invoiceSections/<id>
     # Leave null to build the management groups only.
@@ -82,11 +82,11 @@ platforms:
     # Azure caps how many subscriptions this pay-as-you-go account can create (2 so far).
     # These team envs wait for a support-approved increase; their apps are skipped until then.
     deferred_subscriptions: [storefront--prod, store-ops--prod]
-    billing_scope: null  # real value in helias.local.yaml
+    billing_scope: null # real value in helias.local.yaml
   gcp:
     # Folders need a Google Cloud Organization (Cloud Identity or Workspace
     # domain). Leave null to skip the GCP tree; gemini/ then has no projects either.
-    org_id: null  # real values for org_id and billing_account in helias.local.yaml
+    org_id: null # real values for org_id and billing_account in helias.local.yaml
     billing_account: null
     # The billing account links 5 projects until Google raises its quota (requested).
     # Only these project IDs get billing (and a budget); the rest exist without it,
@@ -97,26 +97,26 @@ platforms:
       - hl--app6101--copywriter--prod
     # A second billing account in the org has its own project-link quota.
     # These projects bill to it until the main account's quota is raised.
-    extra_billing_accounts: {}  # {billing account id: [project ids]}, in helias.local.yaml
+    extra_billing_accounts: {} # {billing account id: [project ids]}, in helias.local.yaml
     # Project that pays the quota for Resource Manager and Billing Budgets calls.
-    quota_project: null  # in helias.local.yaml
+    quota_project: null # in helias.local.yaml
     # People who turn on the Cloud Billing export in the console (billing account admins).
     # They need to see the helias_billing dataset and grant the export access to it.
-    billing_export_admins: []  # e.g. [user:admin@example.com], in helias.local.yaml
+    billing_export_admins: [] # e.g. [user:admin@example.com], in helias.local.yaml
     # Where each billing account's Detailed usage cost export goes. The console only
     # offers projects billed to that same account, hence one dataset per account.
     # The main account's export goes to the admin project, which sits outside the org (no org policies).
-    billing_export_projects: {}  # {billing account id: project id}, in helias.local.yaml
+    billing_export_projects: {} # {billing account id: project id}, in helias.local.yaml
     # The billing collector runs as this AWS role and reads the export through Workload
     # Identity Federation (no service account key: the org forbids key files).
     billing_reader:
-      aws_account: null  # the billing stack's AWS account, in helias.local.yaml
+      aws_account: null # the billing stack's AWS account, in helias.local.yaml
       aws_role: helias-billing-collectors
     # Principals from outside the org that IAM policies may name
     # (org policy iam.managed.allowedPolicyMembers; everyone in the org is allowed).
     # helias.local.yaml replaces this list (add the user who runs Pulumi).
     allowed_outside_members:
-      - serviceAccount:billing-export-bigquery@system.gserviceaccount.com  # Cloud Billing export
+      - serviceAccount:billing-export-bigquery@system.gserviceaccount.com # Cloud Billing export
   anthropic:
     # Service accounts need an `ant auth login --scope org:admin` profile.
     # Set to that profile's name to create them; null skips them.
@@ -127,8 +127,8 @@ platforms:
 # Keys without a stored value yet are skipped.
 dummy_traffic:
   name: llm-dummy-traffic
-  owner_team: ai-platform          # tags: cost-center, team, env come from this team
-  schedule: rate(1 hour)           # EventBridge schedule expression
+  owner_team: ai-platform # tags: cost-center, team, env come from this team
+  schedule: rate(1 hour) # EventBridge schedule expression
   # Each run, every key makes this many calls, each to the next model in its list,
   # so over the day every key calls every model and the bill shows cost per model.
   models_per_key_per_run: 1
@@ -138,11 +138,12 @@ dummy_traffic:
   # Cheap and larger tiers, so the bill shows several price points per provider.
   models:
     # Astra dropped (like Opus and Fable below): too expensive for hourly dummy traffic.
-    openai: [gpt-4o-mini, gpt-4o, gpt-4.1-mini, gpt-4.1, gpt-5.4-nano, gpt-5.4-mini, gpt-5.5, gpt-6-luna]
+    openai:
+      [gpt-4o-mini, gpt-4o, gpt-4.1-mini, gpt-4.1, gpt-5.4-nano, gpt-5.4-mini, gpt-5.5, gpt-6-luna]
     # Opus and Fable dropped: too expensive for hourly dummy traffic under the $4 workspace caps.
     anthropic: [claude-haiku-5-5, claude-sonnet-5-6]
-    gemini: [gemini-3.5-flash-lite, gemini-3.8-flash, gemini-4-carbon]  # 4-neon dropped: expensive
-    vertex: [gemini-3.5-flash-lite, gemini-3.8-flash]  # Gemini on Vertex AI, location global
+    gemini: [gemini-3.5-flash-lite, gemini-3.8-flash, gemini-4-carbon] # 4-neon dropped: expensive
+    vertex: [gemini-3.5-flash-lite, gemini-3.8-flash] # Gemini on Vertex AI, location global
 
 alerts:
   # .example is a reserved domain, so sample alerts go nowhere until you replace it.
@@ -171,18 +172,18 @@ departments:
             name: Storefront
             cost_center: cc-2100
             owner: storefront@helias.example
-            monthly_budget_usd: {prod: 10}
-            finance_budget_usd: {prod: 2400}  # planned spend budget reports use
+            monthly_budget_usd: { prod: 10 }
+            finance_budget_usd: { prod: 2400 } # planned spend budget reports use
             apps:
               - id: app2101
                 short_name: search
                 name: Product Search (natural-language search and filters)
-                owner_since: "2026-01-15"
+                owner_since: '2026-01-15'
                 channels: [openai, gemini, azure-openai]
               - id: app2102
                 short_name: fit-advisor
                 name: Fit Advisor (size and fit recommendations)
-                owner_since: "2026-03-01"
+                owner_since: '2026-03-01'
                 channels: [anthropic, bedrock]
                 bedrock_models: [claude-haiku, nova-lite]
       - slug: customer-service
@@ -192,13 +193,13 @@ departments:
             name: Customer Care
             cost_center: cc-2200
             owner: customer-care@helias.example
-            monthly_budget_usd: {prod: 10}
-            finance_budget_usd: {prod: 2000}  # planned spend budget reports use
+            monthly_budget_usd: { prod: 10 }
+            finance_budget_usd: { prod: 2000 } # planned spend budget reports use
             apps:
               - id: app2201
                 short_name: care-bot
                 name: Care Bot (orders, returns and delivery chat)
-                owner_since: "2026-02-01"
+                owner_since: '2026-02-01'
                 channels: [anthropic, openai, bedrock]
                 bedrock_models: [claude-haiku, nova-micro]
   - slug: design
@@ -211,18 +212,18 @@ departments:
             name: Trend Studio
             cost_center: cc-3100
             owner: trend-studio@helias.example
-            monthly_budget_usd: {prod: 10}
-            finance_budget_usd: {prod: 650}  # planned spend budget reports use
+            monthly_budget_usd: { prod: 10 }
+            finance_budget_usd: { prod: 650 } # planned spend budget reports use
             apps:
               - id: app3101
                 short_name: trend-radar
                 name: Trend Radar (social and runway trend signals)
-                owner_since: "2026-01-20"
+                owner_since: '2026-01-20'
                 channels: [gemini, vertex, openai]
               - id: app3102
                 short_name: sketch-gen
                 name: Sketch Generator (garment concept images)
-                owner_since: "2026-04-10"
+                owner_since: '2026-04-10'
                 channels: [openai, azure-openai]
   - slug: supply-chain
     name: Supply Chain & Logistics
@@ -234,13 +235,13 @@ departments:
             name: Demand Planning
             cost_center: cc-4100
             owner: demand-planning@helias.example
-            monthly_budget_usd: {prod: 10}
-            finance_budget_usd: {prod: 400}  # planned spend budget reports use
+            monthly_budget_usd: { prod: 10 }
+            finance_budget_usd: { prod: 400 } # planned spend budget reports use
             apps:
               - id: app4101
                 short_name: demand-ai
                 name: Demand AI (store and size-curve forecasting assistant)
-                owner_since: "2026-02-15"
+                owner_since: '2026-02-15'
                 channels: [vertex, bedrock, gemini]
                 bedrock_models: [nova-micro, nova-lite]
       - slug: logistics
@@ -250,14 +251,14 @@ departments:
             name: Fulfillment
             cost_center: cc-4200
             owner: fulfillment@helias.example
-            monthly_budget_usd: {prod: 10}
-            finance_budget_usd: {prod: 350}  # planned spend budget reports use
+            monthly_budget_usd: { prod: 10 }
+            finance_budget_usd: { prod: 350 } # planned spend budget reports use
             apps:
               - id: app4201
                 short_name: returns-ai
                 name: Returns AI (return reason triage and resale grading)
                 # Moved from Customer Care on July 1; its keys didn't change.
-                owner_since: "2026-07-01"
+                owner_since: '2026-07-01'
                 channels: [bedrock, anthropic]
                 bedrock_models: [nova-micro, claude-haiku]
   - slug: stores
@@ -270,13 +271,13 @@ departments:
             name: Store Ops
             cost_center: cc-5100
             owner: store-ops@helias.example
-            monthly_budget_usd: {prod: 10}
-            finance_budget_usd: {prod: 150}  # planned spend budget reports use
+            monthly_budget_usd: { prod: 10 }
+            finance_budget_usd: { prod: 150 } # planned spend budget reports use
             apps:
               - id: app5101
                 short_name: store-assist
                 name: Store Assist (associate copilot for stock and fitting rooms)
-                owner_since: "2026-03-15"
+                owner_since: '2026-03-15'
                 channels: [azure-openai, openai]
   - slug: marketing
     name: Marketing & Brand
@@ -288,13 +289,13 @@ departments:
             name: Content Studio
             cost_center: cc-6100
             owner: content-studio@helias.example
-            monthly_budget_usd: {prod: 10}
-            finance_budget_usd: {prod: 800}  # planned spend budget reports use
+            monthly_budget_usd: { prod: 10 }
+            finance_budget_usd: { prod: 800 } # planned spend budget reports use
             apps:
               - id: app6101
                 short_name: copywriter
                 name: Copywriter (product descriptions in 40 languages)
-                owner_since: "2026-01-10"
+                owner_since: '2026-01-10'
                 channels: [anthropic, gemini, openai]
                 key_rotation: 2
   - slug: corporate
@@ -307,13 +308,13 @@ departments:
             name: FP&A
             cost_center: cc-7100
             owner: fpa@helias.example
-            monthly_budget_usd: {prod: 10}
-            finance_budget_usd: {prod: 250}  # planned spend budget reports use
+            monthly_budget_usd: { prod: 10 }
+            finance_budget_usd: { prod: 250 } # planned spend budget reports use
             apps:
               - id: app7101
                 short_name: invoice-ai
                 name: Invoice AI (supplier invoice extraction)
-                owner_since: "2026-03-01"
+                owner_since: '2026-03-01'
                 channels: [openai, anthropic]
   - slug: technology
     name: Technology
@@ -325,13 +326,13 @@ departments:
             name: AI Platform
             cost_center: cc-1300
             owner: ai-platform@helias.example
-            monthly_budget_usd: {prod: 10}
-            finance_budget_usd: {prod: 2050}  # planned spend budget reports use
+            monthly_budget_usd: { prod: 10 }
+            finance_budget_usd: { prod: 2050 } # planned spend budget reports use
             apps:
               - id: app1301
                 short_name: llm-gateway
                 name: LLM Gateway (shared routing for every model provider)
-                owner_since: "2026-01-01"
+                owner_since: '2026-01-01'
                 channels: [openai, anthropic, gemini, vertex, azure-openai, bedrock]
                 bedrock_models: [claude-haiku, nova-micro, nova-lite]
       - slug: information-technology
@@ -341,15 +342,15 @@ departments:
             name: Info Tech
             cost_center: cc-1400
             owner: info-tech@helias.example
-            monthly_budget_usd: {prod: 10}  # also the chat's hard cap on its OpenAI project and Claude workspace
-            finance_budget_usd: {prod: 20}
+            monthly_budget_usd: { prod: 10 } # also the chat's hard cap on its OpenAI project and Claude workspace
+            finance_budget_usd: { prod: 20 }
             # Direct vendor APIs only: no AWS account or GCP project (both quota-limited).
             cloud_accounts: false
             apps:
               - id: app1401
                 short_name: spend-chat
                 name: AI Spend Dashboard chat (the data agent)
-                owner_since: "2026-12-26"
+                owner_since: '2026-12-26'
                 channels: [openai, anthropic]
                 # Real traffic: the scheduled dummy traffic must not call or spend its keys.
                 dummy_traffic: false

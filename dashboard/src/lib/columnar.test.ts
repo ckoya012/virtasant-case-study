@@ -1,7 +1,8 @@
-import { describe, expect, test } from "bun:test";
-import { decode, encode } from "./columnar";
+import { describe, expect, test } from "bun:test"
+import { decode, encode } from "./columnar"
 
-const roundTrip = <T extends object>(rows: T[]) => decode<T>(JSON.parse(JSON.stringify(encode(rows))));
+const roundTrip = <T extends object>(rows: T[]) =>
+  decode<T>(JSON.parse(JSON.stringify(encode(rows))))
 
 const rows = Array.from({ length: 40 }, (_, i) => ({
   d: `2026-01-${String(1 + (i % 28)).padStart(2, "0")}`,
@@ -14,30 +15,30 @@ const rows = Array.from({ length: 40 }, (_, i) => ({
   listUsd: i === 5 ? 99.5 : i / 3,
   deltaPct: i % 4 ? i * 0.1 : null,
   none: null,
-}));
+}))
 
 describe("columnar", () => {
   test("gives back exactly the rows it was given", () => {
-    expect(roundTrip(rows)).toEqual(rows);
-    expect(roundTrip([])).toEqual([]);
-    expect(roundTrip(rows.slice(0, 1))).toEqual(rows.slice(0, 1));
-  });
+    expect(roundTrip(rows)).toEqual(rows)
+    expect(roundTrip([])).toEqual([])
+    expect(roundTrip(rows.slice(0, 1))).toEqual(rows.slice(0, 1))
+  })
 
   test("stores a column that follows from another one once", () => {
-    const { c } = encode(rows);
-    expect(c.month).toEqual({ k: "2026-01-01" });
-    expect(c.vendor).toEqual({ by: "model", s: ["anthropic", "anthropic", "openai"] });
-    expect(c.listUsd).toEqual({ like: "usd", at: [5], v: [99.5] });
-  });
+    const { c } = encode(rows)
+    expect(c.month).toEqual({ k: "2026-01-01" })
+    expect(c.vendor).toEqual({ by: "model", s: ["anthropic", "anthropic", "openai"] })
+    expect(c.listUsd).toEqual({ like: "usd", at: [5], v: [99.5] })
+  })
 
   test("keeps strings mixed with nulls apart from empty strings", () => {
-    const mixed = [{ at: "x" }, { at: null }, { at: "" }];
-    expect(roundTrip(mixed)).toEqual(mixed);
-  });
+    const mixed = [{ at: "x" }, { at: null }, { at: "" }]
+    expect(roundTrip(mixed)).toEqual(mixed)
+  })
 
   test("does not share one row's values with another", () => {
-    const [a, b] = roundTrip(rows);
-    if (a) a.usd = -1;
-    expect(b?.usd).toBe(1 / 3);
-  });
-});
+    const [a, b] = roundTrip(rows)
+    if (a) a.usd = -1
+    expect(b?.usd).toBe(1 / 3)
+  })
+})

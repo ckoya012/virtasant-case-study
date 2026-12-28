@@ -1,11 +1,22 @@
-"use client";
+"use client"
 
-import { change, group, slice, sum } from "@/lib/cube";
-import { num, pct } from "@/lib/format";
-import { Card, ChartPicker, ClickRow, DataTable, Empty, Kpi, KpiRow, Td, Th, ThAction } from "../blocks";
-import type { ViewProps } from "../dashboard";
-import { EChart } from "../echart";
-import { series, stackedOption, tokensOf } from "./common";
+import { change, group, slice, sum } from "@/lib/cube"
+import { num, pct } from "@/lib/format"
+import {
+  Card,
+  ChartPicker,
+  ClickRow,
+  DataTable,
+  Empty,
+  Kpi,
+  KpiRow,
+  Td,
+  Th,
+  ThAction,
+} from "../blocks"
+import type { ViewProps } from "../dashboard"
+import { EChart } from "../echart"
+import { series, stackedOption, tokensOf } from "./common"
 
 const TOKEN_TYPE = {
   input: "Uncached input",
@@ -13,24 +24,24 @@ const TOKEN_TYPE = {
   cache_write: "Cache write",
   output: "Output",
   other: "Other",
-} as const;
+} as const
 
 export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
-  const typesKind = filters.charts["us-types"] ?? "area";
-  const reqKind = filters.charts["us-req"] ?? "bar";
-  const usage = slice(data.usage, win, filters.dims);
-  const usage0 = slice(data.usage, cmp, filters.dims);
-  const spend = slice(data.spend, win, filters.dims);
-  const spend0 = slice(data.spend, cmp, filters.dims);
-  const tokens = tokensOf(spend, usage);
-  const tokens0 = tokensOf(spend0, usage0);
-  const requests = sum(usage, (r) => r.requests);
-  const requests0 = sum(usage0, (r) => r.requests);
-  const cached = sum(usage, (r) => r.cached);
-  const input = sum(usage, (r) => r.input);
+  const typesKind = filters.charts["us-types"] ?? "area"
+  const reqKind = filters.charts["us-req"] ?? "bar"
+  const usage = slice(data.usage, win, filters.dims)
+  const usage0 = slice(data.usage, cmp, filters.dims)
+  const spend = slice(data.spend, win, filters.dims)
+  const spend0 = slice(data.spend, cmp, filters.dims)
+  const tokens = tokensOf(spend, usage)
+  const tokens0 = tokensOf(spend0, usage0)
+  const requests = sum(usage, (r) => r.requests)
+  const requests0 = sum(usage0, (r) => r.requests)
+  const cached = sum(usage, (r) => r.cached)
+  const input = sum(usage, (r) => r.input)
 
   // Tokens by type: billed token lines (cloud channels, OpenAI) + usage API for Claude.
-  type T = { d: string; type: string; v: number };
+  type T = { d: string; type: string; v: number }
   const typed: T[] = [
     ...spend
       .filter((r) => r.channel !== "anthropic")
@@ -47,7 +58,7 @@ export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
         { d: r.d, type: TOKEN_TYPE.cache_write, v: r.cacheWrite },
         { d: r.d, type: TOKEN_TYPE.output, v: r.output },
       ]),
-  ];
+  ]
   const tokenSeries = series(
     typed,
     win,
@@ -55,7 +66,7 @@ export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
     (r) => r.type,
     (r) => r.v,
     6,
-  );
+  )
   const reqSeries = series(
     usage,
     win,
@@ -63,7 +74,7 @@ export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
     (r) => r.appName,
     (r) => r.requests,
     8,
-  );
+  )
   const apps = [
     ...group(usage, (r) => r.appName, {
       requests: (r) => r.requests,
@@ -72,8 +83,8 @@ export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
       output: (r) => r.output,
       total: (r) => r.input + r.cached + r.cacheWrite + r.output,
     }).entries(),
-  ].sort((a, b) => b[1].total - a[1].total);
-  const appId = new Map(usage.map((r) => [r.appName, r.app]));
+  ].sort((a, b) => b[1].total - a[1].total)
+  const appId = new Map(usage.map((r) => [r.appName, r.app]))
 
   return (
     <div className="view">
@@ -93,7 +104,9 @@ export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
         <Kpi
           label="Tokens per request"
           value={
-            requests ? num(sum(usage, (r) => r.input + r.cached + r.cacheWrite + r.output) / requests) : "—"
+            requests
+              ? num(sum(usage, (r) => r.input + r.cached + r.cacheWrite + r.output) / requests)
+              : "—"
           }
         />
         <Kpi
@@ -106,7 +119,10 @@ export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
         title="Tokens by type"
         id="us-types"
         actions={
-          <ChartPicker value={typesKind} onChange={(v) => set("chart-us-types", v === "area" ? null : v)} />
+          <ChartPicker
+            value={typesKind}
+            onChange={(v) => set("chart-us-types", v === "area" ? null : v)}
+          />
         }
       >
         {typed.length ? (
@@ -124,7 +140,10 @@ export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
           title="Requests by app"
           id="us-req"
           actions={
-            <ChartPicker value={reqKind} onChange={(v) => set("chart-us-req", v === "bar" ? null : v)} />
+            <ChartPicker
+              value={reqKind}
+              onChange={(v) => set("chart-us-req", v === "bar" ? null : v)}
+            />
           }
         >
           {usage.length ? (
@@ -151,12 +170,20 @@ export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
             </thead>
             <tbody>
               {apps.map(([a, v]) => (
-                <ClickRow key={a} onSelect={() => pick({ app: appId.get(a) ?? a })} label={`Filter to ${a}`}>
+                <ClickRow
+                  key={a}
+                  onSelect={() => pick({ app: appId.get(a) ?? a })}
+                  label={`Filter to ${a}`}
+                >
                   <Td strong>{a}</Td>
                   <Td right>{num(v.requests)}</Td>
                   <Td right>{v.requests ? num(v.total / v.requests) : "—"}</Td>
-                  <Td right>{v.input + v.cached ? (v.output / (v.input + v.cached)).toFixed(2) : "—"}</Td>
-                  <Td right>{pct(v.input + v.cached ? v.cached / (v.input + v.cached) : null, 0)}</Td>
+                  <Td right>
+                    {v.input + v.cached ? (v.output / (v.input + v.cached)).toFixed(2) : "—"}
+                  </Td>
+                  <Td right>
+                    {pct(v.input + v.cached ? v.cached / (v.input + v.cached) : null, 0)}
+                  </Td>
                 </ClickRow>
               ))}
             </tbody>
@@ -165,5 +192,5 @@ export function UsageView({ data, filters, win, cmp, set, pick }: ViewProps) {
         </Card>
       </div>
     </div>
-  );
+  )
 }

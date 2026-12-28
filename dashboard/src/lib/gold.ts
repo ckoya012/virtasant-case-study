@@ -1,6 +1,6 @@
-import "server-only";
+import "server-only"
 
-import { query, type Row } from "./athena";
+import { query, type Row } from "./athena"
 import type {
   BudgetRow,
   Dataset,
@@ -12,33 +12,35 @@ import type {
   SpendRow,
   UnitRow,
   UsageRow,
-} from "./types";
+} from "./types"
 
 /** Live data: the gold tables, read whole (aggregates: tens of thousands of rows). lib/dataset.ts caches them. */
-const LAKE = `"s3tablescatalog/helias-billing"`;
-const GOLD = `${LAKE}.gold`;
-const SILVER = `${LAKE}.silver`;
+const LAKE = `"s3tablescatalog/helias-billing"`
+const GOLD = `${LAKE}.gold`
+const SILVER = `${LAKE}.silver`
 
-const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
-const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-const nn = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const day = (v: unknown) => s(v).slice(0, 10);
+const s = (v: unknown) => (v === null || v === undefined ? "" : String(v))
+const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0)
+const nn = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null)
+const day = (v: unknown) => s(v).slice(0, 10)
 /**
  * Athena returns timestamps as "2026-12-25 16:09:48.781000 UTC", which only Chrome's
  * lenient Date parser accepts (Safari and Firefox give Invalid Date). Emit ISO 8601 UTC.
  */
 export function isoTimestamp(v: unknown): string {
-  const raw = s(v).trim();
-  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(\.\d+)?(?: ?(?:UTC|Z|([+-]\d{2}:?\d{2})))?$/.exec(
-    raw,
-  );
-  if (!m) return raw;
-  const ms = (m[3] ?? ".000").slice(0, 4).padEnd(4, "0");
-  const offset = m[4] ? (m[4].includes(":") ? m[4] : `${m[4].slice(0, 3)}:${m[4].slice(3)}`) : "Z";
-  return new Date(`${m[1]}T${m[2]}${ms}${offset}`).toISOString();
+  const raw = s(v).trim()
+  const m =
+    /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(\.\d+)?(?: ?(?:UTC|Z|([+-]\d{2}:?\d{2})))?$/.exec(
+      raw,
+    )
+  if (!m) return raw
+  const ms = (m[3] ?? ".000").slice(0, 4).padEnd(4, "0")
+  const offset = m[4] ? (m[4].includes(":") ? m[4] : `${m[4].slice(0, 3)}:${m[4].slice(3)}`) : "Z"
+  return new Date(`${m[1]}T${m[2]}${ms}${offset}`).toISOString()
 }
-const or = (v: unknown, fallback: string) => s(v) || fallback;
-const dept = (r: Row, col = "department") => s(r[col]) || (s(r.team) ? "(outside registry)" : "(no owner)");
+const or = (v: unknown, fallback: string) => s(v) || fallback
+const dept = (r: Row, col = "department") =>
+  s(r[col]) || (s(r.team) ? "(outside registry)" : "(no owner)")
 
 const org = (r: Row) => ({
   teamEnv: or(r.team_env, "(none)"),
@@ -49,16 +51,16 @@ const org = (r: Row) => ({
   curTeamEnv: or(r.current_team_env ?? r.team_env, "(none)"),
   curDepartment: s(r.current_department) || dept(r),
   curCostCenter: or(r.current_cost_center ?? r.cost_center, "(none)"),
-});
+})
 const app = (r: Row) => ({
   app: or(r.app_id, "(no app)"),
   appName: s(r.app_short_name) || s(r.app_id) || "(no app)",
-});
+})
 const model = (r: Row) => ({
   model: or(r.model, "(unknown)"),
   vendor: or(r.model_vendor, "other"),
   family: or(r.model_family, s(r.model) || "(unknown)"),
-});
+})
 
 const spend = (r: Row): SpendRow => ({
   d: day(r.usage_date),
@@ -75,7 +77,7 @@ const spend = (r: Row): SpendRow => ({
   listUsd: n(r.list_cost_usd),
   unconverted: n(r.cost_unconverted),
   tokens: n(r.tokens),
-});
+})
 
 const usage = (r: Row): UsageRow => ({
   d: day(r.usage_date),
@@ -91,7 +93,7 @@ const usage = (r: Row): UsageRow => ({
   cacheWrite: n(r.cache_write_tokens),
   output: n(r.output_tokens),
   requests: n(r.requests),
-});
+})
 
 const unit = (r: Row): UnitRow => ({
   d: day(r.usage_date),
@@ -105,7 +107,7 @@ const unit = (r: Row): UnitRow => ({
   requests: n(r.requests),
   inputPerM: nn(r.input_usd_per_mtok),
   outputPerM: nn(r.output_usd_per_mtok),
-});
+})
 
 const monthly = (r: Row): MonthlyRow => ({
   month: day(r.usage_month),
@@ -129,7 +131,7 @@ const monthly = (r: Row): MonthlyRow => ({
   fresh: n(r.new_usd),
   stopped: n(r.stopped_usd),
   other: n(r.other_usd),
-});
+})
 
 const budget = (r: Row): BudgetRow => ({
   month: day(r.usage_month),
@@ -143,7 +145,7 @@ const budget = (r: Row): BudgetRow => ({
   forecast: n(r.forecast_usd),
   daysElapsed: n(r.days_elapsed),
   daysInMonth: n(r.days_in_month),
-});
+})
 
 const recon = (r: Row): ReconRow => ({
   d: day(r.usage_date),
@@ -155,7 +157,7 @@ const recon = (r: Row): ReconRow => ({
   billing: nn(r.billing_value),
   deltaPct: nn(r.delta_pct),
   status: s(r.status) as ReconRow["status"],
-});
+})
 
 const dq = (r: Row): DqRow => ({
   check: s(r.check_name),
@@ -165,7 +167,7 @@ const dq = (r: Row): DqRow => ({
   expected: n(r.expected),
   detail: s(r.detail),
   runAt: isoTimestamp(r.run_at),
-});
+})
 
 const health = (r: Row): HealthRow => ({
   source: s(r.source),
@@ -174,15 +176,15 @@ const health = (r: Row): HealthRow => ({
   ageHours: n(r.age_hours),
   slaHours: n(r.sla_hours),
   status: s(r.status) as HealthRow["status"],
-});
+})
 
 /** Tables that may not exist yet (written once a month closes or a restatement happens). */
 async function optional(sql: string): Promise<Row[]> {
   try {
-    return await query(sql);
+    return await query(sql)
   } catch (err) {
-    if (err instanceof Error && /TABLE_NOT_FOUND|does not exist/.test(err.message)) return [];
-    throw err;
+    if (err instanceof Error && /TABLE_NOT_FOUND|does not exist/.test(err.message)) return []
+    throw err
   }
 }
 
@@ -191,15 +193,15 @@ async function optional(sql: string): Promise<Row[]> {
  * neighbours that repeat each other compress better.
  */
 function sorted<T extends { d: string }>(rows: T[], ...then: (keyof T)[]): T[] {
-  const keys: (keyof T)[] = ["d", ...then];
+  const keys: (keyof T)[] = ["d", ...then]
   return rows.sort((a, b) => {
-    for (const k of keys) if (a[k] !== b[k]) return a[k] < b[k] ? -1 : 1;
-    return 0;
-  });
+    for (const k of keys) if (a[k] !== b[k]) return a[k] < b[k] ? -1 : 1
+    return 0
+  })
 }
 
 export async function loadGold(): Promise<Dataset> {
-  const g = GOLD;
+  const g = GOLD
   const [sp, us, un, mo, bu, re, dqr, he, cl, rs, mk] = await Promise.all([
     query(`SELECT * FROM ${g}.spend_daily`),
     query(`SELECT * FROM ${g}.usage_daily`),
@@ -217,8 +219,8 @@ export async function loadGold(): Promise<Dataset> {
     optional(
       `SELECT provider, max(usage_date) AS through FROM ${SILVER}.cost_line WHERE bronze_source LIKE 'backfill/%' GROUP BY 1`,
     ),
-  ]);
-  const spendRows = sorted(sp.map(spend), "channel", "teamEnv", "app", "model", "tokenType");
+  ])
+  const spendRows = sorted(sp.map(spend), "channel", "teamEnv", "app", "model", "tokenType")
   return {
     loadedAt: new Date().toISOString(),
     firstDay: spendRows[0]?.d ?? "",
@@ -249,5 +251,5 @@ export async function loadGold(): Promise<Dataset> {
       deltaUsd: n(r.delta_usd),
     })),
     mock: mk.map((r): MockRow => ({ provider: s(r.provider), through: day(r.through) })),
-  };
+  }
 }

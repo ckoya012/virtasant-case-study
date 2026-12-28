@@ -66,7 +66,17 @@ T: dict[str, tuple[str, str, str, str]] = {
     "gold.restatements": ("detected_at, usage_month, team_env, channel, closed_usd, current_usd, delta_usd, delta_pct", DIMS.format(c="team_env"), "detected_at DESC", "false"),
 }  # fmt: skip
 AI_ONLY = {"bronze.gcp_billing", "bronze.azure_costs", "bronze.aws_cur"}
-IDS = {"api_key_id": "key", "key_id": "key", "scope_id": "id", "resource_id": "id", "project_id": "id", "workspace_id": "id", "resourcename": "id", "line_item_resource_id": "id", "ResourceName": "id"}
+IDS = {
+    "api_key_id": "key",
+    "key_id": "key",
+    "scope_id": "id",
+    "resource_id": "id",
+    "project_id": "id",
+    "workspace_id": "id",
+    "resourcename": "id",
+    "line_item_resource_id": "id",
+    "ResourceName": "id",
+}
 HASHES = {"_row_key", "bronze_row_key", "line_id", "grain_key"}
 PATHS = {"_source", "bronze_source"}
 
@@ -84,7 +94,9 @@ def stand_in(value: str, kind: str) -> str:
 
 def path(p: str) -> str:
     p = re.sub(r"[0-9A-F]{6}[-_][0-9A-F]{6}[-_][0-9A-F]{6}", "billing-account", p)
-    p = re.sub(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "run-id", p)
+    p = re.sub(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "run-id", p
+    )
     return re.sub(r"\d{12}", "account", p)
 
 
@@ -101,18 +113,35 @@ def cell(column: str, v: object) -> object:
         return v
     s = str(v)
     if re.fullmatch(r"-?\d+(\.\d+)?([eE]-?\d+)?", s) and not re.fullmatch(r"\d{6}", s):
-        n = round(float(s), 6) if abs(float(s)) >= 1 else float(f"{round(float(s), 12):.6g}")
+        n = (
+            round(float(s), 6)
+            if abs(float(s)) >= 1
+            else float(f"{round(float(s), 12):.6g}")
+        )
         return int(n) if n == int(n) else n
-    return re.sub(r"(:\d\d)\.\d+", r"\1", s).replace(" 00:00:00 UTC", "").replace(" 00:00:00", "")
+    return (
+        re.sub(r"(:\d\d)\.\d+", r"\1", s)
+        .replace(" 00:00:00 UTC", "")
+        .replace(" 00:00:00", "")
+    )
 
 
 def query(sql: str) -> tuple[list[str], list[list[str | None]]]:
-    qid = athena.start_query_execution(QueryString=sql, WorkGroup="helias-billing")["QueryExecutionId"]
-    while (st := athena.get_query_execution(QueryExecutionId=qid)["QueryExecution"]["Status"])["State"] in ("QUEUED", "RUNNING"):
+    qid = athena.start_query_execution(QueryString=sql, WorkGroup="helias-billing")[
+        "QueryExecutionId"
+    ]
+    while (
+        st := athena.get_query_execution(QueryExecutionId=qid)["QueryExecution"][
+            "Status"
+        ]
+    )["State"] in ("QUEUED", "RUNNING"):
         time.sleep(0.4)
     if st["State"] != "SUCCEEDED":
         raise RuntimeError(f"{st.get('StateChangeReason')}\n{sql[:300]}")
-    rows = [[c.get("VarCharValue") for c in r["Data"]] for r in athena.get_query_results(QueryExecutionId=qid)["ResultSet"]["Rows"]]
+    rows = [
+        [c.get("VarCharValue") for c in r["Data"]]
+        for r in athena.get_query_results(QueryExecutionId=qid)["ResultSet"]["Rows"]
+    ]
     return rows[0], rows[1:]
 
 
@@ -125,7 +154,9 @@ def read_table(name: str) -> dict:
     )
     schema, table = name.split(".")
     _, [[total]] = query(f"SELECT count(*) FROM {src}")
-    _, [[width]] = query(f"SELECT count(*) FROM {CATALOG}.information_schema.columns WHERE table_schema = '{schema}' AND table_name = '{table}'")
+    _, [[width]] = query(
+        f"SELECT count(*) FROM {CATALOG}.information_schema.columns WHERE table_schema = '{schema}' AND table_name = '{table}'"
+    )
     return {"head": head[:-1], "raw": rows, "total": int(total), "width": int(width)}
 
 
@@ -142,7 +173,11 @@ def pick(d: dict, keys: list[str]) -> dict:
 
 
 def openai(doc: list, keys: list[str]) -> list[dict]:
-    return [{"start_time": b["start_time"], **pick(r, keys)} for b in doc for r in b.get("results") or b.get("result") or []]
+    return [
+        {"start_time": b["start_time"], **pick(r, keys)}
+        for b in doc
+        for r in b.get("results") or b.get("result") or []
+    ]
 
 
 def scrub(v: object, key: str = "") -> object:
@@ -154,14 +189,24 @@ def scrub(v: object, key: str = "") -> object:
 
 
 def landing(prefix: str, only: str = "") -> tuple[list[dict], dict]:
-    files = [o for p in s3.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=prefix) for o in p.get("Contents", [])]
+    files = [
+        o
+        for p in s3.get_paginator("list_objects_v2").paginate(
+            Bucket=BUCKET, Prefix=prefix
+        )
+        for o in p.get("Contents", [])
+    ]
     data = [o for o in files if only in o["Key"]]
     # The fullest file of the day for JSON; the latest delivery of the month for exports.
-    newest = max(data, key=lambda o: o["LastModified"] if only == ".parquet" else o["Size"])
+    newest = max(
+        data, key=lambda o: o["LastModified"] if only == ".parquet" else o["Size"]
+    )
     return data, newest
 
 
-DATASETS: dict[str, tuple[str, str]] = {  # name: (prefix, what the file name must contain)
+DATASETS: dict[
+    str, tuple[str, str]
+] = {  # name: (prefix, what the file name must contain)
     "openai/costs": ("openai/costs/", "dt=2026-12-24"),
     "openai/usage": ("openai/usage_completions/", "dt=2026-12-24"),
     "anthropic/cost": ("anthropic/cost/", "dt=2026-12-24"),
@@ -172,8 +217,29 @@ DATASETS: dict[str, tuple[str, str]] = {  # name: (prefix, what the file name mu
     "fx/bank-of-canada": ("fx/bank-of-canada/", ".json"),
     "_dims": ("_dims/", "helias-dims"),
 }
-AZ = ["ChargePeriodStart", "ServiceName", "x_SkuMeterName", "ResourceName", "ConsumedQuantity", "ConsumedUnit", "BilledCost", "ListCost", "BillingCurrency"]
-CUR = ["line_item_usage_start_date", "line_item_product_code", "line_item_usage_type", "line_item_operation", "line_item_resource_id", "line_item_usage_amount", "pricing_unit", "line_item_unblended_rate", "line_item_unblended_cost", "line_item_currency_code"]
+AZ = [
+    "ChargePeriodStart",
+    "ServiceName",
+    "x_SkuMeterName",
+    "ResourceName",
+    "ConsumedQuantity",
+    "ConsumedUnit",
+    "BilledCost",
+    "ListCost",
+    "BillingCurrency",
+]
+CUR = [
+    "line_item_usage_start_date",
+    "line_item_product_code",
+    "line_item_usage_type",
+    "line_item_operation",
+    "line_item_resource_id",
+    "line_item_usage_amount",
+    "pricing_unit",
+    "line_item_unblended_rate",
+    "line_item_unblended_cost",
+    "line_item_currency_code",
+]
 
 
 def parquet(key: str, cols: list[str], day: str, keep: object, pin: object) -> dict:
@@ -181,44 +247,135 @@ def parquet(key: str, cols: list[str], day: str, keep: object, pin: object) -> d
     names = {c.lower(): c for c in t.column_names}
     extra = [names[c] for c in ("servicecategory", "tags") if c in names]
     use = [names[c.lower()] for c in cols]
-    rows = [r for r in t.select(list(dict.fromkeys(use + extra))).to_pylist() if str(r[names[day.lower()]])[:10] <= DAY and keep(r)]
+    rows = [
+        r
+        for r in t.select(list(dict.fromkeys(use + extra))).to_pylist()
+        if str(r[names[day.lower()]])[:10] <= DAY and keep(r)
+    ]
     rows.sort(key=lambda r: str(r[names[day.lower()]]), reverse=True)
     rows.sort(key=lambda r: not pin(r))
-    return {"head": use, "raw": [[*(None if r[c] is None else str(r[c]) for c in use), str(pin(r)).lower()] for r in rows[:LIMIT]], "width": t.num_columns}
+    return {
+        "head": use,
+        "raw": [
+            [*(None if r[c] is None else str(r[c]) for c in use), str(pin(r)).lower()]
+            for r in rows[:LIMIT]
+        ],
+        "width": t.num_columns,
+    }
 
 
 def read_landing(name: str) -> dict:
     prefix, only = DATASETS[name]
-    files, newest = landing(prefix, only)
-    count = len(landing(prefix.replace("usage_completions/", "usage_"), ".json" if name not in ("azure/focus", "aws/cur") else ".parquet")[0])
+    _files, newest = landing(prefix, only)
+    count = len(
+        landing(
+            prefix.replace("usage_completions/", "usage_"),
+            ".json" if name not in ("azure/focus", "aws/cur") else ".parquet",
+        )[0]
+    )
     key = newest["Key"]
     out = {"files": count, "file": path(key)}
     if name == "azure/focus":
-        return out | parquet(key, AZ, "ChargePeriodStart", lambda r: r.get("ServiceCategory") == "AI and Machine Learning", lambda r: str(r["ChargePeriodStart"])[:10] == DAY and "app3102" in str(r.get("Tags")) and r["x_SkuMeterName"] == "gpt 4.1 mini Inp glbl Tokens")
+        return out | parquet(
+            key,
+            AZ,
+            "ChargePeriodStart",
+            lambda r: r.get("ServiceCategory") == "AI and Machine Learning",
+            lambda r: (
+                str(r["ChargePeriodStart"])[:10] == DAY
+                and "app3102" in str(r.get("Tags"))
+                and r["x_SkuMeterName"] == "gpt 4.1 mini Inp glbl Tokens"
+            ),
+        )
     if name == "aws/cur":
-        return out | parquet(key, CUR, "line_item_usage_start_date", lambda r: re.search("TokenCount|-tokens", r["line_item_usage_type"] or ""), lambda _: False)
+        return out | parquet(
+            key,
+            CUR,
+            "line_item_usage_start_date",
+            lambda r: re.search("TokenCount|-tokens", r["line_item_usage_type"] or ""),
+            lambda _: False,
+        )
     doc = json.loads(body(key))
     if name == "openai/costs":
-        rows = [r for r in openai(doc, ["amount", "list_amount", "line_item", "quantity", "quantity_unit", "project_name", "api_key_id"]) if OUTSIDE not in str(r).lower()]
+        rows = [
+            r
+            for r in openai(
+                doc,
+                [
+                    "amount",
+                    "list_amount",
+                    "line_item",
+                    "quantity",
+                    "quantity_unit",
+                    "project_name",
+                    "api_key_id",
+                ],
+            )
+            if OUTSIDE not in str(r).lower()
+        ]
         rows.sort(key=lambda r: -(r.get("quantity") or 0))
     elif name == "openai/usage":
-        rows = openai(doc, ["model", "api_key_id", "project_id", "input_tokens", "output_tokens", "input_cached_tokens", "num_model_requests"])
+        rows = openai(
+            doc,
+            [
+                "model",
+                "api_key_id",
+                "project_id",
+                "input_tokens",
+                "output_tokens",
+                "input_cached_tokens",
+                "num_model_requests",
+            ],
+        )
     elif name.startswith("anthropic"):
         rows = [
-            {"starting_at": r["starting_at"], "group": pick(r["group"], ["model", "workspace_id", "api_key_id"]), **pick(r, ["cost", "usage", "requests"])}
-            if "group" in r else pick(r, ["starting_at", "model", "workspace_id", "api_key_id", "cost", "usage"])
+            {
+                "starting_at": r["starting_at"],
+                "group": pick(r["group"], ["model", "workspace_id", "api_key_id"]),
+                **pick(r, ["cost", "usage", "requests"]),
+            }
+            if "group" in r
+            else pick(
+                r,
+                ["starting_at", "model", "workspace_id", "api_key_id", "cost", "usage"],
+            )
             for r in doc["data"]
         ]
     elif name == "gcp/billing":
         rows = [
-            {"service": r["service"]["description"], "sku": r["sku"]["description"], "usage_start_time": r["usage_start_time"], "project": {"name": r["project"]["name"]}, **pick(r, ["cost", "currency"]), "usage": pick(r["usage"], ["amount", "unit"])}
-            for r in doc if "Gemini" in r["service"]["description"] or r["service"]["description"] == "Vertex AI"
+            {
+                "service": r["service"]["description"],
+                "sku": r["sku"]["description"],
+                "usage_start_time": r["usage_start_time"],
+                "project": {"name": r["project"]["name"]},
+                **pick(r, ["cost", "currency"]),
+                "usage": pick(r["usage"], ["amount", "unit"]),
+            }
+            for r in doc
+            if "Gemini" in r["service"]["description"]
+            or r["service"]["description"] == "Vertex AI"
         ]
     elif name == "_dims":
-        rows = [{"team_envs": pick(r, ["team_env", "department", "cost_center", "monthly_budget_usd"])} for r in doc["team_envs"] if OUTSIDE not in str(r).lower()]
-        rows += [{"apps": pick(r, ["app_id", "short_name", "team", "cost_center"])} for r in doc["apps"] if OUTSIDE not in str(r).lower()]
+        rows = [
+            {
+                "team_envs": pick(
+                    r, ["team_env", "department", "cost_center", "monthly_budget_usd"]
+                )
+            }
+            for r in doc["team_envs"]
+            if OUTSIDE not in str(r).lower()
+        ]
+        rows += [
+            {"apps": pick(r, ["app_id", "short_name", "team", "cost_center"])}
+            for r in doc["apps"]
+            if OUTSIDE not in str(r).lower()
+        ]
     else:
-        rows = [{day: rates} for day, rates in sorted(doc.items(), reverse=True) if day <= DAY]
+        rows = [
+            {day: rates}
+            for day, rates in sorted(doc.items(), reverse=True)
+            if day <= DAY
+        ]
     return out | {"json": rows[:LIMIT]}
 
 
@@ -233,10 +390,18 @@ def scan(text: str) -> None:
         sys.exit(f"not written, identifiers left: {sorted(found)[:20]}")
 
 
-BUCKET = next(b["Name"] for b in s3.list_buckets()["Buckets"] if b["Name"].startswith("helias-billing-landing"))
-_, outside = query(f"SELECT DISTINCT team FROM {CATALOG}.silver.dim_key WHERE coalesce(valid_to, '') = '' AND team NOT IN (SELECT team FROM {CATALOG}.silver.dim_team_env)")
+BUCKET = next(
+    b["Name"]
+    for b in s3.list_buckets()["Buckets"]
+    if b["Name"].startswith("helias-billing-landing")
+)
+_, outside = query(
+    f"SELECT DISTINCT team FROM {CATALOG}.silver.dim_key WHERE coalesce(valid_to, '') = '' AND team NOT IN (SELECT team FROM {CATALOG}.silver.dim_team_env)"
+)
 if len(outside) != 1:
-    sys.exit(f"expected one team outside the registry, found {len(outside)}: check the filters")
+    sys.exit(
+        f"expected one team outside the registry, found {len(outside)}: check the filters"
+    )
 OUTSIDE = str(outside[0][0]).lower()
 with ThreadPoolExecutor(12) as pool:
     reads = {n: pool.submit(read_landing, n) for n in DATASETS}
@@ -248,13 +413,19 @@ for name, t in {**{f"landing.{k}": v for k, v in files.items()}, **tables}.items
     if "raw" in t:
         rows = t.pop("raw")
         t["pinned"] = sum(r[-1] == "true" for r in rows)
-        t["rows"] = [[cell(c, v) for c, v in zip(t["head"], r, strict=False)] for r in rows]
-    if "json" in t:  # stand-ins are numbered here, in one thread, so a rerun gives the same ones
+        t["rows"] = [
+            [cell(c, v) for c, v in zip(t["head"], r, strict=False)] for r in rows
+        ]
+    if (
+        "json" in t
+    ):  # stand-ins are numbered here, in one thread, so a rerun gives the same ones
         t["json"] = [json.dumps(scrub(r), ensure_ascii=False) for r in t["json"]]
     if name in AI_ONLY:
         t["ai"] = True
     result[name] = t
-    print(f"{name:32} {len(t.get('rows', t.get('json', []))):4} shown  {t.get('total', t.get('files')):>7} total  pinned {t.get('pinned', '-')}")
+    print(
+        f"{name:32} {len(t.get('rows', t.get('json', []))):4} shown  {t.get('total', t.get('files')):>7} total  pinned {t.get('pinned', '-')}"
+    )
 text = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
 scan(text)
 OUT.write_text(text + "\n")

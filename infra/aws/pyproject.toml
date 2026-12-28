@@ -2,11 +2,7 @@
 name = "helias-storage-aws"
 version = "0.1.0"
 requires-python = ">=3.14,<3.15"
-dependencies = [
-    "pulumi>=3.0.0,<4.0.0",
-    "pulumi-aws>=7.0.0,<8.0.0",
-    "helias-infra",
-]
+dependencies = ["pulumi>=3.0.0,<4.0.0", "pulumi-aws>=7.0.0,<8.0.0", "helias-infra"]
 
 [tool.uv]
 package = false
@@ -15,7 +11,4 @@ package = false
 helias-infra = { path = "../lib", editable = true }
 
 [dependency-groups]
-dev = [
-    "boto3>=1.40",
-    "types-boto3[secretsmanager]>=1.40",
-]
+dev = ["boto3>=1.40", "types-boto3[secretsmanager]>=1.40"]
