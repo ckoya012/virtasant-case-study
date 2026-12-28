@@ -1,0 +1,12 @@
+name: helias-infographic
+description: The Helias AI-spend infographic, one HTML page on S3 behind CloudFront
+runtime:
+  name: python
+  options:
+    toolchain: uv
+config:
+  aws:region:
+    value: us-east-1
+
+backend:
+  url: s3://helias-pulumi-state-97025737?region=us-east-1&awssdk=v2&profile=helias-deployer

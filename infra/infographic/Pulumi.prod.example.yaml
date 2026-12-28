@@ -1,0 +1,3 @@
+# Copy to Pulumi.prod.yaml (not in git) or run `pulumi stack init prod` and set these.
+config:
+  aws:profile: my-aws-profile
