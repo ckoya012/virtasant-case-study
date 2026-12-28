@@ -1,9 +1,50 @@
-# Set up once: `uvx pre-commit install`. Checks the prose in each commit and in its message.
-default_install_hook_types: [pre-commit, commit-msg]
+# Set up once: `uvx prek install`. Formats and lints each commit. Run on every file: `just fmt`.
+
+# Lock files, generated data (infographic/scripts writes it) and the bundled design page stay as written.
+exclude: (^|/)(uv|bun)\.lock$|^infographic/src/data/(icons|samples)\.json$|^helias-ai-spend-design\.html$
+
 repos:
-  - repo: https://github.com/racetozero/proseguard
-    rev: 6ba419cd06d29c4f0dd4b1ca786b0bec63316d61  # v0.0.1
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
     hooks:
-      - id: proseguard
-        types_or: [markdown, plain-text, ts, tsx]
-      - id: proseguard-commit-msg
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.10
+    hooks:
+      - id: ruff-check
+        args: [--fix, --exit-non-zero-on-fix]
+      - id: ruff-format
+
+  - repo: https://github.com/oxc-project/mirrors-oxlint
+    rev: v1.86.0
+    hooks:
+      - id: oxlint
+        types_or: [javascript, ts, jsx, tsx, vue, svelte, astro]
+
+  - repo: https://github.com/oxc-project/mirrors-oxfmt
+    rev: v0.71.0 # Use the sha or tag you want to point at
+    hooks:
+      - id: oxfmt
+        language_version: system
+        types_or:
+          [
+            javascript,
+            jsx,
+            ts,
+            tsx,
+            json,
+            json5,
+            yaml,
+            toml,
+            html,
+            vue,
+            css,
+            scss,
+            less,
+            markdown,
+            mdx,
+            graphql,
+            handlebars,
+          ]

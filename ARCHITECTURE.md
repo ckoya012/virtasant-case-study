@@ -14,7 +14,7 @@ virtasant-case-study/
 ├── helias-ai-spend-design.html   the design infographic: one self-contained page (built from infographic/)
 ├── infographic/                    React + shadcn/Radix source of that page (README.md there); S3 + CloudFront (infra/infographic)
 ├── .github/workflows/ci.yml        lint, type checks, tests, builds and the prose check on every push
-├── proseguard.toml                prose check for the docs and infographic copy (hook: .pre-commit-config.yaml)
+├── proseguard.toml                prose check for the docs and infographic copy (run in CI)
 ├── dashboard/                      Next.js dashboard over gold (README.md there); ECS Fargate (infra/dashboard)
 └── infra/                          all infrastructure code
     ├── README.md                   how to deploy and operate; per-provider detail
@@ -199,7 +199,7 @@ Infrastructure: Python 3.14 and uv (`cd infra && uv sync`; each Pulumi project h
 
 Dashboard: Bun and Node ≥ 22.12; `bun run typecheck`, `bun run lint` (Biome), `bun run test` (the agent CLI's guardrails and retrieval), `bun run build`.
 
-Testing: pytest suites for the library (`infra/lib/tests`) and the collectors (`infra/billing/collectors/tests`: dated dimensions, change detection, contracts, SQL assembly, the Great Expectations suites). GitHub Actions (`.github/workflows/ci.yml`) runs ruff, ty and both suites on every push, with no cloud credentials. [ProseGuard](https://github.com/racetozero/proseguard) checks the docs and the infographic's copy there too, and in a commit hook after `uvx pre-commit install`. In production, the data-quality checks assert the invariants on every refresh.
+Testing: pytest suites for the library (`infra/lib/tests`) and the collectors (`infra/billing/collectors/tests`: dated dimensions, change detection, contracts, SQL assembly, the Great Expectations suites). GitHub Actions (`.github/workflows/ci.yml`) runs ruff, ty and both suites on every push, with no cloud credentials. [ProseGuard](https://github.com/racetozero/proseguard) checks the docs and the infographic's copy there too. A commit hook formats and lints the code after `uvx prek install`; `just fmt` runs it on every file. In production, the data-quality checks assert the invariants on every refresh.
 
 ## 9. Future Considerations / Roadmap
 
