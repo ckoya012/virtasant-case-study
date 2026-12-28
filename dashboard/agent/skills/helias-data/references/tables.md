@@ -9,7 +9,7 @@ Grain: usage_date × channel × team_env × app × model × token_type × attrib
 
 - `usage_date`: the UTC day the usage happened.
 - `usage_month`: first day of the usage month (DATE). Filter months with `usage_month = DATE '2026-11-01'`.
-- `channel`: where the money went: openai, anthropic (direct vendors), bedrock, azure-openai, vertex, gemini (AI Studio).
+- `channel`: where the money went: openai, anthropic, gemini (Google AI Studio), all direct; bedrock, azure-openai, vertex, all through a cloud.
 - `platform`: the bill it came from: openai, anthropic, aws, azure, gcp.
 - `channel_type`: direct (bought from the model vendor) or cloud (bought through AWS, Azure or GCP).
 - `team_env`: the team's environment container, e.g. storefront--prod. The unit budgets are set on.

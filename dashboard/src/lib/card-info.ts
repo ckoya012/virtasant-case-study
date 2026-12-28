@@ -14,7 +14,7 @@ export const CARD_INFO: Record<string, { what: string; read: string }> = {
     read: "Each box's area is its share of spend, so the biggest boxes are the biggest costs. Boxes inside a colour belong to one department. Click a box to filter the dashboard to it.",
   },
   "ov-sun": {
-    what: "How the money reaches the model vendors: bought direct (OpenAI, Anthropic) or through a cloud (AWS Bedrock, Azure OpenAI, Google Vertex AI and AI Studio).",
+    what: "How the money reaches the model vendors: bought direct (OpenAI, Anthropic, Google AI Studio) or through a cloud (AWS Bedrock, Azure OpenAI, GCP Vertex AI).",
     read: "The bar is all the spend in the range, cut into channels by share. Under it, each channel's amount and share, direct ones first. Click a channel to filter the dashboard to it.",
   },
   "ov-movers": {

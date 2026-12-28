@@ -6,7 +6,7 @@
 
 ## Channels and channel types
 
-Helias buys AI six ways. Direct from the vendor: OpenAI (`openai`) and Anthropic's Claude API (`anthropic`). Through a cloud: AWS Bedrock (`bedrock`), Azure OpenAI / Foundry (`azure-openai`), Google Vertex AI (`vertex`) and Google AI Studio's Gemini API (`gemini`). `channel_type` is direct or cloud. The same model can be bought through several channels at different prices (see gold.model_unit_cost_daily).
+Helias buys AI six ways. Direct from the vendor: OpenAI (`openai`), Anthropic's Claude API (`anthropic`) and Google AI Studio's Gemini API (`gemini`). Through a cloud: AWS Bedrock (`bedrock`), Azure OpenAI / Foundry (`azure-openai`) and Google Vertex AI (`vertex`). `channel_type` is direct or cloud. The same model can be bought through several channels at different prices (see gold.model_unit_cost_daily).
 
 ## The org: department, team, team env, app, cost center
 
