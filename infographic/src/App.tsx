@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Answers } from "@/sections/answers";
+import { Cost } from "@/sections/cost";
 import { Problem, Proposal } from "@/sections/hero";
 import { Live } from "@/sections/live";
 import { DataModel } from "@/sections/model";
@@ -20,6 +21,7 @@ const NAV = [
   ["owners", "Attribution"],
   ["answers", "Answers"],
   ["trust", "Data checks"],
+  ["cost", "Cost"],
   ["watch", "Risks"],
   ["decisions", "Decisions"],
 ] as const;
@@ -62,6 +64,7 @@ export default function App() {
         <Owners />
         <Answers />
         <Trust />
+        <Cost />
         <Watch />
         <Decisions />
       </main>

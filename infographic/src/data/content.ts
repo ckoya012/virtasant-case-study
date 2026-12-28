@@ -237,7 +237,7 @@ export const DECISIONS: { pick: string; logo?: LogoName; over: Alternative[] }[]
     logo: "logos:aws-s3",
     over: [
       { pass: "Iceberg files on plain S3, with a Glue table", logo: "logos:aws-glue", why: "Iceberg is built into the service, and AWS compacts and cleans up the files. On plain S3, I would set that up myself." },
-      { pass: "Amazon Redshift", logo: "logos:aws-redshift", why: "No warehouse to run. Queries cost about $3 a month, against an estimated $95 on Redshift Serverless." },
+      { pass: "Amazon Redshift", logo: "logos:aws-redshift", why: "No warehouse to run. Queries cost about $5 a month, against an estimated $180 on Redshift Serverless." },
     ],
   },
   {
