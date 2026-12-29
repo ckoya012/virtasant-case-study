@@ -13,7 +13,7 @@ const GRAIN: [string, string][] = [
   ["Model", "gpt-4.1-mini"],
   ["Token type", "Input"],
   ["Matched by", "Tag"],
-  ["Billed", "$0.0000767"],
+  ["Charged", "$0.0000767"],
 ]
 
 const BILL: Record<ChannelId, string> = {
@@ -32,7 +32,7 @@ const steps = (
   return [
     {
       logo: c.cloud ?? c.logo,
-      title: `${BILL[id]} bill says`,
+      title: `${BILL[id]} cost report says`,
       value: bill.value,
       lines: [`“${bill.name}”`, bill.amount],
       fill: "bg-[#ead9cb]",
@@ -72,7 +72,7 @@ function Journey() {
   const all = CHANNELS.map((c) => ({ id: c.id, steps: steps(c.id) }))
   return (
     <div>
-      <Hint>Click a provider to see a line from its bill.</Hint>
+      <Hint>Click a provider to see a line from its cost report.</Hint>
       <div
         role="group"
         aria-label="Provider"
@@ -284,8 +284,8 @@ export function DataModel() {
   return (
     <Section
       id="model"
-      title="How a bill becomes a row"
-      lede="One line from each bill. OpenAI's is mock, the rest are real lines from 24 December 2026."
+      title="How a cost line becomes a row"
+      lede="One line from each cost report. OpenAI's is mock, the rest are real lines from 24 December 2026."
     >
       <Journey />
 
@@ -350,9 +350,9 @@ export function DataModel() {
       <ol className="mt-4 grid gap-y-6 sm:grid-cols-4">
         {[
           ["Month", "Hides the day a cost jumped"],
-          ["Day", "The finest detail all six bills share"],
-          ["Hour", "OpenAI and Azure bill by day"],
-          ["Request", "No provider bills per request"],
+          ["Day", "The finest detail all six cost reports share"],
+          ["Hour", "OpenAI and Azure report cost by day"],
+          ["Request", "No provider reports cost per request"],
         ].map(([t, d]) => (
           <li key={t} className="relative border-t-2 border-hm-ink pr-6 pt-5">
             <span

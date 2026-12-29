@@ -4,9 +4,9 @@ import { DECISIONS, SKIPPED } from "@/data/content"
 import { cn } from "@/lib/utils"
 
 const HARD = [
-  ["Bills change late", "Re-read the last 7 days, or replace the whole month"],
+  ["Cost reports change late", "Re-read the last 7 days, or replace the whole month"],
   [
-    "AWS tags only reach the bill once switched on",
+    "AWS tags only reach the cost report once switched on",
     "Also match by the app's Bedrock profile and account",
   ],
   [
@@ -22,7 +22,7 @@ const HARD = [
 /* bronze.aws_cur rows for 2026-12, refresh-medallion's peak memory (0.9 of 2 GB) and the container's average CPU (0.3%), read 28 Dec 2026. */
 const GROWTH = [
   [
-    "Loading the AWS bill",
+    "Loading the AWS cost report",
     "34,000 lines in December, loaded by one Lambda",
     "Load only the Bedrock lines",
   ],
@@ -52,7 +52,10 @@ const NEW = [
 ]
 
 const ASSUMED = [
-  ["Daily figures are enough", "A gateway could stream live estimates. The bill still decides."],
+  [
+    "Daily figures are enough",
+    "A gateway could stream live estimates. The cost report still decides.",
+  ],
   [
     "Every app id and cost center is correct",
     "Spend lands on the wrong team, or has no app. IT should enforce both in application service management, before an app gets a key.",
@@ -72,7 +75,7 @@ export function Watch() {
         </Side>
         <Side
           title="How it scales"
-          note="More AI calls add very few rows, because bills arrive as hourly or daily totals. New apps, models and providers add most of them."
+          note="More AI calls add very few rows, because cost reports arrive as hourly or daily totals. New apps, models and providers add most of them."
         >
           <Rows head={["Part", "Today", "Next step to scale"]} rows={GROWTH} />
         </Side>

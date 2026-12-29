@@ -188,7 +188,7 @@ export const SOURCES: SourceRow[] = [
   {
     id: "openai",
     bill: "Costs API",
-    tokens: "Bill and usage API",
+    tokens: "Cost report and usage API",
     tokenCost: "yes",
     requests: "yes",
     detail: "Day",
@@ -212,7 +212,7 @@ export const SOURCES: SourceRow[] = [
   {
     id: "gemini",
     bill: "Billing export",
-    tokens: "Bill",
+    tokens: "Cost report",
     tokenCost: "yes",
     requests: "no",
     detail: "Hour",
@@ -224,7 +224,7 @@ export const SOURCES: SourceRow[] = [
   {
     id: "vertex",
     bill: "Billing export",
-    tokens: "Bill",
+    tokens: "Cost report",
     tokenCost: "yes",
     requests: "no",
     detail: "Hour",
@@ -236,7 +236,7 @@ export const SOURCES: SourceRow[] = [
   {
     id: "azure-openai",
     bill: "FinOps Open Cost and Usage Specification (FOCUS) export",
-    tokens: "Bill",
+    tokens: "Cost report",
     tokenCost: "yes",
     requests: "no",
     detail: "Day",
@@ -248,7 +248,7 @@ export const SOURCES: SourceRow[] = [
   {
     id: "bedrock",
     bill: "Cost and Usage Report (CUR) 2.0",
-    tokens: "Bill",
+    tokens: "Cost report",
     tokenCost: "yes",
     requests: "no",
     detail: "Hour",
@@ -304,7 +304,7 @@ export const TABLES: Table[] = [
   { id: "dim_key", tier: "dim", row: "an API key", key: "provider + key_id" },
   { id: "dim_model", tier: "dim", row: "one spelling of a model", key: "alias" },
   { id: "fx_daily", tier: "dim", row: "a currency's rate for a day", key: "currency + rate_date" },
-  { id: "cost_line", tier: "fact", row: "one line on a bill", key: "line_id" },
+  { id: "cost_line", tier: "fact", row: "one line on a cost report", key: "line_id" },
   { id: "usage_line", tier: "fact", row: "one line from a usage API", key: "line_id" },
   {
     id: "spend_daily",
@@ -326,7 +326,12 @@ export const TABLES: Table[] = [
     key: "grain_key",
   },
   { id: "budget_monthly", tier: "gold", row: "a team's budget and spend", key: "grain_key" },
-  { id: "reconciliation_daily", tier: "gold", row: "usage API against the bill", key: "grain_key" },
+  {
+    id: "reconciliation_daily",
+    tier: "gold",
+    row: "usage report against the cost report",
+    key: "grain_key",
+  },
 ]
 const DIMS = ["dim_team_env", "dim_app", "dim_scope", "dim_key", "dim_model"]
 export const EDGES: [string, string][] = [
@@ -362,7 +367,7 @@ export const CHECKS: { n: number; name: string }[] = [
   { n: 15, name: "Only known teams, apps and models" },
   { n: 1, name: "Reasons add up to the change" },
   { n: 1, name: "At least 90% tied to an app" },
-  { n: 1, name: "Usage agrees with the bill" },
+  { n: 1, name: "Usage and cost reports agree" },
 ]
 
 /* --- Decisions. Costs: AWS list prices (us-east-1) on the lake's busiest day, 25 Dec 2026: 1,876 Athena
@@ -424,7 +429,7 @@ export const DECISIONS: { pick: string; logo?: LogoName; over: Alternative[] }[]
     ],
   },
   {
-    pick: "Each provider's own bill",
+    pick: "Each provider's own cost report",
     over: [
       {
         pass: "A cost tool or gateway",
@@ -433,16 +438,16 @@ export const DECISIONS: { pick: string; logo?: LogoName; over: Alternative[] }[]
     ],
   },
   {
-    pick: "What was billed",
+    pick: "What was charged",
     over: [{ pass: "Usage × list price", why: "Includes discounts and credits." }],
   },
   {
     pick: "One row per day",
-    over: [{ pass: "Per hour or request", why: "Two of the six bills stop at the day." }],
+    over: [{ pass: "Per hour or request", why: "Two of the six cost reports stop at the day." }],
   },
   {
     pick: "A container per team",
-    over: [{ pass: "Tags alone", why: "OpenAI and Anthropic bills carry no tags." }],
+    over: [{ pass: "Tags alone", why: "OpenAI and Anthropic cost reports carry no tags." }],
   },
 ]
 
@@ -466,7 +471,7 @@ export const SKIPPED: {
       },
     ],
     here: "Check every 5 minutes",
-    why: "Bills come as files and daily or hourly totals, not as a stream. For frequent, live events, Kafka or Flink would fit.",
+    why: "Cost reports come as files and daily or hourly totals, not as a stream. For frequent, live events, Kafka or Flink would fit.",
   },
   {
     usual: "Process with Spark",
@@ -477,7 +482,7 @@ export const SKIPPED: {
       },
     ],
     here: "SQL on Athena",
-    why: "The main bill table is 8 MB, so a Spark cluster would add cost for no gain. With far more data, Spark would fit.",
+    why: "The main cost table is 8 MB, so a Spark cluster would add cost for no gain. With far more data, Spark would fit.",
   },
   {
     usual: "Merge changed rows",

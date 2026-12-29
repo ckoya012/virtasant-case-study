@@ -427,8 +427,8 @@ export function Answers() {
           },
           {
             src: trust,
-            t: "Does it match the invoice",
-            alt: "Dashboard: usage API compared with the bill, day by day",
+            t: "Do usage and cost agree",
+            alt: "Dashboard: usage report compared with the cost report, day by day",
           },
         ].map((s) => (
           <Shot

@@ -32,7 +32,7 @@ export function Problem() {
         </h1>
         <div className="mt-8 flex flex-wrap items-baseline justify-between gap-x-10 gap-y-1 md:mt-10">
           <h2 className="display h4">Teams buy AI six ways</h2>
-          <p>One line from each bill</p>
+          <p>One line from each cost report</p>
         </div>
         <ul className="mt-4 grid grid-cols-2 items-start gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-6">
           {CHANNELS.map((c, i) => {

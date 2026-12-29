@@ -17,7 +17,7 @@ function Mark({ has, what }: { has: Has; what: string }) {
 
 const HEAD = [
   "",
-  "The bill",
+  "Cost report",
   "Token counts from",
   "Cost by token type",
   "Request count",
@@ -32,7 +32,7 @@ export function Sources() {
     <Section
       id="sources"
       title="What each provider sends"
-      lede="For money, I trust the bill. OpenAI and Anthropic also have a usage API, so their bills get a second check."
+      lede="For money, I trust the cost report. OpenAI and Anthropic also have a usage API, so their cost reports get a second check."
     >
       <Swipe />
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Provider comparison">

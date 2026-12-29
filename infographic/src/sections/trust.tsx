@@ -20,12 +20,12 @@ export function Trust() {
     <Section
       id="trust"
       title="How the numbers are checked"
-      lede="If usage and the bill disagree, the bill stands and the gap is flagged."
+      lede="If the usage and cost reports disagree, the cost report stands and the gap is flagged."
       tone="ink"
     >
       <div className="grid gap-x-8 gap-y-16 lg:grid-cols-12">
         <article className="min-w-0 lg:col-span-7">
-          <h3 className="text-lg font-semibold">Usage against the bill, daily</h3>
+          <h3 className="text-lg font-semibold">Usage report against cost report, daily</h3>
           <p className="figure mt-5 text-[clamp(7rem,20vw,21rem)] leading-[0.8]! -ml-[0.03em] whitespace-nowrap">
             {n(RECONCILED.match)}
           </p>
@@ -33,11 +33,11 @@ export function Trust() {
             of {n(RECONCILED.settled)} agree
           </p>
           <p className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 text-lg font-semibold">
-            <Pair name="Usage API" />
+            <Pair name="Usage report" />
             <span className="figure text-[2.25rem]" aria-label="equals">
               =
             </span>
-            <Pair name="Bill" />
+            <Pair name="Cost report" />
             <span className="font-normal">within 2%</span>
           </p>
           <p className="mt-3">
@@ -78,7 +78,7 @@ export function Trust() {
       {/* Ten days of settling, then frozen. The red mark is a correction that arrives after that. */}
       <ol className="part-body grid gap-y-8 md:grid-cols-3">
         {[
-          ["Month ends", "Bills are still settling"],
+          ["Month ends", "Costs are still settling"],
           ["Day 10", "The month is frozen"],
           ["Later corrections", "Logged beside the frozen number, with an alarm"],
         ].map(([t, d], i) => (

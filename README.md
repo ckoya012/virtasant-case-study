@@ -1,6 +1,6 @@
 # Helias AI spend visibility
 
-One place to see what a company spends on AI, who spends it, and whether the numbers match the invoices.
+One place to see what a company spends on AI, who spends it, and whether the usage and cost reports agree.
 
 Helias is a fictional fashion retailer. Its teams use AI through six channels: OpenAI, Anthropic and Google AI Studio directly, and AWS Bedrock, Azure OpenAI and Google Vertex AI through the clouds. Each one bills in its own format. This project collects all six, turns them into one set of tables, and puts a dashboard on top. I built it for the Virtasant case study.
 

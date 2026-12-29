@@ -68,7 +68,7 @@ function Sankey() {
     >
       <g fontSize={17} fill="#222222">
         <text x={0} y={-20}>
-          Who billed it
+          Provider
         </text>
         <text x={668} y={-20}>
           How I found the owner
