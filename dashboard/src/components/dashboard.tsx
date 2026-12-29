@@ -92,7 +92,8 @@ function Loaded({ recent, providers }: { recent: Recent; providers: Providers })
   const params = useSearchParams()
   const pathname = usePathname()
   const filters = readFilters(new URLSearchParams(params.toString()))
-  const earliest = recent.firstDay || new Date().toISOString().slice(0, 10)
+  const [today] = useState(() => new Date().toISOString().slice(0, 10))
+  const earliest = recent.firstDay || today // no first day when there is no data
   const latest = recent.spend.at(-1)?.d ?? earliest // rows are in day order
   const win = window(filters.range, latest, earliest)
   const cmp = comparison(win, filters.compare)

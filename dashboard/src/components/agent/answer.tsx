@@ -4,6 +4,14 @@ import "@pierre/words/styles.css"
 import { Markdown, type ReactiveIslands } from "@pierre/words/react"
 import { Citation, type Source } from "./citations"
 
+/** Turns each [n] that names a source into a :cite directive with an id of its own. */
+function citeSources(text: string, sources: Map<number, Source>, id: string): string {
+  let k = 0
+  return text.replace(/\[(\d{1,2})\](?!\()/g, (m, n: string) =>
+    sources.has(Number(n)) ? `:cite[${n}]{id="${id}-c${k++}"}` : m,
+  )
+}
+
 /**
  * The agent's answer, as Markdown streamed by @pierre/words: unfinished syntax is repaired while
  * it arrives and new words fade in. Once the answer is complete, each [n] that names a source
@@ -20,12 +28,7 @@ export function Answer({
   sources: Map<number, Source>
   id: string
 }) {
-  let k = 0
-  const source = streaming
-    ? text
-    : text.replace(/\[(\d{1,2})\](?!\()/g, (m, n: string) =>
-        sources.has(Number(n)) ? `:cite[${n}]{id="${id}-c${k++}"}` : m,
-      )
+  const source = streaming ? text : citeSources(text, sources, id)
   const islands: ReactiveIslands = {
     cite: {
       inline: true,
