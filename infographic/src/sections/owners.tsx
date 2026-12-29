@@ -61,11 +61,19 @@ function Sankey() {
   const usedR: Record<string, number> = {}
   return (
     <svg
-      viewBox="0 0 1000 590"
+      viewBox="0 -38 1000 628"
       className="w-full min-w-[720px] font-sans"
       role="img"
       aria-label={`Share of spend by how it was matched: ${METHODS.map((m) => `${m.name} ${((sum("to", m.id) / TOTAL) * 100).toFixed(1)}%`).join(", ")}`}
     >
+      <g fontSize={17} fill="#222222">
+        <text x={0} y={-20}>
+          Who billed it
+        </text>
+        <text x={668} y={-20}>
+          How I found the owner
+        </text>
+      </g>
       {FLOWS.map((f) => {
         const h = Math.max(3, px(f.usd))
         const y1 = left[f.from] + (usedL[f.from] ?? 0)

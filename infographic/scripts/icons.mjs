@@ -33,7 +33,6 @@ const wanted = {
     "apache-flink-icon",
     "terraform-icon",
     "aws-redshift",
-    "duckdb-icon",
     "aws-fargate",
     "aws-cloudfront",
     "aws-elb",

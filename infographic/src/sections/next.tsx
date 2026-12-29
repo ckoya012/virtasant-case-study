@@ -5,7 +5,10 @@ import { cn } from "@/lib/utils"
 
 const HARD = [
   ["Bills change late", "Re-read the last 7 days, or replace the whole month"],
-  ["Tags only count once switched on", "Also match by key and account"],
+  [
+    "AWS tags only reach the bill once switched on",
+    "Also match by the app's Bedrock profile and account",
+  ],
   [
     "Units differ: cents, Canadian dollars, per 1K or 1M",
     "Convert everything to US dollars and tokens",
@@ -13,39 +16,24 @@ const HARD = [
   ["Average prices mislead", "Compare input and output separately"],
   ["Shared gateways hide the caller", "Pass the app name with each request"],
   ["Keys rotate", "Keep a record of every key issued"],
+  ["Apps change team or cost center", "Date each change, so past spend stays with the old owner"],
 ]
 
-/* Collector logs, 24 Dec 2026: 20:54 to 23:20 UTC, until lock.py shipped. */
-const BROKE = [
-  [
-    "Two runs overlapped, and the next 91 loads failed",
-    "Each run takes a lock first. It has not happened since.",
-  ],
-  [
-    "Azure raised a day's cost after I had loaded it",
-    "Every Azure file replaces the whole month, so the new cost came through.",
-  ],
-  [
-    "OpenAI billed $0.00 for most of my test calls",
-    "I keep the zero, with the list price beside it.",
-  ],
-]
-
-/* bronze.aws_cur rows for 2026-12 and refresh-medallion's peak memory, read 28 Dec 2026. */
+/* bronze.aws_cur rows for 2026-12, refresh-medallion's peak memory (0.9 of 2 GB) and the container's average CPU (0.3%), read 28 Dec 2026. */
 const GROWTH = [
   [
     "Loading the AWS bill",
-    "34,000 lines in December, all read into memory",
-    "Ask AWS for only the Bedrock lines",
+    "34,000 lines in December, loaded by one Lambda",
+    "Load only the Bedrock lines",
   ],
   [
     "Refreshing silver and gold",
-    "Up to 0.9 of 2 GB of memory",
-    "Rebuild fewer months at a time, then let Athena or Spark write the tables",
+    "Uses less than half of its 2 GB of memory",
+    "Split the work by month, then let Athena or Spark write the tables",
   ],
   [
     "Serving the dashboard",
-    "One container",
+    "One container, under 1% of its CPU on average",
     "Move the chat history to a shared database, then add containers",
   ],
 ]
@@ -66,19 +54,13 @@ const NEW = [
 const ASSUMED = [
   ["Daily figures are enough", "A gateway could stream live estimates. The bill still decides."],
   [
-    "Every key comes from the registry",
-    "Spend on a personal card stays hidden. That needs a purchasing rule.",
-  ],
-  ["ChatGPT seats are out of scope", "Load them as a monthly cost per team."],
-  [
-    "Nobody uses Claude on Vertex AI yet",
-    "First check how Google names it on the bill. My filter could miss it.",
+    "Every app id and cost center is correct",
+    "Spend lands on the wrong team, or has no app. IT should enforce both in application service management, before an app gets a key.",
   ],
   [
-    "Helias pays for what it uses",
-    "Reserved capacity costs the same when idle. Spread it over the time it covers.",
+    "App ids never change",
+    "A new id counts as a new app. Link the two to keep its history together.",
   ],
-  ["No outage lasts over 7 days", "Reload the missing days by hand."],
 ]
 
 export function Watch() {
@@ -88,14 +70,11 @@ export function Watch() {
         <Side first id="watch-title" title="What could go wrong">
           <Rows head={["Risk", "Response"]} rows={HARD} />
         </Side>
-        <Side title="What went wrong while building it">
-          <Rows head={["What happened", "What I do now"]} rows={BROKE} />
-        </Side>
         <Side
-          title="What breaks first as it grows"
-          note="More AI calls add few rows, because bills are hourly or daily totals. More apps, models and providers add most of them."
+          title="How it scales"
+          note="More AI calls add very few rows, because bills arrive as hourly or daily totals. New apps, models and providers add most of them."
         >
-          <Rows head={["Part", "Today", "When it gets too big"]} rows={GROWTH} />
+          <Rows head={["Part", "Today", "Next step to scale"]} rows={GROWTH} />
         </Side>
         <Side title="Adding a provider or model">
           <Rows head={["New", "What I add", "What already works"]} rows={NEW} />

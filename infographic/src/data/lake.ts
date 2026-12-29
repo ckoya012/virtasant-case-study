@@ -114,10 +114,10 @@ export const FLOWS: { from: ChannelId; to: Method; usd: number }[] = [
 ]
 export type Method = "key" | "project" | "tag" | "resource" | "team"
 export const METHODS: { id: Method; name: string }[] = [
-  { id: "key", name: "Its API key" },
-  { id: "project", name: "Its own project" },
-  { id: "tag", name: "A tag or label" },
-  { id: "resource", name: "Its own resource" },
+  { id: "key", name: "The app's API key" },
+  { id: "project", name: "The app's Google project" },
+  { id: "tag", name: "The app's tag or label" },
+  { id: "resource", name: "The app's Bedrock profile" },
   { id: "team", name: "Team only, no app" },
 ]
 

@@ -4,7 +4,7 @@ The single-page design infographic for the case study, published as one self-con
 
 Built with React 19, Tailwind 4 and shadcn/ui on Radix (dialog, button), in an H&M palette: one red accent (`#E50010`), near-black type, white and warm off-white surfaces, square corners.
 
-It is written for two readers, a VP of Engineering and a Head of Product. It follows the order of the talk: the problem, the architecture, the AWS screenshots, sources, tables and attribution, then leadership's answers, the data checks, the running cost, risks and decisions. The architecture is complete without a click. Clicking only highlights a path or a table's joins, shows what a function or layer does, or enlarges a screenshot; every red plus marks one of those.
+It is written for two readers, a VP of Engineering and a Head of Product. It follows the order of the talk: the problem, what each provider sends, the architecture, the AWS screenshots, tables and attribution, then leadership's answers, the data checks, the running cost, risks and decisions. The architecture is complete without a click. Clicking only highlights a path or a table's joins, shows what a function or layer does, or enlarges a screenshot; every red plus marks one of those.
 
 ```sh
 bun install

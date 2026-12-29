@@ -11,12 +11,12 @@ import { Sources } from "@/sections/sources"
 import { showRows, Tables } from "@/sections/tables"
 import { Trust } from "@/sections/trust"
 
-/** In the order of the talk: the problem, the design from data to tables, the answers, then why to believe them. */
+/** In the order of the talk: the problem, what the providers send, the design from data to tables, the answers, then why to believe them. */
 const NAV = [
   ["top", "Problem"],
+  ["sources", "Sources"],
   ["architecture", "Architecture"],
   ["live", "In AWS"],
-  ["sources", "Sources"],
   ["model", "Data model"],
   ["tables", "Lineage"],
   ["owners", "Attribution"],
@@ -96,9 +96,9 @@ export default function App() {
       <Menu />
       <main>
         <Problem />
+        <Sources />
         <Proposal onOpenTable={openTable} />
         <Live />
-        <Sources />
         <DataModel />
         <Tables sel={table} onPick={(id) => (id === table ? setTable(null) : openTable(id))} />
         <Owners />

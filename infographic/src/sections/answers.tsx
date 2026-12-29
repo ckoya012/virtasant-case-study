@@ -270,8 +270,7 @@ const ASK: { t: string; d: string; logos?: LogoName[]; from: number; to: number 
   },
   {
     t: "It writes the SQL",
-    d: "Read-only, on a DuckDB copy of the lake's tables.",
-    logos: ["logos:duckdb-icon"],
+    d: "Read-only queries on the data lake.",
     from: 57,
     to: 31.3,
   },
