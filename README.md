@@ -2,13 +2,13 @@
 
 One place to see what a company spends on AI, who spends it, and whether the usage and cost reports agree.
 
-Helias is a fictional fashion retailer. Its teams use AI through six channels: OpenAI, Anthropic and Google AI Studio directly, and AWS Bedrock, Azure OpenAI and Google Vertex AI through the clouds. Each one bills in its own format. This project collects all six, turns them into one set of tables, and puts a dashboard on top. I built it for the Virtasant case study.
+Helias is a fictional fashion retailer. Its teams use AI through six channels: OpenAI, Anthropic and Google AI Studio directly, and AWS Bedrock, Azure OpenAI and Google Vertex AI through the clouds. Each one reports its costs in its own format. This project collects all six, turns them into one set of tables, and puts a dashboard on top. I built it for the Virtasant case study.
 
 **[Open the live dashboard](https://d1gk3n3qrmkuk.cloudfront.net)** or **[see the design on one page](https://dekptgkkdjl12.cloudfront.net)**
 
 ![The dashboard's overview: spend, budget and spend by channel](infographic/src/assets/dashboard/overview.webp)
 
-> **About the data.** Helias, its teams and its budgets are made up. Most of the spend is mock data from January 2025 onwards. A small amount is real: a scheduled function makes tiny calls to the AI providers so that real bills arrive too. Both go through the same pipeline.
+> **About the data.** Helias, its teams and its budgets are made up. Most of the spend is mock data from January 2025 onwards. A small amount is real: a scheduled function makes tiny calls to the AI providers so that real cost reports arrive too. Both go through the same pipeline.
 
 ## Questions it answers
 
@@ -65,7 +65,7 @@ flowchart LR
 2. **Keep the original.** Every response or file is saved untouched in S3, then loaded into a bronze table with the provider's own columns.
 3. **Make it comparable.** `refresh-medallion` runs every 5 minutes and does work only when something changed. It gives every line the same columns, one name per model, a token type, a cost in USD and an owner. It rebuilds only the months that changed.
 4. **Find the owner.** Each cost line is matched to an app by its API key first, then by tag or label, then by the resource or project it ran in. If only the team is known, it goes to the team. If nothing matches, it is marked unattributed instead of being hidden.
-5. **Check it.** 29 Great Expectations checks run after every refresh that writes new totals. They confirm that no cost is lost between layers, and they compare each vendor's usage report with its bill. A failure sends an alert.
+5. **Check it.** 29 Great Expectations checks run after every refresh that writes new totals. They confirm that no cost is lost between layers, and they compare each vendor's usage report with its cost report. A failure sends an alert.
 6. **Show it.** The dashboard reads the gold tables. The chat agent has its own read-only copy of silver and gold, with account and key IDs removed.
 
 ### Where ownership comes from
