@@ -139,7 +139,9 @@ Every Lucide icon has a stroke of 2.5, set once in `index.css`. Arrows are drawn
 
 - `Hint`: says what a click does, above the thing it works on.
 - `Tap`: the red square. Use it only on things you can click.
-- `Section`, `Side`, `Rows`, `Shot`: a section, a heading beside its table, a table, a screenshot that opens.
+- `Section`, `Side`, `Shot`: a section, a heading beside its picture, a screenshot that opens.
+- `Story`, `Explain` (`components/figure.tsx`): a story in three frames, and a title that opens the detail under it. The picture has to make sense before anyone clicks.
+- `Fig`, `Block`, `Go`, `Bars`, `Cells`: the pieces every picture is drawn with. Ink is what I chose, stone is the old or other way, a dashed ink edge is new and a dashed red edge is a problem or a gap. Labels go inside the picture.
 - `.h2`, `.h3`, `.h4`: section, part and item headings.
 
 Corners are square and nothing has a shadow. Diagrams are placed by hand and keep their own spacing.

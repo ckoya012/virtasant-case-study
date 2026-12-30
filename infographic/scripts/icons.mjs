@@ -36,6 +36,8 @@ const wanted = {
     "aws-fargate",
     "aws-cloudfront",
     "aws-elb",
+    "git-icon",
+    "mistral-ai-icon",
   ],
   si: ["googlebigquery", "apachespark"],
 }

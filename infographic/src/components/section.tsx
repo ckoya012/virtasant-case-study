@@ -109,53 +109,6 @@ export function Swipe() {
   )
 }
 
-/** A table with rules. A row whose first cell is null continues the row above. */
-export function Rows({ head, rows, big }: { head: string[]; rows: ReactNode[][]; big?: boolean }) {
-  const cols = head.length === 3 ? "md:grid-cols-[1fr_1.05fr_1.3fr]" : "md:grid-cols-[1fr_1.15fr]"
-  return (
-    <div role="table">
-      <div role="row" className={cn("table-head hidden gap-x-8 pb-2 md:grid", cols)}>
-        {head.map((h) => (
-          <span key={h} role="columnheader">
-            {h}
-          </span>
-        ))}
-      </div>
-      <div role="rowgroup" className="max-md:border-t-2 max-md:border-hm-ink">
-        {rows.map((r, i) => (
-          <div
-            key={i}
-            role="row"
-            className={cn(
-              "grid items-baseline gap-x-8 gap-y-1 py-3.5",
-              i > 0 && r[0] !== null && "border-t border-hm-stone",
-              r[0] === null && "pt-0",
-              cols,
-            )}
-          >
-            {r.map((c, j) => (
-              <span
-                key={head[j]}
-                role="cell"
-                className={cn(
-                  "leading-snug",
-                  !j && (big ? "display h4" : "font-semibold"),
-                  c === null && "max-md:hidden",
-                )}
-              >
-                {j > 0 && head.length === 3 && (
-                  <span className="font-medium md:hidden">{head[j]}: </span>
-                )}
-                {c}
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 /** An opened screenshot taller than the screen. While there is more below, a button says so and scrolls to it.
  *  It is measured, not assumed: on a phone the same picture fits and needs no hint. */
 function TallImage({ src, alt }: { src: string; alt: string }) {
