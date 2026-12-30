@@ -4,17 +4,10 @@ import { DECISIONS, SKIPPED } from "@/data/content"
 import { cn } from "@/lib/utils"
 
 const HARD = [
-  ["Cost reports change late", "Re-read the last 7 days, or replace the whole month"],
   [
-    "AWS tags only reach the cost report once switched on",
-    "Also match by the app's Bedrock profile and account",
+    "Providers correct past costs",
+    "Reload the last 7 days for OpenAI and Anthropic, and the whole month for AWS and Azure",
   ],
-  [
-    "Units differ: cents, Canadian dollars, per 1K or 1M",
-    "Convert everything to US dollars and tokens",
-  ],
-  ["Average prices mislead", "Compare input and output separately"],
-  ["Shared gateways hide the caller", "Pass the app name with each request"],
   ["Keys rotate", "Keep a record of every key issued"],
   ["Apps change team or cost center", "Date each change, so past spend stays with the old owner"],
 ]

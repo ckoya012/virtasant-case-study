@@ -280,24 +280,26 @@ function Schema() {
   )
 }
 
-export function DataModel() {
+export function CostLine() {
   return (
     <Section
-      id="model"
+      id="cost-line"
       title="How a cost line becomes a row"
       lede="One line from each cost report. OpenAI's is mock, the rest are real lines from 24 December 2026."
     >
       <Journey />
+    </Section>
+  )
+}
 
-      <div className="part grid gap-x-8 gap-y-4 lg:grid-cols-12 lg:items-end">
-        <h3 className="display h3 lg:col-span-8">How the tables connect</h3>
-        <p className="max-w-md leading-snug lg:col-span-4">
-          Teams, apps and accounts carry dates, so a reorg does not change past months.
-        </p>
-      </div>
-      <div className="mt-6">
-        <Schema />
-      </div>
+export function DataModel() {
+  return (
+    <Section
+      id="model"
+      title="How the tables connect"
+      lede="Teams, apps and accounts carry dates, so a reorg does not change past months."
+    >
+      <Schema />
       <p className="note">
         These six gold tables are keyed by grain_key. Four more watch the pipeline: month_close,
         restatements, dq_results and pipeline_health.

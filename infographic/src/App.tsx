@@ -4,7 +4,7 @@ import { Answers } from "@/sections/answers"
 import { Cost } from "@/sections/cost"
 import { Problem, Proposal } from "@/sections/hero"
 import { Live } from "@/sections/live"
-import { DataModel } from "@/sections/model"
+import { CostLine, DataModel } from "@/sections/model"
 import { Decisions, Watch } from "@/sections/next"
 import { Owners } from "@/sections/owners"
 import { Sources } from "@/sections/sources"
@@ -17,8 +17,9 @@ const NAV = [
   ["sources", "Sources"],
   ["architecture", "Architecture"],
   ["live", "In AWS"],
-  ["model", "Data model"],
+  ["cost-line", "Cost line"],
   ["tables", "Lineage"],
+  ["model", "Data model"],
   ["owners", "Attribution"],
   ["answers", "Answers"],
   ["trust", "Data checks"],
@@ -99,8 +100,9 @@ export default function App() {
         <Sources />
         <Proposal onOpenTable={openTable} />
         <Live />
-        <DataModel />
+        <CostLine />
         <Tables sel={table} onPick={(id) => (id === table ? setTable(null) : openTable(id))} />
+        <DataModel />
         <Owners />
         <Answers />
         <Trust />

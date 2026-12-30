@@ -442,10 +442,6 @@ export const DECISIONS: { pick: string; logo?: LogoName; over: Alternative[] }[]
     over: [{ pass: "Usage × list price", why: "Includes discounts and credits." }],
   },
   {
-    pick: "One row per day",
-    over: [{ pass: "Per hour or request", why: "Two of the six cost reports stop at the day." }],
-  },
-  {
     pick: "A container per team",
     over: [{ pass: "Tags alone", why: "OpenAI and Anthropic cost reports carry no tags." }],
   },

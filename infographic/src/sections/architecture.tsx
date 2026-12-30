@@ -168,6 +168,32 @@ function TipLabel({ label, x, y }: Tip) {
   )
 }
 
+/** What Landing and Bronze each keep. Hovering either one shows it, beside the box so both stay in view. */
+const FILES_NOTE = [
+  "The original files go to Landing, exactly as the provider sent them (some are JSON, Azure and Bedrock are Parquet).",
+  "Bronze holds this same data, still in the provider's own units and names, but the format is standardized into Iceberg with Zstd compression.",
+  "When something changes, Landing keeps both versions but Bronze only shows the latest version.",
+]
+type NoteId = "landing" | "bronze"
+function FilesNote({ id }: { id: NoteId }) {
+  const at =
+    id === "landing"
+      ? { x: LANDING.x - 14 - 340, y: LANDING.top, width: 340 }
+      : { x: LAKE.x + LAKE.w + 14, y: TIER_Y.bronze - 29, width: W - LAKE.x - LAKE.w - 16 }
+  return (
+    <foreignObject {...at} height={380} className="pointer-events-none">
+      <div
+        role="tooltip"
+        className="space-y-2 border-2 border-hm-ink bg-white p-3 text-[15px] leading-snug text-hm-ink"
+      >
+        {FILES_NOTE.map((t) => (
+          <p key={t}>{t}</p>
+        ))}
+      </div>
+    </foreignObject>
+  )
+}
+
 function Box({
   x,
   y,
@@ -358,7 +384,7 @@ const FN: Record<
 }
 
 const HINT =
-  "Interactive: click a provider to trace its data, or a function or table layer to see what it does. Hover over an AWS logo for its name."
+  "Interactive: click a provider to trace its data, or a function or table layer to see what it does. Hover over Landing or Bronze for what they keep, or an AWS logo for its name."
 
 export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => void }) {
   const [sel, setSel] = useState<ChannelId | null>(null)
@@ -367,9 +393,13 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
   const on = (ids?: ChannelId[]) => !sel || (ids ? ids.includes(sel) : false)
   const dim = (ids?: ChannelId[]) => cn("fade", !on(ids) && "opacity-15")
   const [tip, setTip] = useState<Tip | null>(null)
+  const [note, setNote] = useState<NoteId | null>(null)
+  const noteAt = (el: EventTarget) =>
+    ((el as Element).closest<SVGElement>("[data-note]")?.dataset.note as NoteId | undefined) ?? null
   const showTip = (e: PointerEvent<SVGSVGElement>) => {
     const d = (e.target as Element).closest<SVGElement>("[data-tip]")?.dataset
     setTip(d?.tip ? { label: d.tip, x: Number(d.tipX), y: Number(d.tipY) } : null)
+    setNote(d?.tip ? null : noteAt(e.target))
   }
   // One thing at a time: a provider's path, a layer's job, or a function's.
   const pick = (id: ChannelId) => {
@@ -439,7 +469,13 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
           <svg
             viewBox={`0 0 ${W} ${H}`}
             onPointerOver={showTip}
-            onPointerLeave={(e) => e.pointerType === "mouse" && setTip(null)}
+            onPointerLeave={(e) => {
+              if (e.pointerType !== "mouse") return
+              setTip(null)
+              setNote(null)
+            }}
+            onFocus={(e) => setNote(noteAt(e.target))}
+            onBlur={() => setNote(null)}
             className="block w-full font-sans"
             role="img"
             aria-label="End-to-end architecture. Six AI providers publish cost and usage reports. Lambda functions in AWS collect them into an S3 bucket. Bronze, silver and gold Apache Iceberg tables in S3 Tables are built and checked. Athena serves the dashboard, which runs on ECS Fargate and where a Pi Durable agent answers questions in natural language. Failed loads go to a dead-letter queue, which raises an alarm and an email. Airflow, on MWAA or Astronomer, is the alternative to EventBridge. The cloud side is built with Pulumi."
@@ -637,34 +673,36 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
             </Fn>
 
             {/* The lake */}
-            <rect
-              x={LANDING.x}
-              y={LANDING.top}
-              width={LANDING.w}
-              height={LANDING.bottom - LANDING.top}
-              fill="#fff"
-            />
-            <SvgLogo name="logos:aws-s3" x={LANDING.x + 14} y={LANDING.top + 18} size={38} />
-            <text
-              x={LANDING.x + 14}
-              y={LANDING.top + 84}
-              fontSize={25}
-              className="svg-title"
-              fill={INK}
-            >
-              Landing
-            </text>
-            {["S3 bucket", "Original files,", "kept as sent"].map((t, i) => (
+            <g data-note="landing" tabIndex={0} aria-label={FILES_NOTE.join(" ")}>
+              <rect
+                x={LANDING.x}
+                y={LANDING.top}
+                width={LANDING.w}
+                height={LANDING.bottom - LANDING.top}
+                fill="#fff"
+              />
+              <SvgLogo name="logos:aws-s3" x={LANDING.x + 14} y={LANDING.top + 18} size={38} />
               <text
-                key={t}
                 x={LANDING.x + 14}
-                y={LANDING.top + 110 + i * 20}
-                fontSize={14}
-                fill={GREY}
+                y={LANDING.top + 84}
+                fontSize={25}
+                className="svg-title"
+                fill={INK}
               >
-                {t}
+                Landing
               </text>
-            ))}
+              {["S3 bucket", "Original files,", "kept as sent"].map((t, i) => (
+                <text
+                  key={t}
+                  x={LANDING.x + 14}
+                  y={LANDING.top + 110 + i * 20}
+                  fontSize={14}
+                  fill={GREY}
+                >
+                  {t}
+                </text>
+              ))}
+            </g>
             <Fn id="load-aws-cur" x={LAKE.x} w={LAKE.w} on={fn === "load-aws-cur"} onOpen={openFn}>
               <rect x={LAKE.x} y={LOAD.y} width={LAKE.w} height={LOAD.h} fill="#fff" />
               <SvgLogo name="logos:aws-lambda" x={LAKE.x + 12} y={LOAD.y + 20} size={32} />
@@ -678,14 +716,16 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
                 Others: same Lambda
               </text>
             </Fn>
-            <Tier
-              y={TIER_Y.bronze}
-              name="Bronze"
-              sub="9 tables, as sent"
-              fill="#d9c3b0"
-              on={layer === "bronze"}
-              onOpen={() => open("bronze")}
-            />
+            <g data-note="bronze">
+              <Tier
+                y={TIER_Y.bronze}
+                name="Bronze"
+                sub="9 tables, as sent"
+                fill="#d9c3b0"
+                on={layer === "bronze"}
+                onOpen={() => open("bronze")}
+              />
+            </g>
             <Tier
               y={TIER_Y.silver}
               name="Silver"
@@ -929,6 +969,7 @@ export function Architecture({ onOpenTable }: { onOpenTable: (table: string) => 
 
             {layer && <LayerPanel key={layer} id={layer} onOpenTable={onOpenTable} />}
             {tip && !fn && <TipLabel {...tip} />}
+            {note && !fn && layer !== "bronze" && <FilesNote id={note} />}
           </svg>
           {fn && (
             <FunctionPanel key={fn} id={fn} onClose={() => setFn(null)} onOpenTable={onOpenTable} />
