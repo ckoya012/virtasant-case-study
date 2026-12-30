@@ -32,7 +32,7 @@ export function Sources() {
     <Section
       id="sources"
       title="What each provider sends"
-      lede="For money, I trust the cost report. OpenAI and Anthropic also have a usage API, so their cost reports get a second check."
+      lede="Spend comes from each provider's cost report. For OpenAI and Anthropic, I also check it against their usage API."
     >
       <Swipe />
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Provider comparison">
