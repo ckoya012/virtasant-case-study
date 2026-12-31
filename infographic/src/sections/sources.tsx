@@ -1,4 +1,4 @@
-import { Check, X } from "lucide-react"
+import { ArrowUpRight, Check, X } from "lucide-react"
 import { ChannelLogo } from "@/components/logo"
 import { Section, Swipe } from "@/components/section"
 import { channel, type Has, SOURCES } from "@/data/content"
@@ -74,15 +74,17 @@ export function Sources() {
                   <td>{s.detail}</td>
                   <td className="whitespace-nowrap">{s.names}</td>
                   <td className="whitespace-nowrap">{s.alarmHours} hours</td>
-                  {/* Drawn against one day, the oldest any of them gets. */}
                   <td className="w-[19%]">
-                    <span className="block font-semibold leading-tight">{s.age}</span>
-                    <span className="mt-1.5 block h-2 bg-hm-sand" aria-hidden>
-                      <span
-                        className="block h-full bg-hm-ink"
-                        style={{ width: `${(s.ageHours / 24) * 100}%` }}
-                      />
-                    </span>
+                    <a
+                      href={s.ageDoc}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="relative inline-flex items-start gap-1.5 font-semibold leading-tight hover:text-hm-red"
+                    >
+                      {s.age}
+                      <ArrowUpRight className="size-4 shrink-0 text-hm-red" aria-hidden />
+                      <span className="sr-only">, {c.name} documentation, opens in a new tab</span>
+                    </a>
                   </td>
                 </tr>
               )
@@ -91,7 +93,8 @@ export function Sources() {
         </table>
       </div>
       <p className="note">
-        Age is from the call to my tables, measured on my own test calls from 24 to 28 December.
+        How old the data is comes from each provider's documentation. Click one to read it. OpenAI
+        gives no figure, but on my own test calls it took under an hour.
       </p>
     </Section>
   )

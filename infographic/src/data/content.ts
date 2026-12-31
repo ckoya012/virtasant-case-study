@@ -178,10 +178,10 @@ export interface SourceRow {
   requests: Has
   detail: "Hour" | "Day"
   names: string
-  /** From the call to a row in the lake, measured on the test calls of 24 to 28 Dec 2026. */
+  /** How long after the call the cost shows up, as the provider's own documentation states it (read 30 Dec 2026). */
   age: string
-  /** The longest it takes, for the bar. */
-  ageHours: number
+  /** The page that says so. */
+  ageDoc: string
   alarmHours: number
 }
 export const SOURCES: SourceRow[] = [
@@ -193,20 +193,21 @@ export const SOURCES: SourceRow[] = [
     requests: "yes",
     detail: "Day",
     names: "API key",
-    age: "Under 1 hour",
-    ageHours: 1,
+    age: "No figure given",
+    ageDoc: "https://help.openai.com/en/articles/10478918-reviewing-api-usage-and-costs",
     alarmHours: 26,
   },
   {
     id: "anthropic",
     bill: "Cost API",
     tokens: "Usage API",
-    tokenCost: "no",
+    tokenCost: "yes",
     requests: "yes",
     detail: "Hour",
     names: "API key",
-    age: "About 2 hours",
-    ageHours: 2,
+    age: "4 hours, at most 24",
+    ageDoc:
+      "https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api#data-freshness",
     alarmHours: 26,
   },
   {
@@ -217,8 +218,9 @@ export const SOURCES: SourceRow[] = [
     requests: "no",
     detail: "Hour",
     names: "Project per app",
-    age: "2 to 4 hours",
-    ageHours: 4,
+    age: "A day, sometimes more",
+    ageDoc:
+      "https://docs.cloud.google.com/billing/docs/how-to/export-data-bigquery-tables/detailed-usage",
     alarmHours: 48,
   },
   {
@@ -229,8 +231,9 @@ export const SOURCES: SourceRow[] = [
     requests: "no",
     detail: "Hour",
     names: "Request label",
-    age: "2 to 4 hours",
-    ageHours: 4,
+    age: "A day, sometimes more",
+    ageDoc:
+      "https://docs.cloud.google.com/billing/docs/how-to/export-data-bigquery-tables/detailed-usage",
     alarmHours: 48,
   },
   {
@@ -241,8 +244,9 @@ export const SOURCES: SourceRow[] = [
     requests: "no",
     detail: "Day",
     names: "Resource tag",
-    age: "About a day",
-    ageHours: 24,
+    age: "8 to 24 hours",
+    ageDoc:
+      "https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/understand-cost-mgt-data",
     alarmHours: 50,
   },
   {
@@ -253,8 +257,8 @@ export const SOURCES: SourceRow[] = [
     requests: "no",
     detail: "Hour",
     names: "Profile and tag",
-    age: "Up to a day",
-    ageHours: 24,
+    age: "Updated 1 to 3 times a day",
+    ageDoc: "https://docs.aws.amazon.com/cur/latest/userguide/dataexports-create-standard.html",
     alarmHours: 48,
   },
 ]
@@ -318,7 +322,7 @@ export const TABLES: Table[] = [
     row: "a day of tokens and requests for one app",
     key: "grain_key",
   },
-  { id: "spend_monthly", tier: "gold", row: "a month's change, split by cause", key: "grain_key" },
+  { id: "spend_monthly", tier: "gold", row: "why spend changed from last month", key: "grain_key" },
   {
     id: "model_unit_cost_daily",
     tier: "gold",
